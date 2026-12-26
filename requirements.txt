@@ -1,0 +1,14 @@
+# Dipendenze del progetto. Versioni PINNATE: il run quotidiano e' automatico e un
+# aggiornamento silenzioso di pandas/yfinance che cambia comportamento produrrebbe un
+# ranking diverso senza che nessuno lo abbia deciso. Per aggiornare, farlo a mano e
+# rilanciare i check.
+#
+# Non c'e' nessuna libreria per Gemini: la chiamata e' urllib su REST (verify_buyback_gemini).
+pandas==3.0.2
+numpy==2.4.4
+yfinance==1.6.0
+certifi==2026.5.20      # CA store: senza questo l'handshake su data.sec.gov falliva
+pypdf==6.11.0           # PTR dei politici (PDF depositati alla Camera)
+tzdata                  # fuso America/New_York in _last_close(): su Windows e su immagini
+                        # Linux minimali il database dei fusi non c'e' di sistema
+exchange_calendars==4.13.3  # calendario NYSE (festivi, chiusure anticipate) per data_status: niente liste a mano

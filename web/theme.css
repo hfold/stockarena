@@ -1,0 +1,94 @@
+/* TEMI NUOVI (16/12, prova su stock_new.html), ognuno con versione GIORNO e NOTTE (default notte, vedi theme.js).
+   <html data-theme="paper" data-family="paper" data-mode="day|night"> lo imposta theme.js prima del disegno.
+   Tutti i colori e i caratteri della pagina passano da queste variabili; il grafico SVG le legge in JS (tok()).
+
+   PAPER   - scelto 16/12. Giornali finanziari e report annuali: carta calda, inchiostro, titoli e numeri grandi in serif
+             (Fraunces), testo in sans (Inter), linee sottili invece dei riquadri. Accento verde petrolio, settore terracotta.
+   Provati e scartati il 16/12: SLATE (cruscotto freddo), INK, NOCTURNE, LEDGER (varianti di colore e numeri),
+             BAUHAUS (brutalista a colori primari: troppo acceso). Restano data-theme/data-family per varianti future. */
+
+@import url("fonts2.css");
+
+html[data-theme="paper"][data-mode="day"]{
+  --bg:#f4efe4; --surface:#faf7f0; --surface2:#ede6d7; --line:#ddd3bf; --line2:#e8e0cf;
+  --text:#24211c; --text2:#585246; --muted:#8a8272;
+  --accent:#2c6b5e; --accent2:#b1592f; --pos:#2d7a4b; --neg:#b13a2d; --warn:#a8781a;
+  --c-price:#2c6b5e; --c-fill:rgba(44,107,94,.08); --c-spy:#9b917f; --c-sec:#b1592f; --c-ma:#4d6b9a; --c-grid:#e4dbc9;
+  --c-zone-lo:rgba(45,122,75,.07); --c-zone-hi:rgba(177,58,45,.06);
+  --shadow:none; --tipbg:#24211c; --tiptx:#f4efe4;
+}
+html[data-theme="paper"][data-mode="night"]{
+  --bg:#16181c; --surface:#1c1f24; --surface2:#24282e; --line:#33373e; --line2:#2a2e34;
+  --text:#ece5d6; --text2:#bdb5a5; --muted:#857e72;
+  --accent:#7db8a7; --accent2:#e2966b; --pos:#74c08f; --neg:#e57d6f; --warn:#d8b35d;
+  --c-price:#7db8a7; --c-fill:rgba(125,184,167,.08); --c-spy:#7d776d; --c-sec:#e2966b; --c-ma:#93acd8; --c-grid:#2a2e34;
+  --c-zone-lo:rgba(116,192,143,.07); --c-zone-hi:rgba(229,125,111,.06);
+  --shadow:none; --tipbg:#ece5d6; --tiptx:#16181c;
+}
+html[data-family="paper"]{ --f-head:'Fraunces',Georgia,serif; --f-body:'Inter',system-ui,sans-serif; --f-num:'Fraunces',Georgia,serif;
+  --radius:4px; --card-border:none; --head-weight:500 }
+
+
+/* ── BASE ─────────────────────────────────────────────────────────────────────────── */
+html[data-theme] body{background:var(--bg);color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.5;
+  margin:0;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;transition:background .25s,color .25s}
+html[data-theme] *{box-sizing:border-box}
+html[data-theme] a{color:var(--accent);text-decoration:none} html[data-theme] a:hover{text-decoration:underline}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .warn{color:var(--warn)} .muted{color:var(--muted)}
+
+/* barra in alto */
+.tb{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line2)}
+.tb .in{max-width:1180px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:28px}
+.tb .brand{font-family:var(--f-head);font-weight:var(--head-weight);font-size:19px;color:var(--text);letter-spacing:.2px;white-space:nowrap}
+.tb .brand:hover{text-decoration:none}
+.tb nav{display:flex;gap:4px;flex-wrap:wrap}
+.tb nav a{color:var(--text2);font-size:13.5px;padding:6px 10px;border-radius:8px;letter-spacing:.2px}
+.tb nav a:hover{text-decoration:none;color:var(--text);background:var(--surface2)}
+.tb nav a.here{color:var(--text);font-weight:600}
+html[data-family="paper"] .tb nav a.here{box-shadow:inset 0 -2px 0 var(--accent);border-radius:0}
+.tb .tools{margin-left:auto;display:flex;gap:8px;align-items:center}
+.modebtn{border:1px solid var(--line);background:var(--surface);color:var(--text2);border-radius:999px;padding:5px 12px;
+  font:inherit;font-size:13px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.modebtn:hover{color:var(--text)}
+/* selettore della lingua (i18n.js) */
+.langsw{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--surface)}
+.langsw a{font-size:12px;font-weight:600;letter-spacing:.6px;padding:3px 9px;border-radius:999px;color:var(--muted);cursor:pointer;user-select:none}
+.langsw a:hover{text-decoration:none;color:var(--text)}
+.langsw a.on{background:var(--text);color:var(--bg)}
+
+/* tooltip del sito (tips.js) e banner dati (data_status.js) nei colori del tema */
+html[data-theme] .uitip{background:var(--tipbg) !important;color:var(--tiptx) !important;border:none !important;
+  border-radius:8px !important;box-shadow:0 8px 24px rgba(0,0,0,.18) !important;font-family:var(--f-body) !important;
+  font-size:13px !important;line-height:1.45 !important;padding:8px 11px !important}
+html[data-theme] .uitip.fmt{max-width:380px !important;padding:12px 15px 13px !important;white-space:normal !important;font-size:12.5px !important;line-height:1.55 !important;border-radius:10px !important}
+html[data-theme] .uitip.fmt p{margin:0}
+html[data-theme] .uitip.fmt:has(table){max-width:460px !important}
+html[data-theme] .uitip.fmt table{width:100%;border-collapse:collapse;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+html[data-theme] .uitip.fmt table+p{margin-top:10px}
+html[data-theme] .uitip.fmt th{font-weight:600;font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;opacity:.6;text-align:right;
+  padding:0 0 5px 14px;white-space:nowrap;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+html[data-theme] .uitip.fmt td{text-align:right;padding:5px 0 5px 14px;white-space:nowrap}
+html[data-theme] .uitip.fmt td.k{text-align:left;padding-left:0;font-weight:600}
+html[data-theme] .uitip.fmt tr:nth-child(2) td{font-weight:700;font-size:13px}
+html[data-theme] .uitip.fmt tr:nth-child(3) td{opacity:.75}
+html[data-theme] .uitip.fmt tr+tr+tr td{border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+/* il riquadro del tooltip ha lo sfondo del modo opposto: verde e rosso di quel modo */
+html[data-theme][data-mode="day"] .uitip.fmt td.g{color:#74c08f} html[data-theme][data-mode="day"] .uitip.fmt td.b{color:#e57d6f}
+html[data-theme][data-mode="night"] .uitip.fmt td.g{color:#2d7a4b} html[data-theme][data-mode="night"] .uitip.fmt td.b{color:#b13a2d}
+html[data-theme] .uitip.fmt p+p{margin-top:7px}
+html[data-theme] .uitip.fmt p.lead{opacity:1;font-weight:600;font-size:13px;padding-bottom:7px;border-bottom:1px solid currentColor;border-bottom-color:color-mix(in srgb,currentColor 22%,transparent)}
+html[data-theme] .uitip.fmt p:only-child{opacity:1}
+html[data-theme] .uitip.fmt b{font-weight:700}
+html[data-theme] .dsban{font-family:var(--f-body);font-size:13.5px;border-width:1px;border-radius:var(--radius);
+  background:var(--surface) !important;color:var(--text) !important}
+
+/* Colori dei 6 regimi (Fed x inflazione), di giorno e di notte: pagina REGIME e badge del regime in cima a ogni pagina */
+html[data-mode="day"]{
+  --rg-hike_up:#b0473a; --rg-hike_down:#7d5a94; --rg-hold_up:#b08a22;
+  --rg-hold_down:#5b8a4c; --rg-cut_up:#cc7432; --rg-cut_down:#3c7b96;
+}
+html[data-mode="night"]{
+  --rg-hike_up:#e07b6b; --rg-hike_down:#b49bd2; --rg-hold_up:#dcbf5f;
+  --rg-hold_down:#8dc07b; --rg-cut_up:#eb9b5b; --rg-cut_down:#6db3cf;
+}

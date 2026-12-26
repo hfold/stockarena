@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — Smart money · Politicians</title>
+<script src="theme.js?v=20261217b"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="paper.css?v=20261218g">
+<style>
+/* SMART MONEY nel tema PAPER (18/12): pagina comune in smart.js, qui solo quale categoria mostrare */
+#pick{margin:6px 0 4px}
+.mchip:hover{text-decoration:none}
+.stiles{grid-template-columns:repeat(5,minmax(0,1fr))}
+.stiles .tile{cursor:help}
+.medal{display:inline-block;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;background:var(--text);color:var(--bg);font-size:11px;font-weight:700;margin-right:8px}
+.hbar{display:inline-block;width:60px;height:5px;margin-left:8px;background:var(--surface2);border-radius:2px;vertical-align:1px;position:relative}
+.hbar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
+.scroll{overflow-x:auto;scrollbar-color:var(--line) transparent}
+@media(max-width:1000px){ .stiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools"><span id="langsw"></span><button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button></div>
+</div></header>
+<main class="pg">
+  <div id="pick"></div>
+  <div id="head"></div>
+  <div id="bar"></div>
+  <div id="content"><div class="none">Loading…</div></div>
+  <div class="footer" id="footer"></div>
+</main>
+<div id="chtip"></div>
+<script src="paper.js?v=20261221a"></script>
+<script>const PAGE = 'politicians';</script>
+<script src="smart.js?v=20261219a"></script>
+<script src="data_status.js?v=20261218a"></script>
+<script src="tips.js?v=20261218b"></script>
+<script src="trend_badge.js?v=20261218c"></script>
+</body>
+</html>

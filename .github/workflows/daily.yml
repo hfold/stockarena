@@ -1,0 +1,193 @@
+# Run quotidiano su GitHub Actions: aggiorna i dati, passa i gate, committa e pusha.
+# Il push fa ripartire il deploy Netlify da solo (webhook), quindi il sito si aggiorna
+# senza che nessun PC sia accesso.
+#
+# NB il price cache (data/prices_daily.csv, 13MB) NON e' nel repo ma viene PERSISTITO
+# nella cache di Actions: senza, ogni run riscaricherebbe 6 anni x 505 ticker da yfinance
+# — lento e col rischio concreto di rate limit (ci e' successo il 2026-09-04 lanciando
+# due refresh ravvicinati). Con la cache l'update resta incrementale come in locale.
+
+name: daily refresh
+
+on:
+  schedule:
+    # DA LUNEDI' A SABATO (11/11, deciso con l'utente): 01:15 UTC = 21:15 a New York della sera prima, quindi il giro
+    # di martedi' racconta lunedi' ... quello di sabato racconta venerdi'. La DOMENICA non parte: ripeteva la seduta di
+    # venerdi' (spesa LLM inutile). Il LUNEDI' si': e' l'ultimo giro prima dell'apertura e valuta gli 8-K del weekend
+    # (i portafogli AI entrano lunedi' all'open); il brief, stessa seduta di venerdi', si riusa senza LLM.
+    # Il ritardo dei cron di GitHub (il 18/11 fino a ~7 ore: 01:15 partito alle 08:30) non cambia il giorno UTC.
+    # 5h dopo la chiusura: margine ampio perche' yfinance abbia consolidato la sessione.
+    # 02/12: alle 01:15 UTC EDGAR non ha ancora pubblicato l'indice del giorno prima (esce alle ~22:02 di New York =
+    # 03:02 UTC d'inverno): il giro principale e' alle 04:00 UTC, il recupero alle 07:00 (anche se manca l'indice EDGAR).
+    - cron: "0 4 * * 1-6"
+    # GIRO DI RECUPERO (17/11, si opera davvero): riparte SOLO se il giro delle 01:15 ha lasciato i prezzi indietro
+    # (manca la seduta attesa dal calendario NYSE, o un titolo detenuto / in un ordine non ha prezzo: Yahoo a volte
+    # risponde vuoto e un secondo tentativo dopo qualche ora va). Altrimenti esce in un minuto senza toccare nulla.
+    # UNO SOLO alle 04:15 UTC (18/11, deciso con l'utente): con i ritardi di GitHub parte gia' a meta' giornata
+    # (13:00 UTC), un terzo alle 07:15 arriverebbe a ridosso o dopo l'apertura (14:30 UTC): inutile.
+    - cron: "0 7 * * 1-6"
+  workflow_dispatch:          # avvio manuale dalla tab Actions
+    inputs:
+      no_push:
+        description: "Prova a vuoto: esegue tutto (refresh + gate) ma NON committa/pusha"
+        type: boolean
+        default: false
+      # AVVIO DA NETLIFY (01/12): netlify/functions/dispatch-daily.mjs avvia il giro all'orario giusto (i cron di GitHub
+      # partono con 7-9 ore di ritardo) con mode=main alle 04:00 UTC e mode=recovery alle 07:00 UTC. Dalla tab Actions: full.
+      # mode=etoro (dispatch-etoro.mjs, 10-40 minuti dopo l'apertura): SOLO gli ordini del conto demo eToro.
+      mode:
+        description: "full = giro completo sempre; main = come il cron delle 04:00; recovery = solo se mancano dati; etoro = solo ordini eToro demo"
+        type: choice
+        options: [full, main, recovery, etoro]
+        default: full
+
+# Un solo run per volta: due run concorrenti scriverebbero sugli stessi CSV e si
+# sovrascriverebbero a vicenda (e il secondo troverebbe il push del primo -> conflitto).
+concurrency:
+  group: daily-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90          # gli aspetti dagli 8-K (~5k token l'uno, 8000/minuto per chiave) nei giorni
+                                 # di picco delle trimestrali (60-75 8-K) chiedono 15-30 minuti da soli
+
+    permissions:
+      contents: read             # il codice si legge soltanto: i dati si scrivono nel repo privato col suo token
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # DATI NEL REPO PRIVATO (26/12/2026): il codice e' in questo repo pubblico (minuti di Actions gratis), i dati
+      # (storico, portafogli, valutazioni, registro eToro, JSON del sito) nel repo privato, scaricato in store/ con un
+      # token fine-grained che vede solo quel repo (Contents read and write). data/ e memory/ diventano collegamenti a
+      # store/: il codice scrive li' senza saperlo. Il sito (web/) e' uno: pagine da qui, JSON dal privato; alla fine
+      # publish_store copia web/ in store/web e Netlify pubblica dal repo privato.
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.DATA_REPO || 'hfold/stock_arena' }}
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: store
+
+      - name: Collega i dati
+        run: |
+          ln -s store/data data
+          ln -s store/memory memory
+          cp -rn store/web/. web/
+          git -C store config user.name  "github-actions[bot]"
+          git -C store config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Installa dipendenze
+        run: pip install -r requirements.txt
+
+      # Sui giri di RECUPERO decide i dati gia' nel repo (quelli del giro principale delle 04:00): se sono allineati niente run.
+      # Il GIRO PRINCIPALE (cron delle 04:00 o mode=main da Netlify) gira, tranne quando il giro di oggi (UTC) c'e' gia'
+      # stato (web/data_status.json scritto oggi): allora fa solo il controllo del recupero. Cosi' il cron di GitHub in
+      # ritardo dopo l'avvio puntuale da Netlify non rifa' il giro intero. L'avvio manuale (mode=full) gira sempre.
+      - name: Serve il giro?
+        id: need
+        run: |
+          MODE="${{ inputs.mode }}"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            if [ "${{ github.event.schedule }}" = "0 4 * * 1-6" ]; then MODE=main; else MODE=recovery; fi
+          fi
+          [ -z "$MODE" ] && MODE=full
+          if [ "$MODE" = "main" ]; then
+            GEN=$(python -c "import json;print(json.load(open('web/data_status.json')).get('generated','')[:10])" 2>/dev/null || true)
+            if [ "$GEN" = "$(date -u +%F)" ]; then
+              echo "giro di oggi ($GEN) gia' fatto: solo controllo del recupero"
+              MODE=recovery
+            fi
+          fi
+          echo "mode=$MODE"
+          if [ "$MODE" = "etoro" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "etoro=true" >> "$GITHUB_OUTPUT"
+          elif [ "$MODE" = "recovery" ]; then
+            python -m src.orchestrate.data_status --need-recovery | tee /dev/stderr | grep '^run=' >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # NB il price cache NON serve piu' nella cache di Actions: data/prices_daily.csv e'
+      # nel repo, quindi il checkout lo porta gia' aggiornato a ieri e l'update scarica
+      # solo il giorno mancante. Misurato che git lo delta-compressa bene (un anno di
+      # commit giornalieri = ~5.5 MiB), quindi tenerlo versionato costa poco ed elimina
+      # sia il primo download da 6 anni sia la dipendenza dalla cache (che scade dopo 7
+      # giorni di inattivita' e verrebbe persa proprio nei periodi di fermo).
+
+      - name: Run daily (refresh + gate + export)
+        if: steps.need.outputs.run == 'true'
+        env:
+          # Le chiavi stanno nei Secrets del repo, MAI nel codice. src/llm.py le legge
+          # dall'ambiente prima di cercare key.env, quindi qui funziona senza modifiche.
+          # GROQ_API_KEY: fornitore LLM principale (verifica buyback). OPENROUTER_API_KEY:
+          # riserva facoltativa (se il secret non esiste la variabile resta vuota e viene saltata).
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}     # a pagamento: l'UNICA chiave Groq del giro (09/11; le gratuite solo in locale)
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}   # Gemini: controllore del brief (senza, la verifica gpt-oss)
+          TELEGRAM_KEY: ${{ secrets.TELEGRAM_KEY }}           # bot @stockarena_bot: notifiche degli ordini (29/11)
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}         # conto DEMO eToro: esecuzione dei portafogli (29/11)
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+          EDGAR_UA: ${{ secrets.EDGAR_UA }}                   # contatto chiesto dalla SEC ("email progetto"), fuori dal codice
+        run: python -m src.orchestrate.run_daily
+
+      # GIRO "SOLO eToro" (01/12): eToro esegue anche fuori orario e non accetta ordini programmati per l'apertura, quindi
+      # gli ordini del conto demo partono da qui, avviato da Netlify 10-40 minuti dopo l'apertura. Legge gli ordini gia'
+      # preparati dal giro notturno (data/next_open.json) e aggiorna solo il registro. ~1 minuto.
+      - name: Solo ordini eToro demo
+        if: steps.need.outputs.etoro == 'true'
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+          TELEGRAM_KEY: ${{ secrets.TELEGRAM_KEY }}           # avvisi se gli ordini non partono (18/12)
+        run: python -m src.execute.etoro_demo --alert
+
+      # Il commit e' qui e non via run_daily --push: un posto solo per il salvataggio nel repo dei dati
+      # (publish_store: web/ copiato in store/web, poi data/ web/ memory/ interi; cosa non deve entrare e' nel
+      # .gitignore del repo dei dati). Il token del repo privato e' gia' configurato dal checkout di store/.
+      - name: Commit e push dei dati
+        # Pusha SEMPRE, tranne quando l'avvio manuale chiede esplicitamente di non farlo.
+        # (inputs.no_push esiste solo su workflow_dispatch; su schedule e' vuoto -> != 'true')
+        if: ${{ inputs.no_push != true && (steps.need.outputs.run == 'true' || steps.need.outputs.etoro == 'true') }}
+        run: |
+          if [ "${{ steps.need.outputs.etoro }}" = "true" ]; then
+            python -m src.orchestrate.publish_store --etoro
+            exit 0
+          fi
+          python -m src.orchestrate.publish_store
+
+      # ERRORI LLM bloccanti, ma DOPO il deploy: ranking e portafogli sono gia' pubblicati (non
+      # dipendono dall'LLM); qui il run diventa rosso (mail di GitHub) se brief, news score o verifica
+      # buyback sono falliti. run_daily li scrive in data/llm_errors.json (lista vuota = tutto ok).
+      - name: Errori LLM (dopo il deploy)
+        if: steps.need.outputs.run == 'true'
+        run: |
+          python - <<'EOF'
+          import json, sys
+          e = json.load(open("data/llm_errors.json")).get("errors", [])
+          for x in e:
+              print(f"ERRORE LLM - {x['step']}: {x['error']}")
+          sys.exit(1 if e else 0)
+          EOF
+
+      # Se i gate falliscono run_daily esce != 0 e lo step sopra non parte (niente push,
+      # niente deploy di dati corrotti). Questo carica i file per capire cosa e' andato
+      # storto senza dover rilanciare.
+      - name: Artefatti per il debug (solo se fallisce)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-${{ github.run_id }}
+          path: |
+            data/sp500_factor_ranking.csv
+            data/edgar_checkpoint.json
+            web/*.json
+          retention-days: 7
+          if-no-files-found: ignore

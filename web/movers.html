@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — Big movers</title>
+<script src="theme.js?v=20261217b"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="paper.css?v=20261218g">
+<style>
+/* PAGINA BIG MOVERS nel tema PAPER (18/12): i salti del punteggio in 1 o 5 sedute, col fattore che li ha mossi e
+   com'e' andato il titolo da allora; filtri (fattore, rendimento contro l'S&P, salto, ricerca) e riepilogo dei filtrati. */
+/* filtri in un riquadro: etichette in colonna a sinistra, una riga per filtro, cursori a coppie da/a */
+/* filtri raccolti dietro il tasto FILTRI (chiuso di default): accanto, il riassunto di cosa e' attivo e la ricerca */
+.fbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:6px 0 12px}
+.fbtn{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:5px 13px;border-radius:999px;border:1px solid var(--line);color:var(--text);cursor:pointer;user-select:none}
+.fbtn:hover,.fbtn.on{border-color:var(--text2)} .fbtn .car{font-size:10px;color:var(--muted);transition:transform .15s} .fbtn.on .car{transform:rotate(180deg)}
+.fbtn .n{font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:999px;background:var(--accent);color:var(--bg);padding:0 5px}
+.fsum{font-size:12.5px;color:var(--muted)} .fsum b{color:var(--text2);font-weight:600}
+.fbar input[type=text]{margin-left:auto;font:inherit;font-size:13px;width:220px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);outline:none}
+.fbox{display:grid;grid-template-columns:96px 1fr;gap:12px 16px;align-items:center;padding:14px 16px;margin:0 0 16px;border:1px solid var(--line);border-radius:12px}
+.fbox.off{display:none}
+.fbox .lab{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:600}
+.fbox .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fbox .ctl.r2{gap:8px 28px}
+.fbox .top{justify-content:space-between}
+.fbox input[type=text]{font:inherit;font-size:13px;width:220px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);outline:none}
+.dchip{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap;text-decoration:line-through}
+.dchip.on{color:var(--text);border-color:var(--text2);text-decoration:none}
+.rng{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text2)}
+.rng input[type=range]{width:140px;accent-color:var(--accent)}
+.rng .v{min-width:44px;font-weight:600;color:var(--text)} .rng .v.off{color:var(--muted);font-weight:400}
+.reset{font-size:12.5px;color:var(--accent);cursor:pointer} .reset.dis{color:var(--muted);pointer-events:none;opacity:.6}
+.stiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stiles .tile .r i{min-width:120px}
+.flag{display:inline-block;margin-left:6px;font-size:10.5px;letter-spacing:.6px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--text2);vertical-align:1px}
+.tbl td .ar{color:var(--muted)} .tbl td b.to{font-weight:600;color:var(--text)}
+.scroll{overflow-x:auto;scrollbar-color:var(--line) transparent}
+@media(max-width:1000px){ .stiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools"><span id="langsw"></span><button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button></div>
+</div></header>
+<main class="pg">
+  <div id="head"></div>
+  <div id="bar"></div>
+  <div id="content"><div class="none">Loading…</div></div>
+  <div class="footer" id="footer"></div>
+</main>
+<div id="chtip"></div>
+<script src="paper.js?v=20261221a"></script>
+<script>
+$('footer').innerHTML = L('Stock Arena &middot; score from the daily ranking of the S&P 500 &middot; not financial advice', 'Stock Arena &middot; punteggio dalla classifica giornaliera dell\'S&P 500 &middot; non è una consulenza finanziaria');
+let DATA = {}, VIEW = '1d', SQ = '', LIM = 100, NAMES = {};
+// ORIZZONTE: null = dal salto a oggi (orizzonte diverso per ogni salto); N = rendimento e alpha a N sedute dalla
+// base (seduta dopo il salto), dal percorso esportato; i salti con meno di N sedute di storia escono dal conto
+const HZMAX = 90, HZ_DEF = 30;   // default 30 sedute: ogni salto misurato alla stessa distanza
+let HZ = HZ_DEF, SPYI = {}, FOPEN = false;
+function toggleF(){ FOPEN = !FOPEN; $('fbox').classList.toggle('off', !FOPEN); $('fbtn').classList.toggle('on', FOPEN); }
+// filtri: fattori ammessi (upside escluso di default, rumoroso, come nel portafoglio) e limiti su vs S&P e salto;
+// un cursore all'estremo = nessun limite
+let drvSel = new Set(), DRV_ALL = [], DRV_DEF = [];
+const RNG = {aMin: null, aMax: null, jMin: null, jMax: null}, BND = {};
+const p1 = v => v == null ? '–' : (v > 0 ? '+' : '') + v + '%';
+const inRange = (v, lo, hi) => (lo == null && hi == null) || (v != null && (lo == null || v >= lo) && (hi == null || v <= hi));
+const qHit = tk => !SQ || tk.toUpperCase().startsWith(SQ) || (NAMES[tk] || '').toUpperCase().includes(SQ);
+fetch('ranking.json?v=' + Date.now()).then(r => r.json()).then(j => { (j.stocks || []).forEach(x => { NAMES[x.ticker] = x.name || ''; }); if(DATA.events) renderTable(); }).catch(() => {});
+
+function nFilters(){ return Object.values(RNG).filter(v => v != null).length + (HZ !== HZ_DEF ? 1 : 0) + (DRV_ALL.some(d => drvSel.has(d) !== DRV_DEF.includes(d)) ? 1 : 0); }
+function toggleDrv(d){ drvSel.has(d) ? drvSel.delete(d) : drvSel.add(d); LIM = 100; render(); }
+function setRange(id, v){ v = +v; const b = BND[id[0]], isMin = id.endsWith('Min'); RNG[id] = (isMin ? v <= b[0] : v >= b[1]) ? null : v; LIM = 100; renderTable(); syncFlt(); }
+function resetFilters(){ drvSel = new Set(DRV_DEF); for(const k in RNG) RNG[k] = null; HZ = HZ_DEF; render(); }
+function setHz(v){ v = +v; HZ = v > HZMAX ? null : v; LIM = 100; renderTable(); syncFlt(); }
+// rendimento e alpha all'orizzonte scelto (null = non ancora raggiunto)
+function atHz(e){
+  if(!HZ) return e;
+  const sp = DATA.spy_path || {}, i0 = SPYI[e.base], r = e.path && e.path.length >= HZ ? e.path[HZ - 1] : null;
+  const b = i0 != null && sp.c && sp.c[i0 + HZ] != null ? (sp.c[i0 + HZ] / sp.c[i0] - 1) * 100 : null;
+  return {...e, ret_since: r, alpha_since: r == null || b == null ? null : Math.round((r - b) * 10) / 10};
+}
+function setView(v){ VIEW = v; LIM = 100; render(); }
+function setQ(v){ SQ = v.trim().toUpperCase(); LIM = 100; renderTable(); }
+
+// righe filtrate; nella finestra di 5 sedute lo stesso salto ricompare per piu' sedute di fila: tengo la prima
+// apparizione per titolo e scarto le ripetizioni entro 5 sedute (un nuovo salto dopo resta un segnale a se')
+function dedup(ev){
+  if(VIEW !== '5d') return ev;
+  const ses = [...new Set((DATA.events || []).filter(e => e.window === VIEW).map(e => e.date))].sort(), pos = Object.fromEntries(ses.map((d, i) => [d, i])), last = {};
+  return ev.slice().sort((a, b) => a.date.localeCompare(b.date)).filter(e => { const i = pos[e.date], p = last[e.ticker]; if(p != null && i - p < 5) return false; last[e.ticker] = i; return true; });
+}
+function rows(){
+  let ev = (DATA.events || []).map(atHz).filter(e => e.window === VIEW && (!e.driver || drvSel.has(e.driver)) && inRange(e.alpha_since, RNG.aMin, RNG.aMax) && inRange(e.delta, RNG.jMin, RNG.jMax) && qHit(e.ticker));
+  ev = dedup(ev);
+  return HZ ? ev.filter(e => e.alpha_since != null) : ev;   // a N sedute contano solo i salti che ci sono gia' arrivati
+}
+function sumTile(lab, ev){
+  const m = ev.filter(e => e.alpha_since != null), avg = k => m.length ? Math.round(m.reduce((s, e) => s + e[k], 0) / m.length * 10) / 10 : null, beat = m.length ? Math.round(m.filter(e => e.alpha_since > 0).length / m.length * 100) : null;
+  return `<div class="tile"><div class="eyebrow">${lab}</div><div class="big">${ev.length}<small>${L('moves', 'salti')}</small></div>
+    <div class="r"><i>${HZ ? L(`after ${HZ} sess.`, `dopo ${HZ} sed.`) : L('since the move', 'dal salto')}</i><b class="${sgnc(avg('ret_since'))}">${p1(avg('ret_since'))}</b></div>
+    <div class="r"><i>vs S&amp;P 500</i><b class="${sgnc(avg('alpha_since'))}">${p1(avg('alpha_since'))}</b></div>
+    <div class="r"><i>${L('beat the S&P 500', 'battono l\'S&P 500')}</i><b>${beat == null ? '–' : beat + '%'}</b></div></div>`;
+}
+function syncFlt(){
+  for(const id of ['aMin', 'aMax', 'jMin', 'jMax']){ const v = RNG[id], el = $(id + 'V'); if(!el) continue;
+    el.textContent = v == null ? L('any', 'tutti') : (v > 0 ? '+' : '') + v + (id[0] === 'a' ? '%' : ''); el.classList.toggle('off', v == null); }
+  const h = $('hzV'); if(h){ h.textContent = HZ ? L(`${HZ} session${HZ > 1 ? 's' : ''}`, `${HZ} sedut${HZ > 1 ? 'e' : 'a'}`) : L('to today', 'a oggi'); h.classList.toggle('off', !HZ); }
+  const hs = $('hz'); if(hs) hs.value = HZ || HZMAX + 1;
+  const r = $('reset'); if(r) r.classList.toggle('dis', nFilters() === 0);
+  // riassunto accanto al tasto: orizzonte sempre, poi solo cio' che si discosta dal default
+  const nf = nFilters(), fc = $('fcnt'); if(fc){ fc.textContent = nf; fc.style.display = nf ? '' : 'none'; }
+  const fs = $('fsum'); if(fs){
+    const out = DRV_ALL.filter(d => !drvSel.has(d)), pr = [`<b>${HZ ? L(`after ${HZ} sessions`, `dopo ${HZ} sedute`) : L('to today', 'a oggi')}</b>`];
+    if(out.length) pr.push(L('without ', 'senza ') + out.map(esc).join(', '));
+    const sg = v => (v > 0 ? '+' : '') + v;
+    if(RNG.aMin != null || RNG.aMax != null) pr.push('vs S&amp;P ' + (RNG.aMin != null ? L('from ', 'da ') + sg(RNG.aMin) + '% ' : '') + (RNG.aMax != null ? L('to ', 'a ') + sg(RNG.aMax) + '%' : ''));
+    if(RNG.jMin != null || RNG.jMax != null) pr.push(L('jump ', 'salto ') + (RNG.jMin != null ? L('from ', 'da ') + sg(RNG.jMin) + ' ' : '') + (RNG.jMax != null ? L('to ', 'a ') + sg(RNG.jMax) : ''));
+    fs.innerHTML = pr.join(' &middot; ');
+  }
+}
+function renderTable(){
+  const ev = rows(), up = ev.filter(e => e.delta > 0), dn = ev.filter(e => e.delta < 0);
+  $('sum').innerHTML = `<div class="tiles stiles">${sumTile(L('All moves', 'Tutti i salti'), ev)}${sumTile(L('Up', 'In salita'), up)}${sumTile(L('Down', 'In discesa'), dn)}
+    <div class="tile"><div class="eyebrow">${L('What it is for', 'A cosa serve')}</div><div class="ln" style="margin-top:8px">${L('A tool to study how sudden score jumps relate to the stock\'s return afterwards. Pick the factor, the window and how many sessions after: the tiles show how the stocks that climbed and those that fell did against the S&P 500.', 'Uno strumento per analizzare il rapporto fra i salti improvvisi del punteggio e il rendimento del titolo dopo. Scegli il fattore, la finestra e dopo quante sedute: i riquadri mostrano come sono andati contro l\'S&P 500 i titoli saliti e quelli scesi.')}</div></div></div>`;
+  const K = 'mv', def = {k: 'date', dir: -1};
+  const R = sortRows(K, ev.map(e => ({...e, stock: e.ticker})), def);
+  if(!R.length){ $('tbl').innerHTML = `<div class="none">${SQ || nFilters() ? L('No moves match the search or filters.', 'Nessun salto con questa ricerca o questi filtri.') : L('No moves recorded on this window yet.', 'Ancora nessun salto in questa finestra.')}</div>`; return; }
+  const body = R.slice(0, LIM).map(e => {
+    // il salto e' al netto del bonus smart money scaduto (uscita dalla finestra di 3 mesi: meccanico, non di mercato)
+    const raw = e.score_to - e.score_from, adj = e.delta - raw;
+    const jt = adj !== 0 ? L(`The score moved ${raw >= 0 ? '+' : ''}${raw} raw, but a smart-money bonus of ${-adj > 0 ? '+' : ''}${-adj} expired in the window (a buyback, insider or politician signal leaving the 3-month window: mechanical, not a market move). Without it the clean jump is ${e.delta > 0 ? '+' : ''}${e.delta}.`,
+      `Il punteggio è cambiato di ${raw >= 0 ? '+' : ''}${raw}, ma nella finestra è scaduto un bonus smart money di ${-adj > 0 ? '+' : ''}${-adj} (un segnale di buyback, insider o politici uscito dalla finestra di 3 mesi: meccanico, non di mercato). Senza, il salto netto è ${e.delta > 0 ? '+' : ''}${e.delta}.`) : '';
+    return `<tr><td class="l d">${e.date}</td>
+      <td class="l"><a class="tk" href="stock.html?t=${e.ticker}">${e.ticker}</a><span class="nm">${esc((NAMES[e.ticker] || '').slice(0, 24))}</span>${e.earning_driven ? `<span class="flag" title="${attr(L('Results released during this window (8-K item 2.02): the jump may reflect the reaction to the results.', 'Risultati pubblicati in questa finestra (8-K item 2.02): il salto può riflettere la reazione ai risultati.'))}">REP</span>` : ''}${e.filed_driven ? `<span class="flag" title="${attr(L('Financial report (10-Q/10-K) filed during this window: value, quality and growth were recalculated on the new numbers. Not a market move.', 'Bilancio (10-Q/10-K) depositato in questa finestra: value, quality e growth ricalcolati sui numeri nuovi. Non è un movimento di mercato.'))}">FILED</span>` : ''}</td>
+      <td class="${sgnc(e.delta)}" style="font-weight:600"${jt ? ` title="${attr(jt)}"` : ''}>${e.delta > 0 ? '+' : ''}${e.delta}${adj ? '<span style="color:var(--muted)">*</span>' : ''}</td>
+      <td><span class="ar">${e.score_from} &rarr;</span> <b class="to">${e.score_to}</b></td><td><span class="ar">#${e.rank_from} &rarr;</span> <b class="to">#${e.rank_to}</b></td>
+      <td class="l">${esc(e.driver || '–')}</td><td class="${sgnc(e.ret_since)}">${p1(e.ret_since)}</td><td class="${sgnc(e.alpha_since)}">${p1(e.alpha_since)}</td></tr>`;
+  }).join('');
+  $('tbl').innerHTML = `<div class="scroll"><table class="tbl"><thead><tr>${th(K, 'date', L('Date', 'Data'), {l: 1, def})}${th(K, 'stock', L('Stock', 'Titolo'), {l: 1, str: 1, def})}
+    ${th(K, 'delta', L('Jump', 'Salto'), {def, tip: L('Score change over the window. Positive = the stock climbed the ranking.', 'Variazione del punteggio nella finestra. Positivo = il titolo è salito in classifica.')})}
+    ${th(K, 'score_to', L('Score', 'Punteggio'), {def, tip: L('Score before and after the move (0-100). Sorts by the score after.', 'Punteggio prima e dopo il salto (0-100). Ordina per quello dopo.')})}
+    ${th(K, 'rank_to', L('Rank', 'Posizione'), {def, tip: L('Position in the ranking before and after. Sorts by the position after.', 'Posizione in classifica prima e dopo. Ordina per quella dopo.')})}
+    ${th(K, 'driver', L('Driven by', 'Mosso da'), {l: 1, str: 1, def, tip: L('The factor that changed the most: the reason behind the jump.', 'Il fattore cambiato di più: il motivo del salto.')})}
+    ${th(K, 'ret_since', HZ ? L(`After ${HZ}`, `Dopo ${HZ}`) : L('Since', 'Da allora'), {def, tip: HZ ? L(`Price return over ${HZ} sessions, starting from the close of the session after the jump (when the signal can be acted on).`, `Rendimento in ${HZ} sedute, partendo dalla chiusura della seduta dopo il salto (quando il segnale si può usare).`) : L('Price return from the session after the jump to today. Did the move mean anything?', 'Rendimento dalla seduta dopo il salto a oggi. Il salto voleva dire qualcosa?')})}
+    ${th(K, 'alpha_since', 'vs S&P 500', {def, tip: L('Return minus the S&P 500 over the same period: separates the stock from the market.', 'Rendimento meno l\'S&P 500 nello stesso periodo: separa il titolo dal mercato.')})}</tr></thead><tbody>${body}</tbody></table></div>
+    ${R.length > LIM ? `<div class="more"><span class="ibtn" onclick="LIM+=150;renderTable()">${L(`Show more (${R.length - LIM})`, `Mostra altri (${R.length - LIM})`)}</span></div>` : ''}
+    <div class="note">${L('* = the jump is net of a smart-money bonus that expired in the window (hover the number). REP = results released in the window; FILED = financial report filed in the window.', '* = il salto è al netto di un bonus smart money scaduto nella finestra (passa sul numero). REP = risultati pubblicati nella finestra; FILED = bilancio depositato nella finestra.')}</div>`;
+}
+function render(){ renderTable(); syncFlt(); spy(); }   // setSort di paper.js richiama render()
+function page(){
+  const th = DATA.thresholds || {'1d': 5, '5d': 7};
+  const tip = {'1d': L(`Score up or down by at least ${th['1d']} points in one trading session.`, `Punteggio su o giù di almeno ${th['1d']} punti in una seduta.`),
+               '5d': L(`Score up or down by at least ${th['5d']} points over five trading sessions (weekends don't count).`, `Punteggio su o giù di almeno ${th['5d']} punti in cinque sedute (i fine settimana non contano).`)};
+  // testata come le altre pagine: data nell'occhiello, sottotitolo su una riga
+  const n = th[VIEW], sub = VIEW === '1d' ? L(`Score up or down by at least ${n} points in one session, with the factor behind it and how the stock did after.`, `Punteggio su o giù di almeno ${n} punti in una seduta, col fattore che l'ha mosso e com'è andato il titolo dopo.`)
+    : L(`Score up or down by at least ${n} points in five sessions, with the factor behind it and how the stock did after.`, `Punteggio su o giù di almeno ${n} punti in cinque sedute, col fattore che l'ha mosso e com'è andato il titolo dopo.`);
+  $('head').innerHTML = `<div class="hd" style="border-top:none"><div class="id"><div class="eyebrow">Big movers &middot; ${L('updated', 'aggiornato')} ${esc(String(DATA.updated || '').slice(0, 10))}</div><h1>${L('Big moves in the score', 'Grandi salti nel punteggio')}</h1>
+      <div class="tag">${sub}</div></div></div>`;
+  // la finestra (1 o 5 sedute) vale per riepilogo e salti: sta nella barra fissa, sempre a portata
+  $('bar').innerHTML = secnav([['s-sum', L('Summary', 'Riepilogo')], ['s-list', L('Moves', 'Salti')]],
+    `<span class="seg">${[['1d', L('1 session', '1 seduta')], ['5d', L('5 sessions', '5 sedute')]].map(([k, l]) => `<span class="${VIEW === k ? 'on' : ''}" onclick="setView('${k}')" title="${attr(tip[k])}">${l}</span>`).join('')}</span>`);
+  const rng = (id, lab) => `<span class="rng">${lab}<input type="range" id="${id}" min="${BND[id[0]][0]}" max="${BND[id[0]][1]}" step="1" value="${RNG[id] ?? BND[id[0]][id.endsWith('Min') ? 0 : 1]}" oninput="setRange('${id}',this.value)"><span class="v" id="${id}V"></span></span>`;
+  $('content').innerHTML = `<section class="sx" id="s-sum"><div class="sxh"><h2>${L('Summary', 'Riepilogo')}</h2><span class="sub">${L('of the moves shown below, with the filters applied', 'dei salti mostrati sotto, coi filtri applicati')}</span></div><div id="sum"></div></section>
+    <section class="sx" id="s-list"><div class="sxh"><h2>${L('Moves', 'Salti')}</h2><span class="sub">${L('click a column to sort', 'clicca una colonna per ordinare')}</span></div>
+      <div class="fbar"><span class="fbtn ${FOPEN ? 'on' : ''}" id="fbtn" onclick="toggleF()">${L('Filters', 'Filtri')}<span class="n" id="fcnt"></span><span class="car">&#9660;</span></span><span class="fsum" id="fsum"></span>
+        <input type="text" placeholder="${attr(L('Ticker or company', 'Ticker o società'))}" value="${esc(SQ)}" oninput="setQ(this.value)"></div>
+      <div class="fbox ${FOPEN ? '' : 'off'}" id="fbox">
+        <span class="lab">${L('Driven by', 'Mosso da')}</span><div class="ctl">${DRV_ALL.map(d => `<span class="dchip ${drvSel.has(d) ? 'on' : ''}" onclick="toggleDrv('${d}')">${esc(d)}</span>`).join('')}</div>
+        <span class="lab">vs S&amp;P 500</span><div class="ctl r2">${rng('aMin', L('from', 'da'))}${rng('aMax', L('to', 'a'))}</div>
+        <span class="lab">${L('Jump', 'Salto')}</span><div class="ctl r2">${rng('jMin', L('from', 'da'))}${rng('jMax', L('to', 'a'))}</div>
+        <span class="lab" title="${attr(L('Measures every move at the same distance: return and vs S&P 500 after N sessions from the session after the jump. Moves that have not reached N sessions yet are left out. At the far right: from the jump to today.', 'Misura tutti i salti alla stessa distanza: rendimento e vs S&P 500 dopo N sedute dalla seduta successiva al salto. I salti che non hanno ancora N sedute restano fuori. Tutto a destra: dal salto a oggi.'))}">${L('Effect after', 'Effetto dopo')}</span><div class="ctl"><span class="rng"><input type="range" id="hz" min="1" max="${HZMAX + 1}" step="1" value="${HZ || HZMAX + 1}" oninput="setHz(this.value)" style="width:320px"><span class="v" id="hzV"></span></span></div>
+        <span></span><div class="ctl"><span class="reset" id="reset" onclick="resetFilters()">${L('Reset filters', 'Azzera i filtri')} &times;</span></div>
+      </div>
+      <div id="tbl"></div></section>`;
+  render();
+}
+// i chip dei fattori e la finestra ridisegnano tutta la pagina (stato nei chip e nella testata)
+const _toggle = toggleDrv; toggleDrv = d => { _toggle(d); page(); };
+const _setView = setView; setView = v => { _setView(v); page(); };
+const _reset = resetFilters; resetFilters = () => { _reset(); page(); };
+fetch('movers.json?v=' + Date.now()).then(r => r.json()).then(j => {
+  DATA = j;
+  DRV_ALL = [...new Set((j.events || []).map(e => e.driver).filter(Boolean))].sort(); DRV_DEF = DRV_ALL.filter(d => d !== 'upside'); drvSel = new Set(DRV_DEF);
+  ((j.spy_path || {}).d || []).forEach((d, i) => { SPYI[d] = i; });
+  const hqs = new URLSearchParams(location.search).get('hz'), hq = +hqs;   // ?hz=20 apre a 20 sedute, ?hz=today dal salto a oggi
+  if(hqs === 'today') HZ = null; else if(hq >= 1 && hq <= HZMAX) HZ = Math.round(hq);
+  const ev = j.events || [], al = ev.map(e => e.alpha_since).filter(v => v != null), dl = ev.map(e => e.delta).filter(v => v != null);
+  BND.a = [Math.floor(Math.min(0, ...al)), Math.ceil(Math.max(0, ...al))]; BND.j = [Math.floor(Math.min(0, ...dl)), Math.ceil(Math.max(0, ...dl))];
+  page();
+}).catch(() => { $('content').innerHTML = `<div class="none">${L('Data not available right now.', 'Dati non disponibili in questo momento.')}</div>`; });
+</script>
+<script src="data_status.js?v=20261218a"></script>
+<script src="tips.js?v=20261218b"></script>
+<script src="trend_badge.js?v=20261218c"></script>
+</body>
+</html>

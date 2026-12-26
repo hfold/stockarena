@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — Politician</title>
+<script src="theme.js?v=20261217b"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="paper.css?v=20261218g">
+<style>
+/* PAGINA DEL POLITICO nel tema PAPER (18/12): titoli ancora nella finestra di tenuta e titoli usciti, rendimenti dal
+   giorno della dichiarazione (replicabile) o dell'operazione (bravura del politico); dati in politicians/<slug>.json */
+.stiles{grid-template-columns:repeat(5,minmax(0,1fr))}
+.back{font-size:13px;color:var(--text2)}
+.scroll{overflow-x:auto;scrollbar-color:var(--line) transparent}
+@media(max-width:1000px){ .stiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools"><span id="langsw"></span><button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button></div>
+</div></header>
+<main class="pg">
+  <div style="margin:6px 0 4px"><a class="back" href="politicians.html">&lsaquo; Smart money &middot; <span id="backl"></span></a></div>
+  <div id="head"></div>
+  <div id="bar"></div>
+  <div id="content"><div class="none">Loading…</div></div>
+  <div class="footer" id="footer"></div>
+</main>
+<div id="chtip"></div>
+<script src="paper.js?v=20261221a"></script>
+<script>
+$('backl').textContent = L('Politicians', 'Politici');
+$('footer').innerHTML = L('Stock Arena &middot; US Congress disclosures &middot; not financial advice', 'Stock Arena &middot; dichiarazioni del Congresso USA &middot; non è una consulenza finanziaria');
+let DATA = null, TF = '3m', BASIS = 'filed', NAMES = {};
+const TF_DAYS = {'1m': 30, '2m': 61, '3m': 91, '6m': 182};
+const TFW = t => { const n = parseInt(t); return L(`${n} month${n > 1 ? 's' : ''}`, `${n} mes${n > 1 ? 'i' : 'e'}`); };
+const p1 = v => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(1) + '%';
+const pc = v => `<td class="${sgnc(v)}">${p1(v)}</td>`;
+const T = t => BASIS === 'txn'
+  ? {start: t.txn_date || t.filed_date, entry: t.entry_price_txn, now: t.ret_now_txn, rets: t.rets_txn || {}, alpha: t.alpha_txn || {}}
+  : {start: t.filed_date, entry: t.entry_price, now: t.ret_now, rets: t.rets || {}, alpha: t.alpha || {}};
+const lag = t => t.txn_date ? ` <span class="d" style="color:var(--muted)">${L(`filed ${Math.round((new Date(t.filed_date) - new Date(t.txn_date)) / 864e5)}d later`, `dichiarata ${Math.round((new Date(t.filed_date) - new Date(t.txn_date)) / 864e5)} g dopo`)}</span>` : '';
+const ago = d => { const n = Math.round((Date.now() - new Date(d)) / 864e5); return L(`${n}d ago`, `${n} g fa`); };
+const tkCell = t => `<td class="l"><a class="tk" href="stock.html?t=${t}">${t}</a><span class="nm">${esc((NAMES[t] || '').slice(0, 28))}</span></td>`;
+function setTF(t){ TF = t; render(); }
+function setBasis(b){ BASIS = b; render(); }
+const H_TRADED = () => `<th class="l" data-tip="${attr(L('The day the politician actually traded, and how many days later it was made public.', 'Il giorno in cui il politico ha davvero operato, e quanti giorni dopo è stato reso pubblico.'))}">${L('Traded', 'Operazione')}</th>`;
+const H_FILED = () => `<th class="l" data-tip="${attr(L('The day the buy was made public.', 'Il giorno in cui l\'acquisto è stato reso pubblico.'))}">${L('Filed', 'Dichiarata')}</th>`;
+const H_ENTRY = () => `<th data-tip="${attr(BASIS === 'txn' ? L('Closing price on the trade date.', 'Prezzo di chiusura del giorno dell\'operazione.') : L('Closing price on the filing date.', 'Prezzo di chiusura del giorno della dichiarazione.'))}">${L('Entry', 'Ingresso')}</th>`;
+// un acquisto e' ATTIVO se partito entro la finestra scelta (ancora nel periodo di tenuta), USCITO se piu' vecchio:
+// per gli usciti il rendimento e' quello sulla finestra (rets[tf])
+function render(){
+  if(!DATA) return;
+  const days = TF_DAYS[TF], now = Date.now(), active = [], exited = [];
+  for(const t of DATA.trades) ((now - new Date(T(t).start)) / 864e5 <= days ? active : exited).push(t);
+  const s = ((BASIS === 'txn' ? DATA.stats_txn : DATA.stats) || {})[TF];
+  const per = `<span class="seg">${['1m', '2m', '3m', '6m'].map(t => `<span class="${t === TF ? 'on' : ''}" onclick="setTF('${t}')" title="${attr(L(`holding window: ${TFW(t)}`, `finestra di tenuta: ${TFW(t)}`))}">${t.toUpperCase()}</span>`).join('')}</span>`;
+  const bas = `<span class="seg">${[['filed', L('From the filing date', 'Dal giorno della dichiarazione'), L('Returns from the day the buy was made public: the entry you could actually copy. The smart-money signal uses this.', 'Rendimento dal giorno in cui l\'acquisto è diventato pubblico: l\'ingresso che si poteva davvero copiare. Il segnale smart money usa questo.')],
+    ['txn', L('From the trade date', 'Dal giorno dell\'operazione'), L('Returns from the day the politician actually traded. Not replicable (the buy was not public yet), but it shows the politician\'s own skill.', 'Rendimento dal giorno in cui il politico ha davvero operato. Non replicabile (l\'acquisto non era ancora pubblico), ma mostra la bravura del politico.')]]
+    .map(([k, l, tip]) => `<span class="${BASIS === k ? 'on' : ''}" onclick="setBasis('${k}')" title="${attr(tip)}">${l}</span>`).join('')}</span>`;
+  $('head').innerHTML = `<div class="hd"><div class="id"><div class="eyebrow">Smart money &middot; ${L('Politician', 'Politico')}</div><h1>${esc(DATA.filer)}</h1>
+      <div class="tag">${L(`${DATA.trades.length} buys tracked`, `${DATA.trades.length} acquisti seguiti`)} &middot; ${L(`${active.length} still in the ${TFW(TF)} window`, `${active.length} ancora nella finestra di ${TFW(TF)}`)}</div></div>
+    <div class="px" style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">${per}${bas}</div></div>`;
+  $('bar').innerHTML = secnav([['s-avg', L('Track record', 'Risultati')], ['s-held', L('Held', 'In portafoglio')], ['s-closed', L('Closed', 'Usciti')]]);
+  const tiles = s ? [[L('Trades', 'Operazioni'), s.n, ''], [L('Average return', 'Rendimento medio'), p1(s.avg), sgnc(s.avg)], [L('Extra vs S&P 500', 'Extra su S&P 500'), p1(s.alpha), sgnc(s.alpha)], [L('Positive', 'Positivi'), s.hit + '%', ''], [L('Beat the S&P 500', 'Battono l\'S&P 500'), s.beat + '%', '']]
+    .map(([l, v, c]) => `<div class="tile"><div class="eyebrow">${l}</div><div class="big ${c}">${v}</div></div>`).join('') : '';
+  const sortD = a => a.slice().sort((x, y) => y.filed_date.localeCompare(x.filed_date));
+  const aRows = sortD(active).map(t => { const x = T(t); return `<tr>${tkCell(t.ticker)}<td class="l">${t.txn_date || '–'}${lag(t)}</td><td class="l">${t.filed_date} <span class="d" style="color:var(--muted)">${ago(t.filed_date)}</span></td>
+    <td>${x.entry != null ? '$' + x.entry : '–'}</td><td>${t.now_price != null ? '$' + t.now_price : '–'}</td>${pc(x.now)}</tr>`; }).join('');
+  const eRows = sortD(exited).map(t => { const x = T(t); return `<tr>${tkCell(t.ticker)}<td class="l">${t.txn_date || '–'}${lag(t)}</td><td class="l">${t.filed_date}</td>
+    <td>${x.entry != null ? '$' + x.entry : '–'}</td>${pc(x.rets[TF])}${pc(x.alpha[TF])}</tr>`; }).join('');
+  $('content').innerHTML = `<section class="sx" id="s-avg"><div class="sxh"><h2>${L('Track record', 'Risultati')}</h2><span class="sub">${L(`buys measured ${TFW(TF)} after`, `acquisti misurati ${TFW(TF)} dopo`)} &middot; ${BASIS === 'txn' ? L('from the trade date', 'dal giorno dell\'operazione') : L('from the filing date', 'dal giorno della dichiarazione')}</span></div>
+      ${s ? `<div class="tiles stiles">${tiles}</div>` : `<div class="none">${L('No matured trades in this window.', 'Nessuna operazione matura in questa finestra.')}</div>`}</section>
+    <section class="sx" id="s-held"><div class="sxh"><h2>${L('Held', 'In portafoglio')} <span style="color:var(--muted)">${active.length}</span></h2><span class="sub">${L(`bought within ${TFW(TF)}, still in the holding window · return to date`, `comprati negli ultimi ${TFW(TF)}, ancora nella finestra di tenuta · rendimento a oggi`)}</span></div>
+      ${active.length ? `<div class="scroll"><table class="tbl"><thead><tr><th class="l">${L('Stock', 'Titolo')}</th>${H_TRADED()}${H_FILED()}${H_ENTRY()}<th>${L('Now', 'Ora')}</th><th>${L('To date', 'A oggi')}</th></tr></thead><tbody>${aRows}</tbody></table></div>`
+        : `<div class="none">${L('No open positions in this window.', 'Nessuna posizione aperta in questa finestra.')}</div>`}</section>
+    <section class="sx" id="s-closed"><div class="sxh"><h2>${L('Closed', 'Usciti')} <span style="color:var(--muted)">${exited.length}</span></h2><span class="sub">${L(`older than ${TFW(TF)}, return measured over the ${TFW(TF)} window`, `più vecchi di ${TFW(TF)}, rendimento misurato sulla finestra di ${TFW(TF)}`)}</span></div>
+      ${exited.length ? `<div class="scroll"><table class="tbl"><thead><tr><th class="l">${L('Stock', 'Titolo')}</th>${H_TRADED()}${H_FILED()}${H_ENTRY()}<th>${L('Return', 'Rendimento')} ${TF.toUpperCase()}</th><th>${L('Extra vs S&P 500', 'Extra su S&P 500')}</th></tr></thead><tbody>${eRows}</tbody></table></div>`
+        : `<div class="none">${L('No closed positions in this window.', 'Nessuna posizione chiusa in questa finestra.')}</div>`}</section>`;
+  spy();
+}
+fetch('ranking.json?v=' + Date.now()).then(r => r.json()).then(j => { (j.stocks || []).forEach(x => { NAMES[x.ticker] = x.name || ''; }); render(); }).catch(() => {});
+const slug = new URLSearchParams(location.search).get('f');
+fetch(`politicians/${slug}.json?v=` + Date.now()).then(r => r.ok ? r.json() : null).then(j => {
+  if(!j){ $('content').innerHTML = `<div class="none">${L('Politician not found.', 'Politico non trovato.')}</div>`; return; }
+  DATA = j; document.title = 'STOCK ARENA — ' + j.filer; render();
+});
+</script>
+<script src="data_status.js?v=20261218a"></script>
+<script src="tips.js?v=20261218b"></script>
+<script src="trend_badge.js?v=20261218c"></script>
+</body>
+</html>

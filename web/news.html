@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — Daily news</title>
+<script src="theme.js?v=20261217b"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="paper.css?v=20261218g">
+<style>
+/* PAGINA DAILY NEWS nel tema PAPER (18/12): stessi dati (daily/<giorno>.json) e funzioni della versione a colori:
+   rendimenti del giorno dei portafogli, brief scritto dal modello, macro, ETF, voto degli 8-K, giornale delle notizie;
+   la ricerca per titolo (nella barra fissa) filtra tutta la pagina. */
+#s-brief .sxh h2::before{border-radius:50%}
+#s-macro .sxh h2::before{clip-path:polygon(50% 0,100% 100%,0 100%);width:13px;height:12px}
+#s-etf .sxh h2::before{transform:rotate(45deg) scale(.85)}
+#s-score .sxh h2::before{width:13px;height:5px}
+#s-journal .sxh h2::before{width:5px;height:13px}
+/* scelta del giorno nella testata */
+.daypick{display:flex;align-items:center;gap:6px}
+/* STRISCIA DELLA DATA (21/12): quando la testata esce dallo schermo resta bloccata sotto la barra del sito, compatta
+   (giorno, seduta, SPY/VIX, selettore). Fissa e non nel flusso: comparendo non sposta la pagina; la barra delle
+   sezioni scende sotto di lei (--minih) */
+.dmini{position:fixed;left:0;right:0;z-index:45;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line2)}
+.dmini[hidden]{display:none}
+.dmini .in{max-width:1180px;margin:0 auto;padding:7px 28px;display:flex;align-items:center;gap:14px}
+.dmini .t{font-family:var(--f-head);font-size:21px;color:var(--text);text-transform:capitalize;white-space:nowrap}
+.dmini .m{font-size:13px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.dmini .m .eyebrow{font-size:10.5px;margin-right:8px}
+.dmini .daypick{margin-left:auto}
+body.mini .secnav{top:calc(var(--tbh,53px) + var(--minih,0px))}
+@media(max-width:640px){ .dmini .in{padding:6px 16px;gap:8px} .dmini .m{display:none}
+  .dmini .t{font-size:16px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .dmini .daypick{gap:4px} .dmini .daypick select{font-size:12px;height:26px;padding:0 4px} .dmini .ibtn{height:26px;min-width:26px;padding:0 7px} }
+.daypick select{font:inherit;font-size:13.5px;height:30px;padding:0 8px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:999px}
+.ibtn.off{opacity:.3;pointer-events:none}
+.rebuilt{font-size:12.5px;color:var(--warn);margin-top:4px}
+/* ricerca nella barra fissa */
+.secnav{overflow:visible}
+.srch{position:relative;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.srch input{font:inherit;font-size:13px;width:210px;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);outline:none}
+.srch input:focus{border-color:var(--text2)}
+.sugg{position:absolute;top:34px;right:0;z-index:70;min-width:280px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 36px rgba(0,0,0,.22);padding:4px 0}
+.sugg[hidden]{display:none}
+.sugg div{padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap;color:var(--text2)}
+.sugg div b{color:var(--text);margin-right:6px}
+.sugg div.on,.sugg div:hover{background:var(--surface2)}
+.schip{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--text);color:var(--bg);cursor:pointer;white-space:nowrap}
+.schip:hover{background:var(--neg)}
+/* brief */
+.bhead{font-family:var(--f-head);font-weight:var(--head-weight);font-size:26px;line-height:1.25;margin:4px 0 12px;max-width:960px}
+.blab{font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--text);font-weight:700;margin:24px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.blab .d{text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted)}
+.blist{margin:0;padding:0 0 0 18px;font-size:14.5px;line-height:1.6;color:var(--text2);max-width:960px}
+.blist li{margin:4px 0}
+.blist b{color:var(--text);font-weight:600}
+.blist ul{padding-left:18px}
+.bsrc{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:6px;white-space:nowrap}
+.blnk{border-bottom:1px dotted var(--muted)}
+.bphase{font-family:var(--f-head);font-size:19px;margin:2px 0 6px}
+.tbl.sm{font-size:13px} .tbl.sm td{padding:6px 8px} .tbl.sm th{padding:6px 8px 5px}
+.tbl td.wrap{white-space:normal}
+.tbl a.hl{color:var(--text2)} .tbl a.hl:hover{color:var(--accent)}
+.flag{font-size:10.5px;letter-spacing:.8px;font-weight:700;color:var(--neg);border:1px solid color-mix(in srgb,var(--neg) 50%,transparent);border-radius:999px;padding:1px 7px}
+.cand{font-size:10.5px;letter-spacing:.6px;font-weight:700;color:var(--accent2);margin-left:6px}
+.secl{cursor:pointer;border-bottom:1px dotted var(--muted)} .secl:hover{color:var(--accent)}
+.warnt{color:var(--neg)}
+/* macro: una scheda per serie */
+.mgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.mc2{border:1px solid var(--line2);padding:10px 12px 8px;cursor:help}
+.mc2:hover{border-color:var(--line)}
+.mc2 .ml{font-size:12.5px;color:var(--text2)}
+.mc2 .mv{font-family:var(--f-num);font-size:22px;font-weight:var(--head-weight);margin-top:2px}
+.mc2 .mv small{font-family:var(--f-body);font-size:12.5px;color:var(--muted);margin-left:3px}
+.mc2 .mc{display:flex;gap:12px;font-size:12.5px;color:var(--muted)}
+.mc2 .md{font-size:11.5px;color:var(--muted);margin-top:2px}
+.mc2 svg{display:block;width:100%;height:26px;margin-top:4px}
+.mgood{color:var(--pos)} .mbad{color:var(--neg)} .mneu{color:var(--text2)}
+/* etichette accanto ai titoli */
+.pill{display:inline-block;margin-left:6px;font-size:10.5px;letter-spacing:.6px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--text2);vertical-align:1px;white-space:nowrap}
+.pill.sc{cursor:pointer}
+.pill.sc.pos{color:var(--pos);border-color:color-mix(in srgb,var(--pos) 50%,transparent)}
+.pill.sc.neg{color:var(--neg);border-color:color-mix(in srgb,var(--neg) 50%,transparent)}
+.pill.held{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.pill.rep{color:var(--accent2);border-color:color-mix(in srgb,var(--accent2) 50%,transparent)}
+.pill.cat{color:var(--muted)}
+.ftag{display:inline-block;font-size:10.5px;letter-spacing:.5px;font-weight:600;padding:1px 5px;margin-right:4px;border-radius:3px;background:var(--surface2);color:var(--text2)}
+.tkl{font-weight:600;color:var(--text);cursor:pointer} .tkl:hover{color:var(--accent)}
+.pnews span.t{font-weight:600;cursor:pointer;margin-right:2px} .pnews span.t:hover{color:var(--accent)}
+.pnews span.t.hit{background:color-mix(in srgb,var(--accent) 20%,transparent)}
+.pnews .w{display:inline-block;margin-right:10px}
+tr.grp td{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);font-weight:600;text-align:left;padding:18px 8px 6px;border-bottom:1px solid var(--line)}
+.flash td,.flash{animation:fl 2.6s ease-out}
+@keyframes fl{0%,40%{background:color-mix(in srgb,var(--accent) 22%,transparent)}100%{background:transparent}}
+.scroll{overflow-x:auto;scrollbar-color:var(--line) transparent}
+.sbox{max-height:460px;overflow:auto;scrollbar-color:var(--line) transparent}
+.sbox thead th{position:sticky;top:0;background:var(--bg);z-index:2}
+.counts{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:8px}
+.counts b{color:var(--text)}
+/* giornale */
+.nfilt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.nfilt select,.nfilt input{font:inherit;font-size:13px;height:30px;padding:0 10px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:999px}
+.nfilt input{width:220px}
+.nfilt .af{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);cursor:pointer}
+.nfilt .cnt{color:var(--muted);font-size:13px;margin-left:auto}
+.nrow{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.nrow .nt{color:var(--muted);font-size:12.5px;padding-top:2px;white-space:nowrap}
+.nrow a.ti{color:var(--text)} .nrow a.ti:hover{color:var(--accent)}
+.nrow .meta{color:var(--muted);font-size:12.5px;margin-top:2px}
+.nrow .lead{margin-right:4px}
+@media(max-width:1000px){ .mgrid{grid-template-columns:repeat(2,minmax(0,1fr))} .srch input{width:150px} }
+.ev{margin:2px 0;line-height:1.45} .ev+.ev{margin-top:5px} .ev .evd{color:var(--text2)}
+@media(max-width:700px){ .tbl.sm{display:block;overflow-x:auto;max-width:100%} .two{grid-template-columns:minmax(0,1fr)} }
+@media(max-width:700px){ #s-pf .tiles{grid-template-columns:1fr 1fr;gap:12px 0} #s-pf .tile{border-left:none;padding:4px 0} #s-pf .tile .big{font-size:24px} }
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools"><span id="langsw"></span><button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button></div>
+</div></header>
+<main class="pg">
+  <div id="head"></div>
+  <div id="bar"></div>
+  <div id="content"><div class="none">Loading…</div></div>
+  <div class="footer" id="footer"></div>
+</main>
+<div id="mini" class="dmini" hidden></div>
+<div id="chtip"></div>
+<script src="paper.js?v=20261221a"></script>
+<script>
+$('footer').innerHTML = L('Stock Arena &middot; news from Google News, Yahoo Finance and SEC EDGAR, market data from FRED and the exchanges &middot; not financial advice',
+  'Stock Arena &middot; notizie da Google News, Yahoo Finance e SEC EDGAR, dati di mercato da FRED e dalle borse &middot; non è una consulenza finanziaria');
+if(IT) document.title = 'STOCK ARENA — Notizie del giorno';
+let DAYS = [], D = null;
+const NEWS_CATS = [['all', L('All themes', 'Tutti i temi')], ['macro', 'Macro'], ['markets', L('Markets', 'Mercati')], ['geopolitics', L('Geopolitics', 'Geopolitica')],
+  ['commodities', L('Commodities', 'Materie prime')], ['sector', L('Sectors', 'Settori')], ['company', L('Companies', 'Società')], ['filing', L('8-K filings', 'Documenti 8-K')]];
+const NF = {cat: 'all', sector: '', ticker: '', q: '', limit: 150, range: 'day'};
+const SNAPS = {};      // giornale su piu' giorni: i file del periodo, caricati una volta sola
+const RANGES = [['day', L('That day', 'Quel giorno')], ['week', L('Last week', 'Ultima settimana')], ['month', L('Last month', 'Ultimo mese')]];
+let JNEWS = null, ETF_SORT = null, ETF_DIR = -1;
+const pc = (v, d = 1) => v == null ? '<span class="d" style="color:var(--muted)">–</span>' : `<span class="${sgnc(v)}">${pct(v, d)}</span>`;
+const short = n => String(n || '').split('—')[0].trim();
+const fmtDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString(IT ? 'it-IT' : 'en-US', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
+
+// ───────────── ricerca per titolo: filtra tutta la pagina ─────────────
+let SQ = '', NAMES = {}, SEL = [], SUGI = 0;
+fetch('ranking.json?v=' + Date.now()).then(r => r.json()).then(j => { (j.stocks || []).forEach(x => { NAMES[x.ticker] = x.name || ''; }); }).catch(() => {});
+const textHit = tk => { const q = SQ.trim().toUpperCase(); return !q || (!!tk && (tk.toUpperCase().startsWith(q) || (NAMES[tk] || '').toUpperCase().includes(q))); };
+const searchOn = () => SEL.length > 0 || !!SQ.trim();
+function searchHit(tk){ if(!searchOn()) return true; if(!tk) return false; return (!SEL.length || SEL.includes(tk.toUpperCase())) && textHit(tk); }
+function itemHit(tks){       // piu' titoli (portafoglio, notizia): basta uno dei simboli scelti
+  if(!searchOn()) return true;
+  const set = new Set((tks || []).filter(Boolean).map(t => t.toUpperCase()));
+  return (!SEL.length || SEL.some(t => set.has(t))) && (!SQ.trim() || [...set].some(textHit));
+}
+function newsTickers(n){ return [n.ticker, ...(n.source !== 'edgar' ? String(n.extra || '').split(',').map(x => x.trim().toUpperCase()).filter(x => /^[A-Z][A-Z.]{0,5}$/.test(x)) : [])]; }
+function searchURL(){ const u = new URL(location.href); u.searchParams.set('day', D.day); SQ ? u.searchParams.set('q', SQ) : u.searchParams.delete('q');
+  SEL.length ? u.searchParams.set('t', SEL.join(',')) : u.searchParams.delete('t'); history.replaceState(null, '', u.toString()); }
+function setSearch(v){ SQ = v; NF.limit = 150; applySearch(); searchURL(); }
+function suggList(){
+  const q = SQ.trim().toUpperCase(); if(!q) return [];
+  const etf = (D.etf || []).flatMap(g => g.rows.map(r => [r.ticker.replace('^', ''), r.name || ETF_NAMES[r.ticker] || 'ETF']));
+  const all = [...Object.entries(NAMES), ...etf].filter(([t]) => !SEL.includes(t));
+  const score = ([t, nm]) => t === q ? 0 : (t.startsWith(q) ? 1 : ((nm || '').toUpperCase().startsWith(q) ? 2 : ((nm || '').toUpperCase().includes(q) ? 3 : 9)));
+  return all.map(x => [x, score(x)]).filter(([, k]) => k < 9).sort((a, b) => a[1] - b[1] || a[0][0].localeCompare(b[0][0])).slice(0, 8).map(([x]) => x);
+}
+function suggest(){
+  const box = $('sugg'); if(!box) return;
+  const li = suggList(); SUGI = Math.min(SUGI, Math.max(0, li.length - 1));
+  box.hidden = !li.length;
+  box.innerHTML = li.map(([t, nm], i) => `<div class="${i === SUGI ? 'on' : ''}" onmousedown="event.preventDefault();pickSym('${t}')"><b>${t}</b>${esc(nm)}</div>`).join('');
+}
+function suggKey(e){
+  const li = suggList();
+  if(e.key === 'ArrowDown'){ SUGI = Math.min(SUGI + 1, li.length - 1); suggest(); e.preventDefault(); }
+  else if(e.key === 'ArrowUp'){ SUGI = Math.max(SUGI - 1, 0); suggest(); e.preventDefault(); }
+  else if(e.key === 'Enter' && li.length){ pickSym(li[SUGI][0]); e.preventDefault(); }
+  else if(e.key === 'Escape'){ $('sugg').hidden = true; }
+  else if(e.key === 'Backspace' && !SQ && SEL.length){ SEL.pop(); renderChips(); applySearch(); searchURL(); }
+}
+function pickSym(t){ if(!SEL.includes(t)) SEL.push(t); SQ = ''; SUGI = 0;
+  const i = $('tsearch'); if(i){ i.value = ''; i.focus(); }
+  $('sugg').hidden = true; renderChips(); NF.limit = 150; applySearch(); searchURL(); }
+function filterSym(t){ pickSym(t); const i = $('tsearch'); if(i) i.blur(); scrollTo({top: 0, behavior: 'smooth'}); }
+function dropSym(t){ SEL = SEL.filter(x => x !== t); renderChips(); applySearch(); searchURL(); }
+function renderChips(){ const c = $('tchips'); if(c) c.innerHTML = SEL.map(t => `<span class="schip" onclick="dropSym('${t}')" title="${attr((NAMES[t] || ETF_NAMES[t] || t) + ' — ' + L('click to remove', 'clicca per togliere'))}">${t} &times;</span>`).join(''); }
+document.addEventListener('click', e => { if(!e.target.closest('.srch')){ const b = $('sugg'); if(b) b.hidden = true; } });
+// con una ricerca attiva restano solo le sezioni che nominano il titolo (e i loro link nella barra)
+function applySearch(){
+  const on = searchOn(), show = (id, vis) => { const el = $(id); if(el) el.hidden = !vis; const a = document.querySelector(`#secnav a[data-s="${id}"]`); if(a) a.hidden = !vis; };
+  $('pf').innerHTML = pfPanel();
+  show('s-pf', !on || D.portfolios.some(p => itemHit(p.holdings)));
+  $('score').innerHTML = scorePanel();
+  $('moves').innerHTML = on ? '' : PARTS.moves;
+  show('s-co', !on || Object.keys(D.news_scores || {}).some(searchHit));
+  const btxt = JSON.stringify((D.brief && D.brief.brief) || {}).toUpperCase(), q = SQ.trim().toUpperCase();
+  const word = t => new RegExp('(^|[^A-Z0-9])' + t.replace(/[^A-Z0-9]/g, '') + '([^A-Z0-9]|$)').test(btxt);
+  const bhit = !on || ((!SEL.length || SEL.some(word)) && (!q || (q.length >= 3 && btxt.includes(q)) || Object.keys(NAMES).filter(textHit).some(word)));
+  show('s-brief', bhit); show('s-risk', bhit);
+  show('s-macro', !on);
+  $('etf').innerHTML = etfPanel();
+  const ehit = !on || /<tr id="etf-/.test($('etf').innerHTML);
+  show('s-etf', ehit); show('s-data', ehit);
+  renderNews();
+  show('s-journal', !on || journalNews().some(newsMatch));
+  spy();
+}
+
+// ───────────── testata e barra ─────────────
+function headTag(){
+  const spyR = ((D.etf || []).flatMap(g => g.rows).find(r => r.ticker === 'SPY') || {}).d1, vix = (D.etf || []).flatMap(g => g.rows).find(r => r.ticker === '^VIX');
+  const nf = (D.news || []).filter(n => n.source === 'edgar').length;
+  return `S&amp;P 500 (SPY) ${pc(spyR, 2)}${vix ? ` &middot; VIX ${vix.price}` : ''} &middot; ${(D.news || []).length} ${L('news', 'notizie')} &middot; ${nf} ${L('8-K filings', 'documenti 8-K')}`;
+}
+function headHtml(){
+  return `<div class="hd" style="border-top:none;padding-top:4px"><div class="id"><div class="eyebrow">Daily news &middot; ${L('market data to the close of', 'dati di mercato alla chiusura del')} ${D.market_asof || '–'}</div>
+      <h1 style="text-transform:capitalize">${fmtDay(D.day)}</h1>
+      <div class="tag">${headTag()}</div>
+      ${D.rebuilt ? `<div class="rebuilt" title="${attr(L('The daily run did not complete for this session: the page was rebuilt later from the data of that session.', 'Il giro giornaliero non si è completato per questa seduta: la pagina è stata ricostruita dopo coi dati di quella seduta.'))}">&#9888; ${L('rebuilt later', 'ricostruita dopo')}</div>` : ''}</div>
+    ${dayPick()}</div>`;
+}
+// striscia compatta bloccata sotto la barra del sito quando la testata non si vede piu'
+function miniHtml(){
+  return `<div class="in"><span class="t">${fmtDay(D.day)}</span><span class="m"><span class="eyebrow">${L('close of', 'chiusura del')} ${D.market_asof || '–'}</span>${headTag()}</span>${dayPick()}</div>`;
+}
+window.MINI_H = 46;
+function miniSync(force){
+  const m = $('mini'), h = $('head'); if(!m || !h || !D) return;
+  const tb = document.querySelector('.tb'), tbh = tb ? tb.offsetHeight : 53;
+  const show = h.getBoundingClientRect().bottom < tbh;
+  if(!force && show === !m.hidden) return;
+  m.style.top = tbh + 'px'; m.hidden = !show;
+  if(show) window.MINI_H = m.offsetHeight;
+  document.documentElement.style.setProperty('--tbh', tbh + 'px');
+  document.documentElement.style.setProperty('--minih', (show ? m.offsetHeight : 0) + 'px');
+  document.body.classList.toggle('mini', show);
+  stickTop();
+}
+addEventListener('scroll', () => miniSync(), {passive: true});
+addEventListener('resize', () => miniSync(true));
+function dayPick(){
+  const i = DAYS.indexOf(D.day);
+  return `<div class="daypick"><span class="ibtn ${i >= DAYS.length - 1 ? 'off' : ''}" onclick="loadDay('${DAYS[i + 1]}')" title="${L('previous day', 'giorno precedente')}">&#8249;</span>
+      <select onchange="loadDay(this.value)" title="${attr(L(`collected ${D.day} · market data as of ${D.market_asof}`, `raccolto il ${D.day} · dati di mercato al ${D.market_asof}`))}">${DAYS.map(d => `<option ${d === D.day ? 'selected' : ''}>${d}</option>`).join('')}</select>
+      <span class="ibtn ${i <= 0 ? 'off' : ''}" onclick="loadDay('${DAYS[i - 1]}')" title="${L('next day', 'giorno successivo')}">&#8250;</span></div>`;
+}
+function barHtml(){
+  const srch = `<span class="srch"><span id="tchips" style="display:contents"></span><input type="text" id="tsearch" placeholder="${L('Filter by ticker or company', 'Filtra per ticker o società')}" value="${esc(SQ)}"
+    oninput="setSearch(this.value);suggest()" onkeydown="suggKey(event)" onfocus="suggest()" autocomplete="off"
+    title="${attr(L('Type a ticker or company name and pick it from the list: the whole page keeps only what concerns it. Pick more to see any of them.', 'Scrivi un ticker o il nome di una società e sceglilo dalla lista: tutta la pagina tiene solo quello che lo riguarda. Scegline più di uno per vederli tutti.'))}"><div class="sugg" id="sugg" hidden></div></span>`;
+  const hasRisk = D.brief && D.brief.brief && D.brief.brief.format === 3;
+  return secnav([['s-pf', L('Portfolios', 'Portafogli')], ['s-brief', L('Market recap', 'Il punto sul mercato')], ...(hasRisk ? [['s-risk', L('Risks and opportunities', 'Rischi e opportunità')]] : []), ['s-co', L('Companies', 'Società')], ['s-data', L('Data', 'Dati')], ['s-journal', L('Journal', 'Giornale')]], srch);
+}
+
+// ───────────── link e tooltip nel brief ─────────────
+const MACRO_WORDS = [[/core CPI|core inflation/i, 'CPILFESL'], [/CPI|headline inflation/i, 'CPIAUCSL'],
+  [/fed funds(?: rate)?/i, 'DFF'], [/(?:2-year|2-yr|two-year|2Y) Treasur\w*|Treasury 2Y|2-year yield/i, 'DGS2'],
+  [/(?:10-year|10-yr|ten-year|10Y) Treasur\w*|Treasury 10Y|10-year yield/i, 'DGS10'], [/yield curve|curve 10Y-2Y|10Y-2Y/i, 'T10Y2Y'],
+  [/breakeven/i, 'T10YIE'], [/unemployment(?: rate)?/i, 'UNRATE'], [/(?:nonfarm )?payrolls?/i, 'PAYEMS'],
+  [/jobless claims|initial claims/i, 'ICSA'], [/high[- ]yield spread|HY spread|credit spread/i, 'BAMLH0A0HYM2'],
+  [/VIX/, 'VIXCLS'], [/dollar index|broad dollar|(?:US |U\.S\. )?dollar/i, 'DTWEXBGS'], [/WTI(?: crude)?|crude oil/i, 'DCOILWTICO'],
+  [/industrial production/i, 'INDPRO'], [/consumer sentiment/i, 'UMCSENT']];
+function linkify(html){
+  const etfs = new Set((D.etf || []).flatMap(g => g.rows.map(r => r.ticker.replace('^', ''))));
+  const parts = MACRO_WORDS.map(([re]) => '(' + re.source + ')');
+  const etfRe = etfs.size ? '\\b(' + [...etfs].sort((a, b) => b.length - a.length).join('|') + ')\\b' : null;
+  const all = new RegExp((etfRe ? etfRe + '|' : '') + parts.join('|'), 'gi');
+  return html.replace(all, (m, ...g) => {
+    if(etfRe && g[0] !== undefined && etfs.has(m.toUpperCase()) && m === m.toUpperCase()) return `<span class="blnk" title="${attr(etfTip(m))}">${m}</span>`;
+    const k = MACRO_WORDS.findIndex(([re]) => new RegExp('^(?:' + re.source + ')$', re.flags.replace('g', '')).test(m)); if(k < 0) return m;
+    const id = MACRO_WORDS[k][1], card = (D.macro || []).find(x => x.id === id);
+    return card ? `<span class="blnk" title="${attr(card.label + (MACRO_TIP[id] ? ': ' + MACRO_TIP[id] : ''))}">${m}</span>` : m;
+  });
+}
+const SECTOR_ETF = {XLK: 'Information Technology', XLE: 'Energy', XLV: 'Health Care', XLF: 'Financials', XLI: 'Industrials',
+  XLY: 'Consumer Discretionary', XLP: 'Consumer Staples', XLU: 'Utilities', XLB: 'Materials', XLRE: 'Real Estate', XLC: 'Communication Services'};
+const ETF_NAMES = {SPY: 'S&P 500', QQQ: 'Nasdaq-100', IWM: L('Russell 2000 (small caps)', 'Russell 2000 (piccole società)'), DIA: 'Dow Jones Industrial Average',
+  RSP: L('S&P 500 equal weight', 'S&P 500 a pesi uguali'), SMH: L('Semiconductors', 'Semiconduttori'), SHY: L('US Treasuries 1-3 years', 'Titoli di Stato USA 1-3 anni'), IEF: L('US Treasuries 7-10 years', 'Titoli di Stato USA 7-10 anni'),
+  TLT: L('US Treasuries 20+ years', 'Titoli di Stato USA oltre 20 anni'), LQD: L('Investment-grade corporate bonds', 'Obbligazioni societarie di qualità'), HYG: L('High-yield corporate bonds', 'Obbligazioni societarie ad alto rendimento'),
+  GLD: L('Gold', 'Oro'), SLV: L('Silver', 'Argento'), USO: L('Crude oil (WTI futures)', 'Petrolio (future WTI)'), UUP: L('US dollar vs major currencies', 'Dollaro contro le valute principali'),
+  EFA: L('Developed markets ex-US', 'Mercati sviluppati fuori dagli USA'), EEM: L('Emerging markets', 'Mercati emergenti'), FXI: L('China large caps', 'Grandi società cinesi'), '^VIX': L('Volatility index (S&P 500 options)', 'Indice di volatilità (opzioni sull\'S&P 500)')};
+function etfTip(t){
+  const k = t === 'VIX' ? '^VIX' : t;
+  if(k === '^VIX') return L('VIX: the volatility index of the S&P 500 (priced from options): the move the market expects over the next 30 days. Higher = more fear; above 20-25 = stress.', 'VIX: l\'indice di volatilità dell\'S&P 500 (dai prezzi delle opzioni): il movimento che il mercato si aspetta nei prossimi 30 giorni. Più alto = più paura; sopra 20-25 = tensione.');
+  if(SECTOR_ETF[t]) return L(`${t}: ETF of the S&P 500 ${SECTOR_ETF[t]} sector (SPDR Select Sector).`, `${t}: ETF del settore ${secName(SECTOR_ETF[t])} dell'S&P 500 (SPDR Select Sector).`);
+  return ETF_NAMES[k] ? L(`${t}: ETF tracking ${ETF_NAMES[k]}.`, `${t}: ETF che replica ${ETF_NAMES[k]}.`) : `${t}: ETF`;
+}
+function flashEl(el){ if(!el) return; el.scrollIntoView({behavior: 'smooth', block: 'center'}); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+
+// ───────────── sintesi AI (testo del modello in inglese; tabelle dal codice) ─────────────
+const cellP = v => v == null ? '<td class="d">–</td>' : `<td class="${sgnc(v)}">${pct(+v, 1)}</td>`;
+function marketMaps(){
+  const rows = Object.fromEntries((D.etf || []).flatMap(g => g.rows).map(r => [r.ticker.replace('^', ''), r]));
+  const sect = ((D.etf || []).find(g => g.group === 'SECTORS') || {rows: []}).rows.slice().sort((a, b) => (b.d1 ?? -1e9) - (a.d1 ?? -1e9));
+  const hd = f => `<thead><tr><th class="l">${f}</th><th>${L('1D', '1G')}</th><th>${L('1W', '1S')}</th><th>1M</th></tr></thead>`;
+  const smap = `<table class="tbl sm">${hd(L('Sector', 'Settore'))}<tbody>${sect.map(r => `<tr><td class="l"><span class="tk" title="${attr(etfTip(r.ticker))}">${r.ticker}</span> <span class="nm">${esc(secName(r.name || ''))}</span></td>${cellP(r.d1)}${cellP(r.w1)}${cellP(r.m1)}</tr>`).join('')}</tbody></table>`;
+  const other = ['SPY', 'QQQ', 'IWM', 'SMH', 'SHY', 'TLT', 'HYG', 'GLD', 'USO', 'UUP'].filter(t => rows[t]);
+  const omap = `<table class="tbl sm">${hd(L('Market', 'Mercato'))}<tbody>${other.map(t => `<tr><td class="l"><span class="tk" title="${attr(etfTip(t))}">${t}</span> <span class="nm">${esc(ETF_NAMES[t] || '')}</span></td>${cellP(rows[t].d1)}${cellP(rows[t].w1)}${cellP(rows[t].m1)}</tr>`).join('')}
+    ${rows.VIX ? `<tr><td class="l"><span class="tk" title="${attr(etfTip('VIX'))}">VIX</span> <span class="nm">${rows.VIX.price}</span></td>${cellP(rows.VIX.d1)}${cellP(rows.VIX.w1)}${cellP(rows.VIX.m1)}</tr>` : ''}</tbody></table>`;
+  return `<div class="two">${smap}${omap}</div>`;
+}
+function pfBestWorst(b){
+  const P = (D.portfolios || []).filter(x => x.d1 != null).slice().sort((a, c) => c.d1 - a.d1); if(!P.length) return '';
+  const spy = P[0].spy_d1;
+  const prow = x => `<tr><td class="l"><a class="tk" href="portfolio.html?pf=${x.id}">${esc(short(x.name))}</a></td>${cellP(x.d1)}${cellP(spy != null ? x.d1 - spy : null)}<td class="l d">${(x.sectors || []).slice(0, 1).map(([k, w]) => esc(secName(k)) + ' ' + w + '%').join('')}</td></tr>`;
+  const hd = t => `<thead><tr><th class="l">${t}</th><th>${L('1D', '1G')}</th><th>vs SPY</th><th class="l">${L('Largest sector', 'Settore principale')}</th></tr></thead>`;
+  return `<div class="two"><table class="tbl sm">${hd(L('Best of the session', 'Migliori della seduta'))}<tbody>${P.slice(0, 4).map(prow).join('')}</tbody></table>
+    <table class="tbl sm">${hd(L('Worst of the session', 'Peggiori della seduta'))}<tbody>${P.slice(-4).reverse().map(prow).join('')}</tbody></table></div>`;
+}
+// righe di "Rispetto al passato" gia' nel quadro dei rischi (18/12: lo spread high yield compariva due volte): history.what
+// e history.rare sono allineati (daily_brief.history_facts), si tolgono quando il quadro c'e'
+const PAST_IN_DASH = new Set(['credit spread', 'VIX level', 'SPY drawdown', 'RSP-SPY']);
+function pastHtml(h, dash){
+  if(!h) return '';
+  if(dash && h.extreme){
+    const keep = (h.rare || []).map((x, i) => [x, (h.what || [])[i]]).filter(([, w]) => !PAST_IN_DASH.has(w)).map(([x]) => x);
+    h = Object.assign({}, h, {rare: keep});
+    if(!keep.length && !h.note && !(h.sessions || []).length && !(h.vix_jumps || []).length) return '';
+  }
+  if(!h.extreme) return h.summary ? `<div class="blab">${L('Against the past', 'Rispetto al passato')}</div><ul class="blist"><li>${esc(h.summary)}</li></ul>` : '';
+  const ses = (h.sessions || []).length ? `<table class="tbl sm"><thead><tr><th class="l">${L('Similar sessions (SPY)', 'Sedute simili (SPY)')}</th><th>${L('1D', '1G')}</th><th>${L('From 12m high', 'Dal massimo 12m')}</th><th>${L('1 week after', '1 settimana dopo')}</th><th>${L('1 month after', '1 mese dopo')}</th></tr></thead><tbody>
+    ${h.sessions.slice().reverse().map(x => `<tr><td class="l">${x.date}</td>${cellP(x.d1)}<td>${x.from_high.toFixed(0)}%</td>${cellP(x.w1)}${cellP(x.m1)}</tr>`).join('')}</tbody></table>` : '';
+  const vj = (h.vix_jumps || []).length ? `<table class="tbl sm"><thead><tr><th class="l">${L('Past VIX jumps (+60% or more)', 'Salti passati del VIX (+60% o più)')}</th><th>VIX</th><th>${L('Jump', 'Salto')}</th><th>SPY ${L('1D', '1G')}</th><th>${L('1 week after', '1 settimana dopo')}</th><th>${L('1 month after', '1 mese dopo')}</th></tr></thead><tbody>
+    ${h.vix_jumps.slice().reverse().map(x => `<tr><td class="l">${x.date}</td><td>${x.vix}</td><td>+${x.jump}%</td>${cellP(x.spy_d1)}${cellP(x.w1)}${cellP(x.m1)}</tr>`).join('')}</tbody></table>` : '';
+  return `<div class="blab">${L('Against the past', 'Rispetto al passato')} <span class="d">${L('since 2020, computed', 'dal 2020, calcolato')}</span></div>
+    <ul class="blist">${(h.rare || []).map(x => `<li>${linkify(esc(x))}</li>`).join('')}${h.note ? `<li><b>${linkify(esc(h.note))}</b></li>` : ''}</ul>
+    <div class="two" style="margin-top:8px">${ses}${vj}</div><div class="note">${L('What happened after past cases is history, not a forecast: few cases.', 'Quello che è successo dopo i casi passati è storia, non una previsione: pochi casi.')}</div>`;
+}
+function briefFoot(o){
+  const unv = o.unverified_numbers || [];
+  return `<div class="note" style="margin-top:16px">${unv.length ? `<span class="warnt">${L('Numbers not found in the data', 'Numeri non trovati nei dati')}: ${unv.map(esc).join(', ')}</span>` : L('Every number in the brief was found in the data.', 'Ogni numero della sintesi è stato trovato nei dati.')}</div>`;
+}
+function briefV3(o){
+  const b = o.brief;
+  const srcTip = x => (x.src || []).length ? ` <span class="bsrc" title="${attr(x.src.map(s => '• ' + s.title + (s.publisher ? ' (' + s.publisher + ')' : '')).join('\n'))}">${x.n} ${L('news', 'notizie')}</span>` : '';
+  const bl = a => (a || []).map(x => `<li><b>${linkify(esc(x.lead))}</b>${x.text ? ': ' + linkify(esc(x.text)) : ''}${srcTip(x)}</li>`).join('');
+  const rr = b.risk_rows || [], rval = r => (r.unit === '$' ? '$' : '') + r.value + (r.unit === '%' ? '%' : r.unit === 'pt' ? ' pt' : '');
+  const rtab = rr.length ? `<table class="tbl sm" style="margin-top:8px"><thead><tr><th class="l">${L('Risk dashboard', 'Quadro dei rischi')}</th><th>${L('Now', 'Ora')}</th><th class="l">${L('Against history', 'Rispetto alla storia')}</th><th>${L('Change', 'Variazione')}</th><th></th></tr></thead><tbody>
+    ${rr.map(r => `<tr><td class="l" title="${attr(r.tip || '')}">${esc(r.name_it || r.name)}</td><td>${rval(r)}</td>
+      <td class="l d">${r.pct != null ? L(`${r.name.startsWith('Equal') ? 'wider' : 'higher'} than on ${r.pct}% of days since ${r.since}`, `${r.name.startsWith('Equal') ? 'più largo' : 'più alto'} che nel ${r.pct}% dei giorni dal ${r.since}`) : ''}</td>
+      <td class="d">${r.chg3m != null ? (r.chg3m > 0 ? '+' : '') + r.chg3m + (r.name.includes('crude') ? '%' : r.name.includes('average') ? ' pt 1M' : ' 3M') : ''}</td>
+      <td>${r.flag ? `<span class="flag" title="${attr(L('High versus history and rising, or at a stress level', 'Alto rispetto alla storia e in salita, o a un livello di tensione'))}">${L('FLAG', 'ALLARME')}</span>` : ''}</td></tr>`).join('')}</tbody></table>` : '';
+  const an = (b.analogs || []).filter(a => a.fwd && Object.keys(a.fwd).length);
+  const fw = v => v ? `<td class="${sgnc(v.median)}">${v.median >= 0 ? '+' : ''}${v.median}% <span class="d" style="color:var(--muted)">(${v.pos}% ${L('up', 'su')})</span></td>` : '<td class="d">–</td>';
+  const atab = an.length ? `<table class="tbl sm" style="margin-top:8px"><thead><tr><th class="l">${L('After similar cases (since 2020)', 'Dopo casi simili (dal 2020)')}</th><th>N</th><th>${L('1 week', '1 settimana')}</th><th>${L('1 month', '1 mese')}</th><th>${L('3 months', '3 mesi')}</th></tr></thead><tbody>
+    ${an.map(a => { const n = Math.max(...Object.values(a.fwd).map(v => v.n)); return `<tr><td class="l wrap" title="${attr(L('Past cases: ', 'Casi passati: ') + (a.dates || []).join(', '))}">${esc(a.what)} <span class="d" style="color:var(--muted)">&rarr; ${a.ticker}</span></td>
+      <td${n < 5 ? ` class="neg" title="${attr(L('very few cases', 'pochissimi casi'))}"` : ''}>${n}</td>${fw(a.fwd['1W'])}${fw(a.fwd['1M'])}${fw(a.fwd['3M'])}</tr>`; }).join('')}</tbody></table>
+    <div class="note">${L('Median return after past cases and the share that went up: history, not a forecast.', 'Rendimento mediano dopo i casi passati e quota che è salita: storia, non una previsione.')}</div>` : '';
+  const bm = b.big_moves || {};
+  const tk = x => `<a class="tk" href="stock.html?t=${x.ticker}" title="${attr(x.name || '')}">${x.ticker}</a> <span class="nm">${esc((x.name || '').slice(0, 22))}</span>${heldTag(x.ticker)}`;
+  const hl = x => x.headline ? `<a class="hl" href="${esc(x.headline.url || '#')}" target="_blank" rel="noopener" title="${attr(x.headline.title)}">${esc(x.headline.title.slice(0, 70))}${x.headline.title.length > 70 ? '…' : ''}</a>` : '<span class="d">–</span>';
+  const sc = s => s && s.score != null ? `<span class="${sgnc(s.score)}" title="${attr(s.key || '')}">${s.score > 0 ? '+' : ''}${s.score}</span>` : `<span class="d" title="${attr(L('filing not rated', 'documento non votato'))}">n/a</span>`;
+  const own = [...(bm.own_down || []), ...(bm.own_up || [])];
+  const otab = own.length ? `<table class="tbl sm" style="margin-top:8px"><thead><tr><th class="l">${L('On their own news (8-K in the session)', 'Per notizie proprie (8-K nella seduta)')}</th><th>${L('1D', '1G')}</th><th class="l">${L('Filing', 'Documento')}</th><th>${L('8-K score', 'Voto 8-K')}</th><th class="l">${L('Headline', 'Titolo')}</th></tr></thead><tbody>
+    ${own.map(x => `<tr><td class="l">${tk(x)}</td>${cellP(x.d1)}<td class="l d">${esc(x.own.items.map(ownItem).join(', '))}</td><td>${sc(x.own.score)}</td><td class="l">${hl(x)}</td></tr>`).join('')}</tbody></table>` : '';
+  const mk = [...(bm.market_down || []), ...(bm.market_up || [])];
+  const mtab = mk.length ? `<table class="tbl sm" style="margin-top:12px"><thead><tr><th class="l">${L('With the market (no filing of their own)', 'Col mercato (nessun documento proprio)')}</th><th>${L('1D', '1G')}</th><th>${L('Sector 1D', 'Settore 1G')}</th><th>${L('Last 8-K', 'Ultimo 8-K')}</th><th class="l">${L('Headline', 'Titolo')}</th></tr></thead><tbody>
+    ${mk.map(x => `<tr><td class="l">${tk(x)}${x.good_results ? `<span class="cand" title="${attr(L('Fell together with its sector right after results rated positive (8-K score): fell without a fault of its own. A candidate to watch, not advice.', 'È sceso insieme al suo settore subito dopo risultati votati positivi (voto dell\'8-K): è sceso senza colpe proprie. Un candidato da seguire, non un consiglio.'))}">★ ${L('GOOD RESULTS', 'BUONI RISULTATI')}</span>` : ''}</td>${cellP(x.d1)}
+      <td>${x.sector_etf ? `<span class="d" style="color:var(--muted)">${x.sector_etf}</span> ${x.sector_d1 != null ? (x.sector_d1 >= 0 ? '+' : '') + x.sector_d1 + '%' : ''}` : ''}</td>
+      <td>${x.prev ? `${sc(x.prev)} <span class="d" style="color:var(--muted)">${x.prev.day.slice(5)}</span>` : '<span class="d">–</span>'}</td><td class="l">${hl(x)}</td></tr>`).join('')}</tbody></table>` : '';
+  const ph = b.phase || {}, se = b.sectors || {}, wk = b.edition === 'weekend';
+  const P = (D.portfolios || []).filter(x => x.d1 != null), rows = Object.fromEntries((D.etf || []).flatMap(g => g.rows).map(r => [r.ticker.replace('^', ''), r]));
+  const spy = P.length ? P[0].spy_d1 : (rows.SPY ? rows.SPY.d1 : null);
+  const sub = `<span class="sub" title="${attr(L(`Written by an LLM (${o.model && o.model.large}) from the headlines and data on this page; the tables, the market phase, the risk dashboard, similar cases and big moves are computed, not written by the model.`, `Scritta da un modello linguistico (${o.model && o.model.large}) dai titoli e dai dati di questa pagina; tabelle, fase di mercato, quadro dei rischi, casi simili e grandi movimenti sono calcolati, non scritti dal modello.`))}">${wk ? L('weekend edition', 'edizione del fine settimana') + ' &middot; ' + L('last session', 'ultima seduta') + ' ' + esc(D.market_asof || '') : L('the session', 'la seduta') + (spy != null ? ` &middot; SPY <span class="${sgnc(spy)}">${pct(+spy)}</span>` : '')}</span>`;
+  // RIORGANIZZAZIONE (18/12): la sintesi si divide fra le sezioni della pagina invece di stare tutta in un blocco
+  const mkt = `<div class="sxh"><h2>${L('Market recap', 'Il punto sul mercato')}</h2>${sub}</div>
+    <div class="bhead">${linkify(esc(b.headline || ''))}</div>
+    ${wk ? `<div class="blab">${L("What's new since the close", 'Cosa è cambiato dalla chiusura')}</div><ul class="blist">${bl(b.since)}</ul>
+      ${(b.week || []).length || (b.earnings_ahead || []).length ? `<div class="blab">${L('Week ahead', 'Settimana in arrivo')}</div><ul class="blist">${bl(b.week)}</ul>
+      ${(b.earnings_ahead || []).length ? `<div class="note">${L('Reporting soon', 'Risultati in arrivo')}: ${b.earnings_ahead.map(x => `<a class="tk" href="stock.html?t=${x.ticker}" title="${attr(x.name + ' · ' + x.date)}">${x.ticker}</a> ${x.date.slice(5)}`).join(' &middot; ')}</div>` : ''}` : ''}`
+      : `<div class="blab">${L('What moved the market', 'Cosa ha mosso il mercato')}</div><ul class="blist">${bl(b.moved)}</ul>`}
+    ${(b.macro || []).length ? `<div class="blab">Macro</div><ul class="blist">${bl(b.macro)}</ul>` : ''}
+    <div class="blab">${L('Sectors', 'Settori')}</div>${(se.lines || []).length ? `<ul class="blist" style="margin-bottom:10px">${se.lines.map(x => `<li>${linkify(esc(x))}</li>`).join('')}</ul>` : ''}
+    ${marketMaps()}`;
+  const risk = `<div class="sxh"><h2>${L('Risks and opportunities', 'Rischi e opportunità')}</h2></div>
+    ${(b.risks || []).length || rtab ? `<div class="blab">${L('Risks', 'Rischi')}</div><ul class="blist">${bl(b.risks)}</ul>${rtab}` : ''}
+    ${(b.opportunities || []).length || atab ? `<div class="blab">${L('Opportunities', 'Opportunità')} <span class="d">${L('what happened after similar cases; not advice', 'cosa è successo dopo casi simili; non un consiglio')}</span></div><ul class="blist">${bl(b.opportunities)}</ul>${atab}` : ''}
+    ${pastHtml(b.history, (b.risk_rows || []).length > 0)}
+    ${ph.label ? `<div class="blab">${L('Market phase', 'Fase di mercato')} <a class="d" href="regime.html" style="margin-left:6px">${L('market regime', 'regime di mercato')} &rarr;</a></div><div class="bphase">${esc(ph.label)}</div><ul class="blist">${(ph.lines || []).map(x => `<li>${linkify(esc(x))}</li>`).join('')}</ul>` : ''}
+    ${briefFoot(o)}`;
+  const moves = otab || mtab ? `<div class="blab">${L('Big moves', 'Grandi movimenti')} ${bm.n ? `<span class="d">${L(`S&amp;P 500: average ${bm.avg >= 0 ? '+' : ''}${bm.avg}%, ${bm.n_pos} of ${bm.n} up; ${bm.n_down} fell and ${bm.n_up} rose 5% or more`, `S&amp;P 500: media ${bm.avg >= 0 ? '+' : ''}${bm.avg}%, ${bm.n_pos} su ${bm.n} in salita; ${bm.n_down} scesi e ${bm.n_up} saliti del 5% o più`)}</span>` : ''}</div><div class="scroll">${otab}${mtab}</div>` : '';
+  return {mkt, risk, moves, why: P.length ? bl(b.portfolios) : '', tickers: [...own, ...mk].map(x => x.ticker)};
+}
+function briefV2(o){
+  const b = o.brief, bl = a => (a || []).map(x => `<li><b>${linkify(esc(x.lead))}</b>${x.text ? ': ' + linkify(esc(x.text)) : ''}</li>`).join('');
+  const themes = (b.themes || []).map(t => `<li><b>${linkify(esc(t.theme || ''))}</b>${(t.sectors || []).length ? ` &middot; ${t.sectors.map(x => `<span class="secl" onclick="setNews('sector','${esc(x)}')">${esc(secName(x))}</span>`).join(', ')}` : ''}: ${linkify(esc(t.text || ''))}</li>`).join('');
+  return `<div class="sxh"><h2>${L('Market recap', 'Il punto sul mercato')}</h2></div><div class="bhead">${linkify(esc(b.headline || ''))}</div>
+    <div class="blab">${L('The day', 'La giornata')}</div><ul class="blist">${bl(b.day)}</ul>
+    <div class="blab">${L('Market map', 'Mappa del mercato')}</div>${marketMaps()}${pastHtml(b.history)}
+    ${(b.macro || []).length ? `<div class="blab">${L('Rates and macro', 'Tassi e macro')}</div><ul class="blist">${bl(b.macro)}</ul>` : ''}
+    ${themes ? `<div class="blab">${L('News themes', 'Temi delle notizie')}</div><ul class="blist">${themes}</ul>` : ''}
+    <div class="blab">${L('Our portfolios', 'I nostri portafogli')}</div>${pfBestWorst(b)}<ul class="blist" style="margin-top:10px">${bl(b.portfolios)}</ul>
+    ${(b.watch || []).length ? `<div class="blab">${L('Watch', 'Da seguire')}</div><ul class="blist">${b.watch.map(w => `<li>${linkify(esc(w))}</li>`).join('')}</ul>` : ''}${briefFoot(o)}`;
+}
+// sintesi in italiano (18/12): out.it = {percorso: testo} tradotto dopo la verifica, sovrapposto all'originale
+function briefLang(o){
+  if(!IT || !o || !o.it || !o.brief) return o;
+  const c = JSON.parse(JSON.stringify(o));
+  for(const [p, v] of Object.entries(o.it)){
+    const k = p.split('.'); let x = c.brief;
+    for(let i = 0; i < k.length - 1 && x != null; i++) x = x[k[i]];
+    if(x != null && typeof x === 'object' && k[k.length - 1] in x) x[k[0] === 'risk_rows' ? 'name_it' : k[k.length - 1]] = v;
+  }
+  return c;
+}
+function briefParts(){
+  const O = briefLang(D.brief), b = O && O.brief;
+  if(b && b.format === 3) return briefV3(O);
+  let mkt;
+  if(b && b.format === 2) mkt = briefV2(O);
+  else if(b){
+    const bullets = (t, a) => Array.isArray(a) && a.length ? `<div class="blab">${t}</div><ul class="blist">${a.map(x => typeof x === 'string' ? `<li>${linkify(esc(x))}</li>` : `<li><b>${linkify(esc(x.lead))}</b>${x.text ? ': ' + linkify(esc(x.text)) : ''}</li>`).join('')}</ul>` : '';
+    mkt = `<div class="sxh"><h2>${L('Market recap', 'Il punto sul mercato')}</h2></div><div class="bhead">${linkify(esc(b.headline))}</div>${b.summary ? `<ul class="blist"><li>${linkify(esc(b.summary))}</li></ul>` : ''}
+      ${bullets('Macro', b.macro)}${bullets('ETF', b.etf)}${bullets(L('Portfolios', 'Portafogli'), b.portfolios)}${bullets(L('Watch', 'Da seguire'), b.watch)}${briefFoot(D.brief)}`;
+  }
+  else mkt = `<div class="sxh"><h2>${L('Market recap', 'Il punto sul mercato')}</h2><span class="sub">${L('not available for this day', 'non disponibile per questo giorno')}</span></div>`;
+  return {mkt, risk: '', moves: '', why: '', tickers: []};
+}
+// voci dell'8-K dei grandi movimenti (brief_facts.ITEMS, in inglese) nella lingua della pagina
+const OWN_IT = {'results': 'risultati', 'agreement': 'accordo', 'acquisition/sale': 'acquisizione o vendita', 'restructuring': 'ristrutturazione',
+  'impairment': 'svalutazione', 'bankruptcy': 'fallimento', 'management change': 'cambio dei dirigenti', 'company announcement': 'annuncio della società',
+  'investor update': 'aggiornamento agli investitori', 'share issue': 'emissione di azioni', 'new debt': 'nuovo debito'};
+const ownItem = t => (IT && OWN_IT[t]) || t;
+const heldTag = tk => { const r = (D.roles || {})[tk]; if(!r || !r.held.length) return '';
+  const names = r.held.map(id => { const p = D.portfolios.find(x => x.id === id); return p ? short(p.name) : id; });
+  return `<span class="pill held" title="${attr(L('held by: ', 'tenuto da: ') + names.join(', '))}">${L('HELD', 'IN PORTAFOGLIO')} ${r.held.length}</span>`; };
+
+// ───────────── macro ─────────────
+function spark(a){
+  const v = a.filter(x => x != null); if(v.length < 2) return '';
+  const W = 180, H = 26, mn = Math.min(...v), mx = Math.max(...v);
+  const p = v.map((y, i) => `${(i / (v.length - 1) * W).toFixed(1)},${(H - 2 - (H - 4) * (y - mn) / (mx - mn || 1)).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${p}" fill="none" stroke="${tok('--accent')}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+// direzione favorevole per l'economia e le azioni: +1 salire e' buono, -1 cattivo, 0 dipende
+const MACRO_GOOD = {DFF: -1, DGS2: -1, DGS10: -1, T10Y2Y: 0, CPIAUCSL: -1, CPILFESL: -1, T10YIE: -1, UNRATE: -1, PAYEMS: 1, ICSA: -1, BAMLH0A0HYM2: -1, VIXCLS: -1, DTWEXBGS: 0, DCOILWTICO: 0, INDPRO: 1, UMCSENT: 1};
+function chg(v, unit, pol){
+  if(v == null) return '–';
+  const u = unit === '%' || unit === 'pt' ? ' pt' : (unit === 'k' ? 'k' : (unit === '$' ? ' $' : ''));
+  if(Math.abs(v) < 0.005) return `0${u}`;
+  const cls = pol ? (Math.sign(v) === pol ? 'mgood' : 'mbad') : 'mneu';
+  return `<span class="${cls}">${v >= 0 ? '&#9650;' : '&#9660;'}${Math.abs(v).toFixed(2).replace(/\.?0+$/, '')}${u}</span>`;
+}
+const MACRO_TIP = IT ? {
+  DFF: 'Tasso dei fed funds: il tasso a un giorno fra le banche, fissato dalla Fed. È la base di tutti i costi del denaro. In salita = denaro più caro (un freno per azioni e obbligazioni); in discesa = allentamento.',
+  DGS2: 'Rendimento del Treasury a 2 anni. Segue dove il mercato si aspetta il tasso della Fed nei prossimi due anni: si muove per primo quando cambiano le attese di rialzi o tagli.',
+  DGS10: 'Rendimento del Treasury a 10 anni: il costo del denaro a lungo termine, usato per scontare gli utili delle aziende e per i mutui. Rendimenti in salita pesano sulle valutazioni, soprattutto dei titoli di crescita.',
+  T10Y2Y: 'Curva dei rendimenti: 10 anni meno 2 anni. Positiva = normale. Negativa (invertita) = il mercato si aspetta tagli dei tassi o un rallentamento; storicamente ha anticipato le recessioni, spesso di un anno o più.',
+  CPIAUCSL: 'Indice dei prezzi al consumo, variazione su un anno prima: l\'inflazione complessiva, cibo ed energia compresi. La Fed punta al 2% circa; più inflazione vuol dire tassi alti più a lungo.',
+  CPILFESL: 'CPI core (senza cibo ed energia), variazione su un anno prima: l\'inflazione di fondo che la Fed osserva, meno rumorosa di quella complessiva.',
+  T10YIE: 'Inflazione di pareggio a 10 anni: l\'inflazione che il mercato obbligazionario prezza per i prossimi 10 anni (rendimento nominale meno quello protetto dall\'inflazione). In salita = gli investitori si aspettano più inflazione.',
+  UNRATE: 'Tasso di disoccupazione: quota della forza lavoro senza lavoro. In salita segnala un\'economia che si indebolisce; molto basso può tenere alti salari e inflazione.',
+  PAYEMS: 'Occupati non agricoli, variazione mensile: posti di lavoro creati dall\'economia USA nel mese (migliaia). Numeri forti = economia sana, ma possono spingere la Fed a tenere i tassi alti.',
+  ICSA: 'Nuove richieste di sussidio di disoccupazione (settimanali). Il segnale più tempestivo sul lavoro: una salita che dura anticipa spesso licenziamenti e rallentamento.',
+  BAMLH0A0HYM2: 'Spread high yield: il rendimento in più che le obbligazioni societarie rischiose pagano sui Treasury. In allargamento = tensione sul credito e avversione al rischio; in restringimento = investitori fiduciosi.',
+  VIXCLS: 'VIX: la volatilità attesa dell\'S&P 500 nei prossimi 30 giorni, dai prezzi delle opzioni (l\'indice della paura). Intorno a 12-15 = calma; sopra 20-25 = tensione; i picchi arrivano con le vendite.',
+  DTWEXBGS: 'Dollaro USA contro un paniere di valute dei partner commerciali. Un dollaro più forte pesa sugli utili esteri delle multinazionali USA e sulle materie prime.',
+  DCOILWTICO: 'Prezzo del petrolio WTI ($/barile), il riferimento USA. Petrolio più caro aiuta i titoli dell\'energia e l\'inflazione, e stringe consumatori e settori che consumano carburante (aerei, trasporti).',
+  INDPRO: 'Produzione industriale, variazione su un anno prima: produzione di fabbriche, miniere e utility. Misura il ciclo manifatturiero; negativa = rallentamento dell\'industria.',
+  UMCSENT: 'Fiducia dei consumatori dell\'Università del Michigan: come si sentono le famiglie sulle loro finanze e sull\'economia. Valori bassi o in calo precedono spesso consumi più deboli.'} : {
+  DFF: 'Federal funds rate: the overnight rate banks charge each other, set by the Fed. It is the base of all borrowing costs. Rising = tighter money (a headwind for stocks and bonds); falling = easing.',
+  DGS2: '2-year Treasury yield. It tracks where the market expects the Fed rate to go over the next two years: it moves first when expectations of hikes or cuts change.',
+  DGS10: '10-year Treasury yield: the long-term cost of money, used to discount company profits and to price mortgages. Rising yields weigh on stock valuations, especially growth stocks.',
+  T10Y2Y: 'Yield curve: 10-year minus 2-year yield. Positive = normal. Negative (inverted) = the market expects rate cuts or a slowdown; historically it has preceded recessions, often by a year or more.',
+  CPIAUCSL: 'Consumer Price Index, change vs a year earlier: headline inflation, including food and energy. The Fed targets about 2%; higher inflation means higher rates for longer.',
+  CPILFESL: 'Core CPI (excluding food and energy), change vs a year earlier: the underlying inflation trend the Fed watches, less noisy than headline CPI.',
+  T10YIE: '10-year breakeven inflation: the inflation rate priced by the bond market for the next 10 years (nominal minus inflation-protected yield). Rising = investors expect more inflation.',
+  UNRATE: 'Unemployment rate: share of the labour force without a job. A rising rate signals a weakening economy; a very low rate can keep wages and inflation up.',
+  PAYEMS: 'Nonfarm payrolls, monthly change: jobs added by the US economy in the month (thousands). Strong numbers = healthy economy, but can push the Fed to keep rates high.',
+  ICSA: 'Initial jobless claims (weekly): new filings for unemployment benefits. The most timely labour-market signal: a sustained rise often anticipates layoffs and a slowdown.',
+  BAMLH0A0HYM2: 'High-yield spread: extra yield that risky corporate bonds pay over Treasuries. Widening = credit stress and risk aversion; narrowing = investors confident.',
+  VIXCLS: 'VIX: expected S&P 500 volatility over the next 30 days, from option prices (the fear gauge). Around 12-15 = calm; above 20-25 = stress; spikes come with sell-offs.',
+  DTWEXBGS: 'Broad US dollar index vs a basket of trading-partner currencies. A stronger dollar weighs on US multinationals\' foreign earnings and on commodities.',
+  DCOILWTICO: 'WTI crude oil price ($/barrel), the US benchmark. Higher oil lifts energy stocks and inflation, and squeezes consumers and fuel-heavy industries (airlines, transport).',
+  INDPRO: 'Industrial production, change vs a year earlier: output of factories, mines and utilities. A gauge of the manufacturing cycle; negative = industrial slowdown.',
+  UMCSENT: 'University of Michigan consumer sentiment: how households feel about their finances and the economy. Low or falling readings often precede weaker consumer spending.'};
+const WEEKLY = new Set(['ICSA']);
+const GROUP_IT = {ACTIVITY: 'Attività', BONDS: 'Obbligazioni', 'COMMODITIES & FX': 'Materie prime e valute', 'DOLLAR & OIL': 'Dollaro e petrolio', INDICES: 'Indici',
+  INFLATION: 'Inflazione', INTERNATIONAL: 'Internazionali', LABOR: 'Lavoro', RATES: 'Tassi', RISK: 'Rischio', SECTORS: 'Settori', VOLATILITY: 'Volatilità'};
+const grpName = g => (IT && GROUP_IT[g]) || g;
+function macroPanel(){
+  const groups = [...new Set(D.macro.map(m => m.group))];
+  const fmtDate = m => m.monthly ? new Date(m.date + 'T00:00:00Z').toLocaleString(IT ? 'it-IT' : 'en', {month: 'short', year: 'numeric', timeZone: 'UTC'}) : m.date;
+  const read = id => { const p = MACRO_GOOD[id]; return p > 0 ? L('Rising = favourable.', 'In salita = favorevole.') : p < 0 ? L('Rising = unfavourable.', 'In salita = sfavorevole.') : L('Direction: no clear sign.', 'Direzione: nessun segno chiaro.'); };
+  const body = groups.map(g => `<div class="blab" style="margin-top:18px">${esc(grpName(g))}</div><div class="mgrid">${D.macro.filter(m => m.group === g).map(m => `<div class="mc2" data-tip="${attr(m.label + ' = ' + (MACRO_TIP[m.id] || '') + '\n' + read(m.id) + ' ' + L('Source', 'Fonte') + ': FRED ' + m.id)}">
+      <div class="ml">${esc(m.label)}</div>
+      <div class="mv">${m.unit === '$' ? '$' : ''}${m.value}<small>${m.unit === '%' ? '%' : (m.unit === 'k' ? 'k' : (m.unit === 'pt' ? ' pt' : ''))}</small></div>
+      <div class="mc"><span>1M ${chg(m.chg_1m, m.unit, MACRO_GOOD[m.id])}</span><span>${L('1Y', '1A')} ${chg(m.chg_1y, m.unit, MACRO_GOOD[m.id])}</span></div>
+      ${spark(m.spark)}<div class="md">${m.monthly ? L('monthly', 'mensile') : (WEEKLY.has(m.id) ? L('weekly', 'settimanale') : L('daily', 'giornaliero'))} &middot; ${fmtDate(m)}</div></div>`).join('')}</div>`).join('');
+  return `<div class="sxh"><h2>Macro</h2><span class="sub">FRED &middot; ${L('changes in points (pt) for rates, spreads and %; chart: last 12 months', 'variazioni in punti (pt) per tassi, spread e %; grafico: ultimi 12 mesi')}</span></div>${body}
+    <div class="note">${L('Colours read each move for the economy and stocks: <span class="mgood">green</span> = favourable (unemployment or VIX down, payrolls up), <span class="mbad">red</span> = unfavourable (rates, inflation or credit spreads up), grey = no clear sign (oil, dollar, yield curve). FRED revises past values: this page keeps the figures as they were known on the day.',
+      'I colori leggono ogni movimento per l\'economia e le azioni: <span class="mgood">verde</span> = favorevole (disoccupazione o VIX in calo, occupati in salita), <span class="mbad">rosso</span> = sfavorevole (tassi, inflazione o spread del credito in salita), grigio = nessun segno chiaro (petrolio, dollaro, curva). FRED rivede i valori passati: questa pagina tiene i numeri com\'erano noti quel giorno.')}</div>`;
+}
+
+// ───────────── ETF ─────────────
+function etfPanel(){
+  const cols = [['ticker', 'ETF'], ['d1', L('1D', '1G')], ['w1', L('1W', '1S')], ['m1', '1M'], ['m3', '3M'], ['ytd', L('YTD', 'Da inizio anno')], ['y1', '12M'], ['from_high', L('From 12m high', 'Dal massimo 12m')]];
+  const head = cols.map(([k, l]) => `<th class="s${k === 'ticker' ? ' l' : ''}${ETF_SORT === k ? ' on' : ''}" onclick="etfSort('${k}')">${l}${ETF_SORT === k ? (ETF_DIR > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
+  const etfHit = r => { if(!searchOn()) return true; const t = r.ticker.replace('^', '').toUpperCase(), q = SQ.trim().toUpperCase();
+    return (!SEL.length || SEL.includes(t)) && (!q || t.startsWith(q) || (r.name || ETF_NAMES[r.ticker] || '').toUpperCase().includes(q)); };
+  const body = D.etf.filter(g => g.rows.some(etfHit)).map(g => {
+    let rows = g.rows.filter(etfHit);
+    if(ETF_SORT && ETF_SORT !== 'ticker') rows.sort((a, b) => (a[ETF_SORT] == null) - (b[ETF_SORT] == null) || ETF_DIR * ((a[ETF_SORT] ?? 0) - (b[ETF_SORT] ?? 0)));
+    if(ETF_SORT === 'ticker') rows.sort((a, b) => ETF_DIR * a.ticker.localeCompare(b.ticker));
+    return `<tr class="grp"><td colspan="${cols.length}">${esc(grpName(g.group))}</td></tr>` + rows.map(r => { const nm = r.ticker === '^VIX' ? ETF_NAMES['^VIX'] : (SECTOR_ETF[r.ticker] ? secName(SECTOR_ETF[r.ticker]) : (r.name || ETF_NAMES[r.ticker]));
+      return `<tr id="etf-${r.ticker.replace('^', '')}"><td class="l"><span class="tk">${r.ticker.replace('^', '')}</span>${nm ? `<span class="nm">${esc(nm)}</span>` : ''}${r.ticker === '^VIX' ? `<span class="nm">${L('level', 'livello')} ${r.price}</span>` : ''}</td>
+      ${['d1', 'w1', 'm1', 'm3', 'ytd', 'y1', 'from_high'].map(k => `<td>${pc(r[k])}</td>`).join('')}</tr>`; }).join('');
+  }).join('');
+  return `<div class="sxh"><h2>ETF</h2><span class="sub">${L(`returns to the close of ${D.market_asof} · click a column to sort`, `rendimenti alla chiusura del ${D.market_asof} · clicca una colonna per ordinare`)}</span></div>
+    <div class="scroll"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function etfSort(k){ if(ETF_SORT === k) ETF_DIR = -ETF_DIR; else { ETF_SORT = k; ETF_DIR = k === 'ticker' ? 1 : -1; } $('etf').innerHTML = etfPanel(); }
+
+// ───────────── voto degli 8-K ─────────────
+function snapOf(day){ return (day && SNAPS[day]) || D; }
+const ITEM = IT ? {'1.01': 'accordo', '1.02': 'accordo chiuso', '2.01': 'operazione conclusa', '2.02': 'risultati', '2.03': 'debito', '2.05': 'ristrutturazione', '2.06': 'svalutazione',
+  '3.01': 'avviso di esclusione dal listino', '3.03': 'diritti degli azionisti', '5.02': 'dirigenti', '5.03': 'statuto', '5.07': 'voto degli azionisti', '7.01': 'aggiornamento agli investitori', '8.01': 'altro evento'}
+  : {'1.01': 'agreement', '1.02': 'agreement ended', '2.01': 'deal completed', '2.02': 'results', '2.03': 'debt', '2.05': 'restructuring', '2.06': 'impairment',
+  '3.01': 'delisting notice', '3.03': 'shareholder rights', '5.02': 'executives', '5.03': 'bylaws', '5.07': 'shareholder vote', '7.01': 'investor update', '8.01': 'other event'};
+const ITEM_SHORT = {'1.01': 'AGR', '1.02': 'AGR-', '2.01': 'DEAL', '2.02': 'RES', '2.03': 'DEBT', '2.05': 'RSTR', '2.06': 'IMP', '3.01': 'DLST', '3.03': 'RGHT', '5.02': 'EXEC', '5.03': 'BYL', '5.07': 'VOTE', '7.01': 'INV', '8.01': 'OTH'};
+const fItems = s => (s && s.items || []).map(i => ITEM[i] || i).join(', ');
+const fTags = s => (s && s.items || []).map(i => `<span class="ftag" title="${attr('8-K item ' + i + ': ' + (ITEM[i] || i))}">${ITEM_SHORT[i] || i}</span>`).join('');
+const EXTRA_ITEM = {'material agreement': '1.01', 'agreement terminated': '1.02', 'acquisition/disposal': '2.01', 'results': '2.02', 'new debt': '2.03', 'restructuring': '2.05', 'impairment': '2.06',
+  'delisting notice': '3.01', 'executive change': '5.02', 'bylaws change': '5.03', 'shareholder vote': '5.07', 'Reg FD disclosure': '7.01', 'other event': '8.01', 'exhibits': '9.01'};
+const journalTags = extra => String(extra || '').split(',').map(x => x.trim()).filter(Boolean).map(x => EXTRA_ITEM[x] || x).filter(i => i !== '9.01')
+  .map(i => `<span class="ftag" title="${attr('8-K item ' + i + ': ' + (ITEM[i] || i))}">${ITEM_SHORT[i] || i}</span>`).join('');
+function scoreTag(tk, day){
+  const s = (snapOf(day).news_scores || {})[tk]; if(!s || s.score == null) return '';
+  const link = !day || day === D.day;
+  // tooltip (18/12): solo aspetto e voto, uno per riga
+  const asp = s.aspects ? Object.entries(s.aspects).map(([k, v]) => `${evName(k)} ${v > 0 ? '+' : ''}${v}`) : evPairs(s.key_event);
+  const tip = asp.length ? asp.join('\n') : L('no rated aspect', 'nessun aspetto votato');
+  return `<span class="pill sc ${sgnc(s.score)}" ${link ? `onclick="event.stopPropagation();goScore('${tk}')"` : ''} title="${attr(tip)}">${s.score > 0 ? '+' : ''}${s.score}${s.method && s.passes ? ' &#10003;' : ''}</span>`;
+}
+function goScore(tk){ flashEl($('sc-' + tk)); }
+function roleTags(tk, day){
+  const S = snapOf(day), r = (S.roles || {})[tk]; if(!r) return '';
+  const names = r.held.map(id => { const p = S.portfolios.find(x => x.id === id); return p ? short(p.name) : id; });
+  return (r.held.length ? `<span class="pill held" title="${attr(L('held by: ', 'tenuto da: ') + names.join(', '))}">${L('HELD', 'IN PORTAFOGLIO')} ${r.held.length}</span>` : '')
+    + (r.mover ? `<span class="pill" title="${attr(L('big mover in the last session', 'grande movimento nell\'ultima seduta'))}">MOVER</span>` : '')
+    + (r.reported ? `<span class="pill rep" title="${attr(L('filed its results (8-K item 2.02) in the last session', 'ha depositato i risultati (8-K item 2.02) nell\'ultima seduta'))}">${L('REPORTED', 'RISULTATI')}</span>` : '')
+    + (r.filing && !r.reported ? `<span class="pill" title="${attr(L('filed a relevant 8-K in the last session (agreement, acquisition, executive change, investor update...)', 'ha depositato un 8-K rilevante nell\'ultima seduta (accordo, acquisizione, cambio di dirigenti, aggiornamento agli investitori...)'))}">8-K</span>` : '');
+}
+// FATTO PRINCIPALE (18/12): "earnings +1 (EPS +3.3%...) | guidance +1 (...)" -> un aspetto per riga, nome e voto in grassetto
+const EV_NAME = {earnings: ['Earnings', 'Utili'], revenue: ['Revenue', 'Ricavi'], guidance: ['Guidance', 'Previsioni'],
+  margins: ['Margins', 'Margini'], 'capital return': ['Capital return', 'Remunerazione degli azionisti'], deals: ['Deals', 'Operazioni'],
+  'legal regulatory': ['Legal and regulatory', 'Legale e regolatorio'], management: ['Management', 'Dirigenti'], other: ['Other', 'Altro'],
+  'stock reaction': ['Stock reaction', 'Reazione del titolo'], analysts: ['Analysts', 'Analisti']};
+const evName = k => { k = k.replace(/_/g, ' ').toLowerCase(); return EV_NAME[k] ? L(...EV_NAME[k]) : k[0].toUpperCase() + k.slice(1); };
+const EV_RE = /^([a-z][a-z _\/-]*?)\s+([+\-−]?\d+)\s*(?:\(([\s\S]*)\))?\s*$/i;
+function evPairs(t){ return (t || '').split(' | ').map(p => EV_RE.exec(p.trim())).filter(Boolean).map(m => { const v = parseInt(m[2].replace('−', '-')); return `${evName(m[1])} ${v > 0 ? '+' : ''}${v}`; }); }
+function evHtml(t){
+  if(!t) return '';
+  return t.split(' | ').map(p => {
+    const m = EV_RE.exec(p.trim());
+    if(!m) return `<div class="ev">${esc(p)}</div>`;
+    const nm = evName(m[1]), v = parseInt(m[2].replace('−', '-'));
+    return `<div class="ev"><b>${esc(nm)}</b> <b class="${sgnc(v)}">${v > 0 ? '+' : ''}${v}</b>${m[3] ? ` <span class="evd">${esc(m[3].trim())}</span>` : ''}</div>`;
+  }).join('');
+}
+function scorePanel(){
+  const S = D.news_scores, hd = `<div class="blab" style="margin-top:26px">${L('Official news', 'Notizie ufficiali')} <span class="d">${L('LLM reading of the official filings (SEC 8-K and press release) of each company that filed one, aspect by aspect', 'lettura del modello dei documenti ufficiali (8-K della SEC e comunicato) di ogni società che ne ha depositato uno, aspetto per aspetto')}</span></div>`;
+  if(!S) return hd + `<div class="none">${L('Not computed for this day.', 'Non calcolato per questo giorno.')}</div>`;
+  const rows = Object.entries(S).filter(([tk, s]) => s.score != null && searchHit(tk)).sort((a, b) => b[1].score - a[1].score || a[0].localeCompare(b[0]));
+  const none = Object.entries(S).filter(([t, s]) => s.score == null && searchHit(t)).map(([t]) => t);
+  const n = v => rows.filter(([, s]) => s.score === v).length;
+  return hd + `<div class="counts"><span>+2 <b>${n(2)}</b></span><span>+1 <b>${n(1)}</b></span><span>0 <b>${n(0)}</b></span><span>-1 <b>${n(-1)}</b></span><span>-2 <b>${n(-2)}</b></span><span>${L('no rated fact', 'nessun fatto votato')} <b>${none.length}</b></span></div>
+    <div class="sbox"><table class="tbl"><thead><tr><th class="l">${L('Stock', 'Titolo')}</th><th>${L('Score', 'Voto')}</th><th class="l">${L('Why we follow it', 'Perché lo seguiamo')}</th><th class="l" title="${attr(L('8-K items: RES results, AGR agreement, DEAL deal completed, EXEC executives, INV investor update, OTH other event, RSTR restructuring, IMP impairment, DEBT debt', 'Item dell\'8-K: RES risultati, AGR accordo, DEAL operazione conclusa, EXEC dirigenti, INV aggiornamento agli investitori, OTH altro evento, RSTR ristrutturazione, IMP svalutazione, DEBT debito'))}">${L('Filing', 'Documento')}</th><th class="l">${L('Key event · reason', 'Fatto principale · motivo')}</th></tr></thead><tbody>
+    ${rows.map(([tk, s]) => `<tr id="sc-${tk}"><td class="l"><span class="tkl" onclick="setNews('ticker','${tk}')" title="${attr(L('its news in the journal', 'le sue notizie nel giornale'))}">${tk}</span></td><td>${scoreTag(tk)}</td><td class="l">${roleTags(tk)}</td><td class="l">${fTags(s) || '–'}</td>
+      <td class="l wrap">${evHtml(s.key_event)}${s.reason ? `<div class="nm" style="margin-left:0">${esc(s.reason)}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    ${none.length ? `<div class="note">${L('No rated fact in the filing', 'Nessun fatto votato nel documento')}: ${none.map(t => `<span class="tkl" onclick="setNews('ticker','${t}')">${t}</span>`).join(' ')}</div>` : ''}
+    <div class="note">${L('Built from the company\'s own filings (no headlines, no prices, no ranking), so it is a separate signal: the model copies numbers and facts, the code compares them (EPS against estimates, outlook against the previous release, margins, buybacks and dividends, deals, legal, management). &#10003; = no negative aspect and at least one positive: the entry rule of the AI portfolios. Click a stock for its news in the journal.',
+      'Costruito dai documenti della società stessa (niente titoli dei giornali, prezzi o classifica), quindi è un segnale a parte: il modello copia numeri e fatti, il codice li confronta (utile per azione contro le stime, previsioni contro il comunicato precedente, margini, riacquisti e dividendi, operazioni, questioni legali, management). &#10003; = nessun aspetto negativo e almeno uno positivo: la regola d\'ingresso dei portafogli AI. Clicca un titolo per le sue notizie nel giornale.')}</div>`;
+}
+
+// ───────────── giornale ─────────────
+function newsMatch(n){
+  if(NF.cat !== 'all' && n.category !== NF.cat) return false;
+  if(NF.sector && n.sector !== NF.sector) return false;
+  if(NF.ticker && n.ticker !== NF.ticker) return false;
+  if(searchOn() && !itemHit(newsTickers(n))) return false;
+  if(NF.q && !(n.title || '').toLowerCase().includes(NF.q.toLowerCase())) return false;
+  return true;
+}
+function rangeDays(r){
+  if(r === 'day') return [D.day];
+  const end = new Date(D.day + 'T00:00:00Z'), from = new Date(end.getTime() - ((r === 'week' ? 7 : 30) - 1) * 864e5);
+  return DAYS.filter(d => { const t = new Date(d + 'T00:00:00Z'); return t >= from && t <= end; });
+}
+function journalNews(){ return NF.range === 'day' ? D.news.map(n => Object.assign(n, {_day: D.day})) : (JNEWS || []); }
+function setRange(r){
+  NF.range = r; NF.limit = 150;
+  if(r === 'day'){ JNEWS = null; renderNews(); return; }
+  const days = rangeDays(r);
+  $('news').innerHTML = `<div class="sxh"><h2>${L('Journal', 'Giornale')}</h2><span class="sub">${L(`loading ${days.length} days…`, `carico ${days.length} giorni…`)}</span></div>`;
+  SNAPS[D.day] = D;
+  Promise.all(days.map(d => SNAPS[d] ? Promise.resolve(SNAPS[d]) : fetch(`daily/${d}.json?v=${Date.now()}`).then(x => x.json()).then(j => (SNAPS[d] = j))))
+    .then(snaps => { JNEWS = snaps.flatMap(j => (j.news || []).map(n => Object.assign(n, {_day: j.day}))).sort((a, b) => (b.published || b._day).localeCompare(a.published || a._day)); renderNews(); })
+    .catch(() => { JNEWS = []; renderNews(); });
+}
+function newsPanel(){
+  const N = journalNews(), cnt = c => c === 'all' ? N.length : N.filter(n => n.category === c).length;
+  const list = N.filter(newsMatch), days = rangeDays(NF.range);
+  const span = NF.range === 'day' ? L(`news first seen on ${D.day}`, `notizie viste per la prima volta il ${D.day}`)
+    : L(`news first seen from ${days[days.length - 1] || D.day} to ${D.day} (${days.length} days collected)`, `notizie viste per la prima volta dal ${days[days.length - 1] || D.day} al ${D.day} (${days.length} giorni raccolti)`);
+  const rows = list.slice(0, NF.limit).map(n => {
+    const t = n.published ? n.published.slice(5, 10).replace('-', '/') + ' ' + n.published.slice(11, 16) : '';
+    const cat = NF.cat === 'all' ? `<span class="pill cat">${esc((NEWS_CATS.find(c => c[0] === n.category) || [0, n.category])[1]).toUpperCase()}</span>` : '';
+    const tk = n.ticker ? `<span class="tkl lead" onclick="setNews('ticker','${n.ticker}')" title="${attr(L('only news on ', 'solo notizie su ') + n.ticker)}">${n.ticker}</span>${scoreTag(n.ticker, n._day)}${roleTags(n.ticker, n._day)}` : '';
+    const isF = n.source === 'edgar';
+    const meta = [n.publisher, n.sector ? secName(n.sector) : null, isF ? null : n.extra].filter(Boolean).map(esc).join(' &middot; ');
+    return `<div class="nrow"><div class="nt">${t}</div><div>${tk}${isF ? ' ' + journalTags(n.extra) : ''}${cat}
+      <div>${n.url ? `<a class="ti" href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>` : esc(n.title)}</div><div class="meta">${meta}</div></div></div>`;
+  }).join('');
+  return `<div class="sxh"><h2>${L('Journal', 'Giornale')}</h2><span class="sub">${span} &middot; ${L('times UTC', 'orari UTC')}</span></div>
+    <div class="nfilt"><select onchange="setRange(this.value)" title="${attr(L('period: the day chosen above, or the last week / month up to it', 'periodo: il giorno scelto in alto, o l\'ultima settimana / l\'ultimo mese fino a quel giorno'))}">${RANGES.map(([r, l]) => `<option value="${r}" ${NF.range === r ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select onchange="setNews('cat',this.value)">${NEWS_CATS.filter(([c]) => cnt(c)).map(([c, l]) => `<option value="${c}" ${NF.cat === c ? 'selected' : ''}>${l} (${cnt(c)})</option>`).join('')}</select>
+      <input type="text" placeholder="${L('Search the headlines', 'Cerca nei titoli')}" value="${esc(NF.q)}" oninput="NF.q=this.value;NF.limit=150;renderNewsList()">
+      ${NF.ticker ? `<span class="af" onclick="setNews('ticker','')">${NF.ticker} &times;</span>` : ''}${NF.sector ? `<span class="af" onclick="setNews('sector','')">${esc(secName(NF.sector))} &times;</span>` : ''}
+      <span class="cnt">${list.length} ${L('shown', 'mostrate')}</span></div>
+    ${rows || `<div class="none">${L('No news for this filter.', 'Nessuna notizia con questo filtro.')}</div>`}
+    ${list.length > NF.limit ? `<div class="more"><span class="ibtn" onclick="NF.limit+=150;renderNews()">${L(`Show more (${list.length - NF.limit})`, `Mostra altre (${list.length - NF.limit})`)}</span></div>` : ''}
+    <div class="note">${L('Sources: Google News (macro, markets, geopolitics, commodities, sectors; only major outlets), Yahoo Finance (stocks held by a portfolio, big movers and stocks that just reported, plus sector ETFs), SEC EDGAR (8-K filings of all S&amp;P 500 companies).',
+      'Fonti: Google News (macro, mercati, geopolitica, materie prime, settori; solo testate principali), Yahoo Finance (titoli tenuti da un portafoglio, grandi movimenti e titoli che hanno appena presentato i risultati, più gli ETF di settore), SEC EDGAR (documenti 8-K di tutte le società dell\'S&amp;P 500).')}</div>`;
+}
+function renderNews(){ $('news').innerHTML = newsPanel(); }
+function renderNewsList(){ const q = NF.q; renderNews(); const i = document.querySelector('.nfilt input[type=text]'); if(i){ i.focus(); i.setSelectionRange(q.length, q.length); } }
+function setNews(k, v){ NF[k] = v; NF.limit = 150; renderNews(); if(k === 'ticker' && v) toSec('s-journal'); }
+
+// ───────────── portafogli: rendimenti del giorno ─────────────
+// RIEPILOGO (18/12): come sono andati i portafogli e perche' (il commento della sintesi), sopra la tabella completa
+let PARTS = {mkt: '', risk: '', moves: '', why: '', tickers: []};
+function pfSummary(){
+  if(searchOn()) return '';
+  // tutti in liquidita' (nessun titolo e 0.00%): fuori da media, migliore e peggiore
+  const cash = (D.portfolios || []).filter(x => x.d1 === 0 && !(x.holdings || []).length);
+  const P = (D.portfolios || []).filter(x => x.d1 != null && !cash.includes(x)).slice().sort((a, b) => b.d1 - a.d1); if(!P.length) return '';
+  const spy = P[0].spy_d1, avg = P.reduce((a, x) => a + x.d1, 0) / P.length, beat = spy == null ? null : P.filter(x => x.d1 > spy).length;
+  const one = (lab, x) => `<div class="tile"><div class="eyebrow">${lab}</div><div class="big ${sgnc(x.d1)}">${pct(x.d1, 2)}</div><div class="ln"><a class="tk" href="portfolio.html?pf=${encodeURIComponent(x.id)}">${esc(short(x.name))}</a>${spy != null ? ` &middot; vs SPY ${pc(x.d1 - spy, 2)}` : ''}</div></div>`;
+  return `<div class="tiles" style="margin-bottom:14px"><div class="tile"><div class="eyebrow">${L('Average', 'Media')}</div><div class="big ${sgnc(avg)}">${pct(avg, 2)}</div><div class="ln">${P.length} ${L('portfolios', 'portafogli')} &middot; SPY ${pc(spy, 2)}${cash.length ? `<br><span class="d" style="color:var(--muted)" title="${attr(cash.map(x => short(x.name)).join(', '))}">${cash.length} ${L('all in cash, left out', 'tutti in liquidità, esclusi')}</span>` : ''}</div></div>
+      <div class="tile"><div class="eyebrow">${L('Beat SPY', 'Battono SPY')}</div><div class="big">${beat ?? '–'}<small>${L('of', 'su')} ${P.length}</small></div><div class="ln">${L('in the session', 'nella seduta')}</div></div>
+      ${one(L('Best', 'Migliore'), P[0])}${one(L('Worst', 'Peggiore'), P[P.length - 1])}</div>
+    ${PARTS.why ? `<div class="blab">${L('Why', 'Perché')}</div><ul class="blist" style="margin-bottom:14px">${PARTS.why}</ul>` : ''}`;
+}
+function pfPanel(){
+  const withNews = new Set(D.news.filter(n => n.ticker).map(n => n.ticker));
+  const P = D.portfolios.slice().sort((a, b) => (b.d1 ?? -1e9) - (a.d1 ?? -1e9)), spy = P.length ? P[0] : null;
+  const rows = P.filter(p => itemHit(p.holdings)).map(p => {
+    const all = p.holdings.filter(t => withNews.has(t) || (searchOn() && searchHit(t)));
+    // portafogli molto larghi (SOLID AND FAIR ALL): i primi 10, prima quelli col voto dell'8-K, poi gli altri nel tooltip
+    const sc = t => (D.news_scores || {})[t] && D.news_scores[t].score != null ? 0 : 1;
+    const ord = all.slice().sort((a, b) => (searchOn() ? !searchHit(a) - !searchHit(b) : 0) || sc(a) - sc(b));
+    const nt = ord.slice(0, 10), rest = ord.slice(10);
+    return `<tr><td class="l d" style="font-size:11.5px;letter-spacing:.6px;font-weight:600">${esc(p.category)}</td>
+      <td class="l"><a class="tk" href="portfolio.html?pf=${encodeURIComponent(p.id)}" title="${attr(L('open this portfolio', 'apri questo portafoglio'))}" style="font-size:12.5px;letter-spacing:.4px">${esc(short(p.name))}</a></td>
+      <td>${pc(p.d1, 2)}</td><td>${pc(p.d1 != null && p.spy_d1 != null ? p.d1 - p.spy_d1 : null, 2)}</td><td>${pc(p.w1, 2)}</td><td>${pc(p.w1 != null && p.spy_w1 != null ? p.w1 - p.spy_w1 : null, 2)}</td><td>${pc(p.real)}</td>
+      <td class="l"${(p.sectors || []).length ? ` title="${attr(p.sectors.map(([k, w]) => secName(k) + ' ' + w + '%').join(' · '))}"` : ''}>${(p.sectors || []).length ? `${esc(secName(p.sectors[0][0]))} <span class="d" style="color:var(--muted)">${p.sectors[0][1]}%</span>` : '–'}</td>
+      <td class="l pnews wrap">${nt.map(t => `<span class="w"><span class="t${searchOn() && searchHit(t) ? ' hit' : ''}" onclick="filterSym('${t}')" title="${attr(L('filter the page on ', 'filtra la pagina su ') + t)}">${t}</span>${scoreTag(t)}</span>`).join('') || '–'}${rest.length ? `<span class="d" style="color:var(--muted)" title="${attr(rest.join(' '))}">+${rest.length} ${L('more', 'altri')}</span>` : ''}</td></tr>`;
+  }).join('');
+  return `<div class="sxh"><h2>${L('Portfolios', 'Portafogli')}</h2><span class="sub">${L('daily returns', 'rendimenti del giorno')} &middot; ${L('session of', 'seduta del')} ${spy ? spy.date : '–'} &middot; SPY ${spy ? pc(spy.spy_d1, 2) : ''} ${L('day', 'giorno')}, ${spy ? pc(spy.spy_w1, 2) : ''} ${L('week', 'settimana')}</span></div>
+    ${pfSummary()}
+    <div class="scroll"><table class="tbl"><thead><tr><th class="l">${L('Category', 'Categoria')}</th><th class="l">${L('Portfolio', 'Portafoglio')}</th><th>${L('1D', '1G')}</th><th>vs SPY</th><th>${L('1W', '1S')}</th><th>vs SPY</th><th>${L('Since start', 'Dall\'inizio')}</th>
+      <th class="l" title="${attr(L('The largest sector of the portfolio, as a share of the money invested (hover a cell for all sectors)', 'Il settore più grande del portafoglio, in quota dei soldi investiti (passa su una cella per tutti i settori)'))}">${L('Main sector', 'Settore principale')}</th><th class="l">${L("Holdings in today's news", 'Titoli nelle notizie di oggi')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="note">${L("1D and 1W are the daily and weekly moves of each portfolio's account ($100,000 split among the open positions: the whole capital for the monthly portfolios, half for the others) (the same curve as on the portfolio page). Click a ticker to filter the whole page on it.", 'Le colonne 1G e 1S sono le variazioni del giorno e della settimana del conto di ogni portafoglio ($100.000 divisi fra le posizioni aperte: tutto il capitale per i mensili, metà per gli altri) (la stessa curva della pagina del portafoglio). Clicca un ticker per filtrare tutta la pagina su quel titolo.')}</div>`;
+}
+
+function render(){
+  $('head').innerHTML = headHtml();
+  $('mini').innerHTML = miniHtml();
+  $('bar').innerHTML = barHtml(); renderChips();
+  PARTS = briefParts();
+  $('content').innerHTML = `<section class="sx" id="s-pf"><div id="pf">${pfPanel()}</div></section>
+    <section class="sx" id="s-brief">${PARTS.mkt}</section>
+    ${PARTS.risk ? `<section class="sx" id="s-risk">${PARTS.risk}</section>` : ''}
+    <section class="sx" id="s-co"><div class="sxh"><h2>${L('Companies', 'Società')}</h2><span class="sub">${L('who moved the most and what the companies filed', 'chi si è mosso di più e cosa hanno depositato le società')}</span></div>
+      <div id="moves">${PARTS.moves}</div><div id="score">${scorePanel()}</div></section>
+    <section class="sx" id="s-data"><div id="s-macro">${macroPanel()}</div><div id="s-etf" style="margin-top:34px"><div id="etf">${etfPanel()}</div></div></section>
+    <section class="sx" id="s-journal"><div id="news">${newsPanel()}</div></section>`;
+  if(searchOn()) applySearch();
+  spy(); miniSync(true);
+}
+redraw = () => { if(D) $('content').querySelectorAll('#s-macro').forEach(e => { e.innerHTML = macroPanel(); }); };
+function loadDay(day){
+  if(!day || day === 'undefined') return;
+  fetch(`daily/${day}.json?v=${Date.now()}`).then(r => r.json()).then(j => {
+    D = j; SNAPS[j.day] = j; NF.ticker = ''; NF.limit = 150; JNEWS = null; render();
+    if(NF.range !== 'day') setRange(NF.range);
+    searchURL();
+  });
+}
+fetch('daily/index.json?v=' + Date.now()).then(r => r.json()).then(ix => {
+  DAYS = ix.days || [];
+  if(!DAYS.length){ $('content').innerHTML = `<div class="none">${L('No daily data yet.', 'Ancora nessun dato giornaliero.')}</div>`; return; }
+  const U = new URLSearchParams(location.search), want = U.get('day');
+  SQ = U.get('q') || '';
+  SEL = (U.get('t') || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+  loadDay(DAYS.includes(want) ? want : DAYS[0]);
+}).catch(() => { $('content').innerHTML = `<div class="none">${L('No daily data yet.', 'Ancora nessun dato giornaliero.')}</div>`; });
+</script>
+<script src="data_status.js?v=20261218a"></script>
+<script src="tips.js?v=20261218b"></script>
+<script src="trend_badge.js?v=20261218c"></script>
+</body>
+</html>

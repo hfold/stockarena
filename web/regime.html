@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — Regime</title>
+<script src="theme.js?v=20261217b"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="paper.css?v=20261218g">
+<link rel="stylesheet" href="regime_macro.css?v=20261218d">
+<style>
+/* PAGINA REGIME nel tema PAPER (18/12): tre voci nella barra fissa, REGIME (Current, Stats: regime_macro.js),
+   SECTORS (Trend strength, Momentum 12-1) e MARKET CONCENTRATION; stessi dati (recap.json, macro.json) e funzioni di prima. */
+.vnav .grp{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 2px 0 10px;white-space:nowrap}
+.vnav .grp:first-child{margin-left:0}
+.vnav .sep{width:1px;height:18px;background:var(--line);margin:0 6px}
+/* forza del trend: una scheda per SPY e per ogni settore */
+.ggrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.gc{border:1px solid var(--line2);border-radius:var(--radius);padding:10px 12px;cursor:pointer;background:var(--bg)}
+.gc:hover{border-color:var(--line)}
+.gc.on{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}
+.gc .gn{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--text2)}
+.gc .gn b{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc .gv{display:flex;align-items:baseline;gap:8px;margin-top:4px}
+.gc .gv .n{font-family:var(--f-num);font-size:26px;font-weight:var(--head-weight);line-height:1.1}
+.gc .gv .l{font-size:11px;letter-spacing:.8px;font-weight:700}
+.gc .gb{height:4px;background:var(--surface2);border-radius:2px;margin-top:6px;position:relative}
+.gc .gb i{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
+.gc .gb s{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--muted)}
+.gc.spy{grid-column:span 4;display:grid;grid-template-columns:200px 1fr;gap:20px;align-items:center}
+.gc.spy .gv .n{font-size:34px}
+.lb-bull{color:var(--pos)} .lb-neu{color:var(--warn)} .lb-bear{color:var(--neg)}
+/* metriche di rischio sopra il grafico */
+.rk{display:flex;flex-wrap:wrap;gap:6px 22px;margin:2px 0 12px;font-size:13px}
+.rk span{white-space:nowrap;color:var(--muted)} .rk b{font-weight:600;color:var(--text);margin-left:5px}
+.rk b.pos{color:var(--pos)} .rk b.neg{color:var(--neg)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--text2);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:6px}
+.legend i.ln{height:2px;vertical-align:3px}
+.legend i.dot{border-radius:50%}
+/* segnale sul rapporto SPY/RSP */
+.csig{margin:16px 0 6px;font-size:13.5px;line-height:1.6;color:var(--text2);max-width:1000px} .csig b{color:var(--text);font-weight:600}
+.crl{font-size:12px;color:var(--muted);margin:10px 0 2px}
+#crsi{margin-top:2px}
+/* momentum 12-1 */
+.mrow{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) 70px 64px;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line2);font-size:13.5px}
+.mrow.etf{grid-template-columns:54px minmax(0,190px) minmax(0,1fr) 64px 48px 64px minmax(0,190px)}
+.mrow.hd2{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding-bottom:5px}
+.mrow .n{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .clk{cursor:pointer} .mrow .clk:hover{color:var(--accent)}
+.mrow .tk{font-weight:600;color:var(--text)}
+.mrow .v{text-align:right;font-variant-numeric:tabular-nums}
+.mbar{position:relative;height:8px;background:var(--surface2);border-radius:2px}
+.mbar i{position:absolute;top:0;bottom:0;border-radius:2px}
+.mbar s{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--muted)}
+.mrow.on{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.sig{display:inline-block;font-size:10.5px;letter-spacing:.6px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--text2);margin-right:4px;white-space:nowrap}
+.sig.ld{color:var(--pos);border-color:color-mix(in srgb,var(--pos) 50%,transparent)}
+.sig.pb{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent)}
+.sig.os{color:var(--neg);border-color:color-mix(in srgb,var(--neg) 50%,transparent)}
+.rkh{margin-top:18px}
+.rkh td.t3{font-weight:700;color:var(--text);background:color-mix(in srgb,var(--pos) 14%,transparent)}
+.rkh td{color:var(--muted);text-align:center !important;padding:5px 4px !important}
+.rkh th{text-align:center !important}
+.scroll{overflow-x:auto;scrollbar-color:var(--line) transparent}
+.state{font-weight:700;letter-spacing:.5px}
+.tbl tr.go{cursor:pointer}
+@media(max-width:1000px){ .ggrid{grid-template-columns:repeat(2,minmax(0,1fr))} .gc.spy{grid-column:span 2;grid-template-columns:1fr}
+  .mrow.etf{grid-template-columns:54px minmax(0,1fr) 64px 48px 64px} .mrow.etf .mbar,.mrow.etf .sg{display:none} }
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools"><span id="langsw"></span><button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button></div>
+</div></header>
+<main class="pg">
+  <div id="vbar"></div>
+  <div id="pgRegime" hidden>
+    <div id="view-now"><div class="none">Loading…</div></div>
+    <div id="view-hist" style="display:none"><div class="none">Loading…</div></div>
+  </div>
+  <div id="content" hidden><div class="none">Loading…</div></div>
+  <div class="footer" id="footer"></div>
+</main>
+<div class="ctip" id="ctip"></div>
+<div id="chtip"></div>
+<script src="paper.js?v=20261221a"></script>
+<script src="regime_macro.js?v=20261218d"></script>
+<script>
+$('footer').innerHTML = L('Stock Arena &middot; prices from the exchanges, macro data from FRED, Kenneth French and Shiller &middot; context, not financial advice',
+  'Stock Arena &middot; prezzi dalle borse, dati macro da FRED, Kenneth French e Shiller &middot; contesto, non una consulenza finanziaria');
+let RECAP = null;
+// vista -> [voce, vista interna]; 'now'/'hist' = regime_macro.js, il resto qui
+const VIEWS = {current: ['regime', 'now'], stats: ['regime', 'hist'], trend: ['sectors', 'trend'], momentum: ['sectors', 'mom'], concentration: ['conc', 'conc'], breadth: ['conc', 'breadth']};
+let VIEW = 'current', MOM = 'ew', BRD_RANGE = 63;
+let SEL = {kind: 'spy'};            // grafico aperto: SPY, un settore (i) o un ETF (t)
+const LBL = {BULLISH: [L('Bullish', 'Rialzista'), 'lb-bull', '--pos'], NEUTRAL: [L('Neutral', 'Neutro'), 'lb-neu', '--warn'], BEARISH: [L('Bearish', 'Ribassista'), 'lb-bear', '--neg']};
+const lab = l => (LBL[l] || [l, '', '--muted']);
+
+// ───────────── barra fissa: le sei viste ─────────────
+function vbarHtml(){
+  const a = (v, t, tip) => `<a class="${VIEW === v ? 'on' : ''}" onclick="go('${v}')" data-tip="${attr(tip)}">${t}</a>`;
+  return `<nav class="secnav vnav">
+    <span class="grp">Regime</span>
+    ${a('current', L('Current', 'Oggi'), L('The regime now, set by what the Fed is doing with rates and whether inflation is rising or cooling; what has worked in this regime since 1966 and the roads to the next one.', 'Il regime di oggi, dato da cosa fa la Fed coi tassi e da se l\'inflazione sale o scende; cosa ha funzionato in questo regime dal 1966 e le strade verso il prossimo.'))}
+    ${a('stats', L('Stats', 'Statistiche'), L('Sixty years of regimes: the eras, what worked in each regime, how long regimes last and how often a recession followed.', 'Sessant\'anni di regimi: le epoche, cosa ha funzionato in ogni regime, quanto durano i regimi e quanto spesso è seguita una recessione.'))}
+    <span class="sep"></span><span class="grp">${L('Sectors', 'Settori')}</span>
+    ${a('trend', L('Trend strength', 'Forza del trend'), L('Trend of SPY and of each sector against its own last 36 months: weekly momentum (recent weeks weigh more) ranked 0-100. 67 or more = bullish, 33 or less = bearish. It reads how strong the trend is, not the price level. Context for the portfolios: it did not predict which sectors beat the others.', 'Trend di SPY e di ogni settore rispetto ai suoi ultimi 36 mesi: momentum settimanale (le settimane recenti pesano di più) messo in classifica 0-100. 67 o più = rialzista, 33 o meno = ribassista. Legge quanto è forte il trend, non il livello del prezzo. Contesto per i portafogli: non ha previsto quali settori battono gli altri.'))}
+    ${a('momentum', 'Momentum 12-1', L('Return from 12 months to 1 month ago (the last month is skipped: it tends to reverse). The 3 strongest have the best trend of the past year. On 2022-2026 the top-3 sectors beat the average by about 2% over the next 3 months.', 'Rendimento da 12 mesi a 1 mese fa (l\'ultimo mese si salta: tende a invertirsi). I 3 più forti hanno il trend migliore dell\'ultimo anno. Sul 2022-2026 i primi 3 settori hanno battuto la media di circa il 2% nei 3 mesi successivi.'))}
+    <span class="sep"></span><span class="grp">${L('Structure', 'Struttura')}</span>
+    ${a('concentration', L('Concentration', 'Concentrazione'), L('SPY (weighted by size) against RSP (the same S&P 500 at equal weight): are a few big caps leading or the average stock? With the RSI of the ratio and the 10-2 rate gap. 2021-2026: high concentration alone was not a warning.', 'SPY (pesato per dimensione) contro RSP (lo stesso S&P 500 a pesi uguali): guidano poche grandi o il titolo medio? Con l\'RSI del rapporto e la differenza tra i tassi a 10 e a 2 anni. 2021-2026: la concentrazione alta da sola non è stata un allarme.'))}
+    ${a('breadth', L('Breadth', 'Ampiezza'), L('Share of S&P 500 stocks above their 50-day average. 2021-2026: after a narrow market (SPY near its high, less than half of the stocks above) SPY made about half its usual 3-month return.', 'Quota dei titoli dell\'S&P 500 sopra la media a 50 giorni. 2021-2026: dopo un mercato stretto (SPY vicino al massimo, meno della metà dei titoli sopra) SPY ha reso circa metà del solito nei 3 mesi successivi.'))}
+  </nav>`;
+}
+function go(v, push = true){
+  if(!VIEWS[v]) v = 'current';
+  const same = VIEWS[v][0] === 'conc' && VIEWS[VIEW][0] === 'conc' && $('s-conc');   // Concentrazione e Ampiezza: una pagina, due sezioni
+  const moved = v !== VIEW; VIEW = v; const [top, sub] = VIEWS[v];
+  if(same){ $('vbar').innerHTML = vbarHtml(); if(push) syncUrl(); toSec(v === 'breadth' ? 's-breadth' : 's-conc'); return; }
+  $('vbar').innerHTML = vbarHtml();
+  $('pgRegime').hidden = top !== 'regime';
+  $('content').hidden = top === 'regime';
+  if(top === 'regime'){ if(window.MACRO) MACRO.show(sub); redraw = null; }
+  else render();
+  if(push){ syncUrl(); if(moved) scrollTo({top: 0}); }
+  if(v === 'breadth') setTimeout(() => toSec('s-breadth'), 60);
+}
+function syncUrl(){
+  const u = new URL(location.href), top = VIEWS[VIEW][0]; u.searchParams.set('view', VIEW); ['sector', 'etf'].forEach(k => u.searchParams.delete(k));
+  if(SEL.kind === 'sec' && top === 'sectors') u.searchParams.set('sector', RECAP.sector_momentum[SEL.i].sector);
+  if(SEL.kind === 'etf' && VIEW === 'momentum') u.searchParams.set('etf', SEL.t);
+  history.replaceState(null, '', u.toString());
+}
+// ───────────── grafico del prezzo ombreggiato per fasi (trend, ampiezza del mercato) ─────────────
+const BCH = {};
+function bandChart(id, pts, o){
+  const el = $(id); if(!el || pts.length < 2) return;
+  const T = {grid: tok('--c-grid'), muted: tok('--muted'), text: tok('--text'), font: tok('--f-body'), line: tok(o.col || '--text')};
+  const W = Math.max(320, el.clientWidth || 900), H = o.h || 300, pl = 54, pr = 12, pt = 10, pb = 24;
+  const vs = pts.map(p => p.v); let lo = Math.min(...vs), hi = Math.max(...vs); const pd = (hi - lo) * .06 || 1; lo -= pd; hi += pd;
+  const x = i => pl + (W - pl - pr) * i / (pts.length - 1), y = v => H - pb - (H - pt - pb) * (v - lo) / (hi - lo);
+  let g = '';
+  const raw = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag, st = (f < 1.5 ? 1 : f < 2.25 ? 2 : f < 3.5 ? 2.5 : f < 7 ? 5 : 10) * mag;
+  for(let t = Math.ceil(lo / st) * st; t <= hi; t += st){ const yy = y(t).toFixed(1);
+    g += `<line x1="${pl}" y1="${yy}" x2="${W - pr}" y2="${yy}" stroke="${T.grid}"/><text x="${pl - 8}" y="${+yy + 4}" fill="${T.muted}" font-size="11.5" text-anchor="end">${o.fmtAxis ? o.fmtAxis(t) : t}</text>`; }
+  let bands = '';             // un rettangolo per ogni tratto della stessa fase (niente righine fra settimane)
+  const edge = i => i <= 0 ? pl : (i >= pts.length ? W - pr : (x(i - 1) + x(i)) / 2);
+  for(let a = 0; a < pts.length;){ let b = a; while(b + 1 < pts.length && pts[b + 1].z === pts[a].z) b++;
+    const z = o.zones[pts[a].z]; if(z){ const x0 = edge(a), x1 = edge(b + 1);
+      bands += `<rect x="${x0.toFixed(1)}" y="${pt}" width="${(x1 - x0).toFixed(1)}" height="${H - pt - pb}" fill="${tok(z[0])}" fill-opacity="${z[2] || .15}"/>`; }
+    a = b + 1; }
+  const path = pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.v).toFixed(1)).join(' ');
+  const labs = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].map((i, k) => `<text x="${x(i).toFixed(1)}" y="${H - 6}" fill="${T.muted}" font-size="11.5" text-anchor="${k ? (k === 2 ? 'end' : 'middle') : 'start'}">${pts[i].d}</text>`).join('');
+  BCH[id] = {pts, x, y, W, pl, pr, o, sel: null};
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-family="${T.font}">${bands}${g}<path d="${path}" fill="none" stroke="${T.line}" stroke-width="1.8" stroke-linejoin="round"/>${labs}
+    <line class="cx" x1="0" x2="0" y1="${pt}" y2="${H - pb}" stroke="${T.muted}" stroke-dasharray="3 3" visibility="hidden"/>
+    <rect class="sel" x="0" y="${pt}" width="0" height="${H - pt - pb}" fill="${T.text}" opacity=".08" visibility="hidden" pointer-events="none"/>
+    <circle class="dot" r="3.5" fill="${T.line}" stroke="${tok('--surface')}" stroke-width="1.5" visibility="hidden"/>
+    <rect class="hv" x="${pl}" y="0" width="${W - pl - pr}" height="${H}" fill="transparent" onmousemove="bMove('${id}',evt)" onmousedown="bDown('${id}',evt)" onmouseleave="bLeave('${id}')"/></svg>`;
+}
+function bIdx(id, e){ const C = BCH[id], r = $(id).querySelector('svg').getBoundingClientRect(), xs = (e.clientX - r.left) / r.width * C.W;
+  return Math.max(0, Math.min(C.pts.length - 1, Math.round((xs - C.pl) / (C.W - C.pl - C.pr) * (C.pts.length - 1)))); }
+function bMove(id, e){
+  const C = BCH[id]; if(!C) return; const i = bIdx(id, e), svg = $(id).querySelector('svg'), P = C.pts;
+  if(C.sel != null && i !== C.sel){
+    const a = Math.min(C.sel, i), b = Math.max(C.sel, i), r = svg.querySelector('.sel'), ret = (P[b].v / P[a].v - 1) * 100;
+    r.setAttribute('x', C.x(a)); r.setAttribute('width', Math.max(1, C.x(b) - C.x(a))); r.setAttribute('visibility', 'visible');
+    svg.querySelector('.cx').setAttribute('visibility', 'hidden'); svg.querySelector('.dot').setAttribute('visibility', 'hidden');
+    tipAt(e, `<b>${P[a].d} &rarr; ${P[b].d}</b><br>${esc(C.o.name)} <b>${pct(ret, 1)}</b> ${L('over the period', 'nel periodo')}`); return;
+  }
+  const cx = svg.querySelector('.cx'), dt = svg.querySelector('.dot');
+  cx.setAttribute('x1', C.x(i)); cx.setAttribute('x2', C.x(i)); cx.setAttribute('visibility', 'visible');
+  dt.setAttribute('cx', C.x(i)); dt.setAttribute('cy', C.y(P[i].v)); dt.setAttribute('visibility', 'visible');
+  tipAt(e, C.o.tip(P[i]) + `<br><span class="d">${L('drag to measure a period', 'trascina per misurare un periodo')}</span>`);
+}
+function bDown(id, e){ const C = BCH[id]; if(!C) return; C.sel = bIdx(id, e); $(id).querySelector('.sel').setAttribute('visibility', 'hidden'); e.preventDefault(); }
+function bLeave(id){ const C = BCH[id]; if(!C || C.sel != null) return; const s = $(id).querySelector('svg');
+  if(s){ s.querySelector('.cx').setAttribute('visibility', 'hidden'); s.querySelector('.dot').setAttribute('visibility', 'hidden'); } $('chtip').style.display = 'none'; }
+addEventListener('mouseup', () => { for(const k in BCH) BCH[k].sel = null; });
+const TREND_ZONES = {BULLISH: ['--pos'], NEUTRAL: ['--warn', 0, .13], BEARISH: ['--neg']};
+const trendLegend = what => `<div class="legend">${['BULLISH', 'NEUTRAL', 'BEARISH'].map(k => `<span><i style="background:color-mix(in srgb,var(${TREND_ZONES[k][0]}) 30%,transparent)"></i>${lab(k)[0]}</span>`).join('')}<span><i class="ln" style="background:var(--text)"></i>${what}</span></div>`;
+
+// ───────────── forza del trend ─────────────
+function arrow(x){
+  const ser = (x.series || []).filter(p => p.mom != null); if(ser.length < 2) return '';
+  const prev = ser[ser.length - 2].mom, d = x.value - prev;
+  const [s, c, w] = d > 1 ? ['&#9650;', 'pos', L('rising', 'in salita')] : (d < -1 ? ['&#9660;', 'neg', L('falling', 'in calo')] : ['&#9644;', '', L('stable', 'stabile')]);
+  return `<span class="${c}" title="${attr(`${w}: ${prev} ${L('a week ago', 'una settimana fa')} (${ser[ser.length - 2].date}) → ${x.value} ${L('now', 'ora')} (${d >= 0 ? '+' : ''}${d})`)}">${s}</span>`;
+}
+function gauge(x, name, on, click, spy){
+  const [t, cls, col] = lab(x.label);
+  return `<div class="gc ${spy ? 'spy' : ''} ${on ? 'on' : ''}" onclick="${click}" title="${attr(L('click for its chart', 'clicca per il suo grafico') + (x.n ? ` · ${x.n} ${L('stocks', 'titoli')}` : ''))}">
+    <div><div class="gn"><b>${esc(name)}</b>${arrow(x)}</div><div class="gv"><span class="n ${cls}">${x.value}</span><span class="l ${cls}">${t.toUpperCase()}</span></div></div>
+    <div class="gb"><i style="width:${x.value}%;background:var(${col})"></i><s style="left:33%"></s><s style="left:67%"></s></div></div>`;
+}
+function trendView(){
+  const s = RECAP.spy_momentum, sm = RECAP.sector_momentum || [];
+  const [t, cls] = lab(s.label);
+  return `<div class="hd" style="border-top:none"><div class="id"><div class="eyebrow">${L('Sectors', 'Settori')} &middot; ${L('Trend strength', 'Forza del trend')}</div>
+      <h1>SPY <span class="${cls}">${t.toLowerCase()}</span></h1>
+      <div class="tag">${L(`trend strength ${s.value}/100, ranked over the last ${s.window_months} months`, `forza del trend ${s.value}/100, in classifica sugli ultimi ${s.window_months} mesi`)} &middot; ${L('as of', 'al')} ${s.asof}</div></div></div>
+    <section class="sx" id="s-gauges"><div class="sxh"><h2>${L('By sector', 'Per settore')}</h2><span class="sub">${L('0-100 against its own last 36 months · 67+ bullish, 33 or less bearish · arrow = change in a week · click for the chart', '0-100 rispetto ai suoi ultimi 36 mesi · 67+ rialzista, 33 o meno ribassista · freccia = variazione in una settimana · clicca per il grafico')}</span></div>
+      <div class="ggrid">${gauge(s, 'SPY · S&P 500', SEL.kind === 'spy', 'pick(-1)', true)}${sm.map((x, i) => gauge(x, secName(x.sector), SEL.kind === 'sec' && SEL.i === i, `pick(${i})`)).join('')}</div></section>
+    ${chartSections()}`;
+}
+function pick(i){ SEL = i < 0 ? {kind: 'spy'} : {kind: 'sec', i}; render(); syncUrl(); setTimeout(() => toSec('s-chart'), 30); }
+function pickEtf(t){ SEL = {kind: 'etf', t}; render(); syncUrl(); setTimeout(() => toSec('s-chart'), 30); }
+
+// grafico + metriche (+ titoli del settore) della scelta aperta
+function chartSections(){
+  const E = RECAP.etf_mom121;
+  let reg, name, isPrice = true, sm = null, sub = '';
+  if(SEL.kind === 'sec'){ sm = RECAP.sector_momentum[SEL.i]; reg = sm; name = secName(sm.sector); isPrice = false; sub = L('equal-weight index of its S&P 500 stocks', 'indice a pesi uguali dei suoi titoli dell\'S&P 500'); }
+  else if(SEL.kind === 'etf' && E && E.charts && E.charts[SEL.t]){ reg = E.charts[SEL.t];
+    const row = [...((E.families.multi || {}).rows || []), ...((E.families.sector || {}).rows || [])].find(x => x.t === SEL.t);
+    name = SEL.t + (row ? ' · ' + (E.families.sector.rows.includes(row) ? secName(row.label) : row.label) : ''); sub = `${L('trend', 'trend')} ${reg.value}/100 ${lab(reg.label)[0].toLowerCase()}`; }
+  else { reg = RECAP.spy_momentum; name = 'SPY'; sub = 'S&P 500'; }
+  const k = reg.risk || {}, m = (l, v, suf, c) => `<span>${l}<b class="${c === 'r' ? sgnc(v) : ''}">${v == null ? '–' : (c === 'r' && v > 0 ? '+' : '') + v + (suf || '')}</b></span>`;
+  CUR = {reg, name, isPrice};
+  return `<section class="sx" id="s-chart"><div class="sxh"><h2>${esc(name)}</h2><span class="sub">${sub} &middot; ${L('shaded by trend', 'ombreggiato per trend')}</span></div>
+    <div class="rk">${m(L('Day', 'Giorno'), k.ret_1d, '%', 'r')}${m(L('Week', 'Settimana'), k.ret_1w, '%', 'r')}${m('3M', k.ret_3m, '%', 'r')}${m('6M', k.ret_6m, '%', 'r')}${m('12M', k.ret_12m, '%', 'r')}
+      <span data-tip="${attr(L('Volatility, max drawdown and beta over 12 months', 'Volatilità, calo massimo e beta su 12 mesi'))}">${L('Volatility', 'Volatilità')}<b>${k.vol != null ? k.vol + '%' : '–'}</b></span>${m(L('Max drawdown', 'Calo massimo'), k.max_dd, '%')}${m('Beta', k.beta)}${sm ? m(L('Stocks', 'Titoli'), sm.n) : ''}</div>
+    <div class="chart" id="rch"></div>${trendLegend(isPrice ? L(`${SEL.kind === 'etf' ? SEL.t : 'SPY'} price`, `prezzo di ${SEL.kind === 'etf' ? SEL.t : 'SPY'}`) : L('sector index', 'indice del settore'))}</section>
+    ${sm ? `<section class="sx" id="s-stocks"><div class="sxh"><h2>${L('Stocks', 'Titoli')}</h2><span class="sub">${esc(secName(sm.sector))} &middot; ${sm.stocks.length} ${L('stocks · risk over 12 months · click a column to sort, a row for the stock', 'titoli · rischio su 12 mesi · clicca una colonna per ordinare, una riga per il titolo')}</span></div><div class="scroll" id="stbl">${stockTable()}</div></section>` : ''}`;
+}
+let CUR = null;
+function drawMain(){
+  if(!CUR || !$('rch')) return;
+  const d = CUR.reg.series.filter(x => x.price != null), nm = CUR.name;
+  bandChart('rch', d.map(x => ({d: x.date, v: x.price, z: x.regime, m: x.mom})), {name: nm, zones: TREND_ZONES, h: 300,
+    fmtAxis: v => (CUR.isPrice ? '$' : '') + (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : +v.toFixed(2)),
+    tip: p => `<b>${p.d}</b><br>${esc(nm)} ${CUR.isPrice ? '$' + p.v.toFixed(2) : p.v.toFixed(1)}<br>${L('trend', 'trend')} ${p.m} <b class="${lab(p.z)[1]}">${lab(p.z)[0]}</b>`});
+}
+function stockTable(){
+  const sm = SEL.kind === 'sec' ? RECAP.sector_momentum[SEL.i] : null; if(!sm) return '';
+  const K = 'stk', def = {k: 'ret_3m', dir: -1};
+  const rows = sortRows(K, sm.stocks, def);
+  const tip = s => s.ranked === false ? (s.twin ? L(`${s.name || s.ticker}: same company as ${s.twin}, the ranking keeps one share class only. Click for ${s.twin}.`, `${s.name || s.ticker}: stessa società di ${s.twin}, la classifica tiene una sola classe di azioni. Clicca per ${s.twin}.`)
+      : L(`${s.name || s.ticker}: not in the ranking, listed recently and not enough data for a score. Click for the price chart.`, `${s.name || s.ticker}: fuori dalla classifica, quotato da poco e senza dati sufficienti per un punteggio. Clicca per il grafico dei prezzi.`)) : (s.name || '');
+  const c = v => v == null ? '<td class="d">–</td>' : `<td class="${sgnc(v)}">${v > 0 ? '+' : ''}${v}%</td>`;
+  return `<table class="tbl"><thead><tr>${th(K, 'ticker', L('Stock', 'Titolo'), {l: 1, str: 1, def})}${th(K, 'ret_1d', L('Day', 'Giorno'), {def})}${th(K, 'ret_1w', L('Week', 'Settimana'), {def})}${th(K, 'ret_3m', '3M', {def})}${th(K, 'ret_6m', '6M', {def})}${th(K, 'ret_12m', '12M', {def})}${th(K, 'vol', L('Volatility', 'Volatilità'), {def})}${th(K, 'max_dd', L('Max drawdown', 'Calo massimo'), {def})}${th(K, 'beta', 'Beta', {def})}</tr></thead><tbody>
+    ${rows.map(s => `<tr class="go" onclick="location.href='stock.html?t=${s.twin || s.ticker}'" title="${attr(tip(s))}"><td class="l"><span class="tk"${s.ranked === false ? ' style="color:var(--muted)"' : ''}>${s.ticker}</span>${s.twin ? ` <span class="d" style="color:var(--muted)">&rarr; ${s.twin}</span>` : `<span class="nm">${esc((s.name || '').slice(0, 26))}</span>`}</td>
+      ${c(s.ret_1d)}${c(s.ret_1w)}${c(s.ret_3m)}${c(s.ret_6m)}${c(s.ret_12m)}<td>${s.vol != null ? s.vol + '%' : '–'}</td><td class="d">${s.max_dd != null ? s.max_dd + '%' : '–'}</td><td>${s.beta ?? '–'}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ───────────── momentum 12-1 ─────────────
+function mbar(v, mx, zero, strong){
+  const w = Math.abs(v) / mx * (v >= 0 ? 100 - zero : zero), left = v >= 0 ? zero : zero - w;
+  return `<span class="mbar"><s style="left:${zero}%"></s><i style="left:${left}%;width:${w}%;background:${v >= 0 ? (strong ? 'var(--pos)' : 'color-mix(in srgb,var(--pos) 45%,transparent)') : 'var(--neg)'}"></i></span>`;
+}
+const mhead = h => h.map(x => `<th>${x.date.slice(5, 7)}/${x.date.slice(2, 4)}</th>`).join('');
+function momEW(){
+  const m = RECAP.sector_mom121; if(!m || !m.current) return `<div class="none">${L('Not available yet.', 'Non ancora disponibile.')}</div>`;
+  const cur = Object.entries(m.current).sort((a, b) => b[1] - a[1]), top3 = new Set(cur.slice(0, 3).map(x => x[0]));
+  const mx = Math.max(...cur.map(x => Math.abs(x[1])), 1), secs = RECAP.sector_momentum || [], si = s => secs.findIndex(x => x.sector === s);
+  const rows = cur.map(([s, v]) => { const k = si(s);
+    return `<div class="mrow ${SEL.kind === 'sec' && SEL.i === k ? 'on' : ''}"><span class="n ${k >= 0 ? 'clk' : ''}" ${k >= 0 ? `onclick="pick(${k})"` : ''}>${esc(secName(s))}</span>${mbar(v, mx, 30, top3.has(s))}
+      <span class="v ${sgnc(v)}">${pct(v, 1)}</span><span>${top3.has(s) ? '<span class="sig ld">TOP-3</span>' : ''}</span></div>`; }).join('');
+  const H = m.history || [], ranks = H.map(h => { const o = Object.entries(h.mom).sort((a, b) => b[1] - a[1]).map(x => x[0]); return Object.fromEntries(o.map((s, i) => [s, i + 1])); });
+  return `<div class="mrow hd2"><span>${L('Sector (equal weight)', 'Settore (pesi uguali)')}</span><span>${L('12-1 momentum', 'Momentum 12-1')}</span><span style="text-align:right">12-1</span><span></span></div>${rows}
+    <div class="scroll rkh"><table class="tbl"><thead><tr><th class="l">${L('Rank by month-end', 'Posizione a fine mese')}</th>${mhead(H)}</tr></thead><tbody>
+      ${cur.map(([s]) => `<tr><td class="l" style="text-align:left !important;color:var(--text2)">${esc(secName(s))}</td>${ranks.map(r => `<td class="${r[s] <= 3 ? 't3' : ''}">${r[s] ?? '-'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="note">${L("Each sector as an equal-weight index of today's S&P 500 members (used by SECTOR MOMENTUM VALUE and DIP). Only today's members are included, which flatters it a little. Click a sector for its chart and stocks.", 'Ogni settore come indice a pesi uguali dei membri di oggi dell\'S&P 500 (usato da SECTOR MOMENTUM VALUE e DIP). Ci sono solo i membri di oggi, il che lo abbellisce un po\'. Clicca un settore per il suo grafico e i suoi titoli.')}</div>`;
+}
+function momETF(fam){
+  const m = RECAP.etf_mom121, F = m && m.families && m.families[fam]; if(!F) return `<div class="none">${L('ETF data not available yet.', 'Dati degli ETF non ancora disponibili.')}</div>`;
+  const mx = Math.max(...F.rows.map(x => Math.abs(x.mom)), 1);
+  const nm = x => fam === 'sector' ? secName(x.label) : x.label;
+  const rows = F.rows.map(x => {
+    const rc = x.rsi < m.oversold_rsi ? 'neg' : (x.rsi < m.pullback_rsi ? 'warnt' : '');
+    const tags = (x.leader ? `<span class="sig ld" title="${attr(L('among the top 3 by 12-1 momentum', 'fra i primi 3 per momentum 12-1'))}">LEADER</span>` : '')
+      + (x.pullback ? `<span class="sig pb" title="${attr(L(`leader with RSI14 below ${m.pullback_rsi}: the entry signal of the momentum portfolios`, `leader con RSI14 sotto ${m.pullback_rsi}: il segnale d'ingresso dei portafogli momentum`))}">PULLBACK</span>` : '')
+      + (x.oversold ? `<span class="sig os" title="${attr(L(`RSI14 below ${m.oversold_rsi} or price ${-m.oversold_z} standard deviations under its 20-day average: the entry signal of ETF REBOUND`, `RSI14 sotto ${m.oversold_rsi} o prezzo ${-m.oversold_z} deviazioni standard sotto la media a 20 giorni: il segnale d'ingresso di ETF REBOUND`))}">${L('OVERSOLD', 'IPERVENDUTO')}</span>` : '');
+    return `<div class="mrow etf ${SEL.kind === 'etf' && SEL.t === x.t ? 'on' : ''}"><span class="tk clk" onclick="pickEtf('${x.t}')">${x.t}</span><span class="n clk" onclick="pickEtf('${x.t}')" title="${attr(nm(x))}">${esc(nm(x))}</span>${mbar(x.mom, mx, 25, x.leader)}
+      <span class="v ${sgnc(x.mom)}">${pct(x.mom, 1)}</span><span class="v ${rc}" style="${rc === 'warnt' ? 'color:var(--warn)' : ''}">${x.rsi.toFixed(0)}</span><span class="v ${sgnc(x.r1m)}">${pct(x.r1m, 1)}</span><span class="sg">${tags}</span></div>`;
+  }).join('');
+  const H = F.history || [];
+  return `<div class="mrow etf hd2"><span>ETF</span><span>${L('What', 'Cosa')}</span><span class="mbar" style="background:none">${L('12-1 momentum', 'Momentum 12-1')}</span><span style="text-align:right">12-1</span><span style="text-align:right">RSI14</span><span style="text-align:right">1M</span><span class="sg">${L('Signal', 'Segnale')}</span></div>${rows}
+    <div class="scroll rkh"><table class="tbl"><thead><tr><th class="l">${L('Rank by month-end', 'Posizione a fine mese')}</th>${mhead(H)}</tr></thead><tbody>
+      ${F.rows.map(x => `<tr><td class="l" style="text-align:left !important;color:var(--text2)">${x.t}</td>${H.map(h => `<td class="${(h.rank[x.t] || 99) <= 3 ? 't3' : ''}">${h.rank[x.t] ?? '-'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="note">${fam === 'sector' ? L('The 11 SPDR sector ETFs, weighted by size (used by ETF MOMENTUM and ETF REBOUND). LEADER = top 3; PULLBACK = a leader with RSI14 below 45 (when it is bought); OVERSOLD = RSI14 below 30 or price 2.5 standard deviations under its 20-day average (the ETF REBOUND entry). Click an ETF for its chart.', 'Gli 11 ETF di settore SPDR, pesati per dimensione (usati da ETF MOMENTUM ed ETF REBOUND). LEADER = primi 3; PULLBACK = un leader con RSI14 sotto 45 (quando si compra); IPERVENDUTO = RSI14 sotto 30 o prezzo 2,5 deviazioni standard sotto la media a 20 giorni (l\'ingresso di ETF REBOUND). Clicca un ETF per il suo grafico.')
+      : L('17 ETFs across assets: US and foreign stocks, gold, silver, oil, bonds, dollar (used by MULTI-ASSET MOMENTUM; EFA, EEM, FXI and USO also by ETF REBOUND). Same signals as the sector ETFs. Click an ETF for its chart.', '17 ETF su più classi: azioni USA ed estere, oro, argento, petrolio, obbligazioni, dollaro (usati da MULTI-ASSET MOMENTUM; EFA, EEM, FXI e USO anche da ETF REBOUND). Stessi segnali degli ETF di settore. Clicca un ETF per il suo grafico.')}</div>`;
+}
+function setMom(v){
+  MOM = v; const E = RECAP.etf_mom121, fam = v === 'ma' ? 'multi' : (v === 'se' ? 'sector' : null);
+  if(fam && E && E.families[fam] && E.families[fam].rows.length){ if(!(SEL.kind === 'etf' && E.families[fam].rows.some(x => x.t === SEL.t))) SEL = {kind: 'etf', t: E.families[fam].rows[0].t}; }
+  else if(!fam && SEL.kind === 'etf') SEL = {kind: 'spy'};
+  render(); syncUrl();
+}
+function momView(){
+  const E = RECAP.etf_mom121, m = RECAP.sector_mom121;
+  const seg = `<span class="seg"><span class="${MOM === 'ew' ? 'on' : ''}" onclick="setMom('ew')">${L('Sectors, equal weight', 'Settori a pesi uguali')}</span><span class="${MOM === 'se' ? 'on' : ''}" onclick="setMom('se')">${L('Sector ETFs', 'ETF di settore')}</span><span class="${MOM === 'ma' ? 'on' : ''}" onclick="setMom('ma')">${L('Multi-asset ETFs', 'ETF multi-asset')}</span></span>`;
+  const top = m && m.current ? Object.entries(m.current).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => secName(x[0])).join(', ') : '';
+  return `<div class="hd" style="border-top:none"><div class="id"><div class="eyebrow">${L('Sectors', 'Settori')} &middot; Momentum 12-1</div>
+      <h1>${L('The strongest trends of the year', 'I trend più forti dell\'anno')}</h1>
+      <div class="tag">${top ? L(`Top 3 sectors: ${top}`, `Primi 3 settori: ${top}`) + ' &middot; ' : ''}${L('return from 12 months to 1 month ago', 'rendimento da 12 mesi a 1 mese fa')} &middot; ${L('as of', 'al')} ${E ? E.asof : '–'}</div></div></div>
+    <section class="sx" id="s-mom"><div class="sxh"><h2>${L('Ranking', 'Classifica')}</h2><span class="right">${seg}</span></div>
+      ${MOM === 'ew' ? momEW() : momETF(MOM === 'ma' ? 'multi' : 'sector')}</section>
+    ${chartSections()}`;
+}
+
+// ───────────── concentrazione e ampiezza ─────────────
+// segnale sul rapporto (src/macro/concentration.py): RSI a 14 sedute del rapporto SPY/RSP + curva 10-2, storia dal 2003
+const fdl = d => new Date(d + 'T12:00').toLocaleDateString(IT ? 'it-IT' : 'en-US', {day: 'numeric', month: 'short', year: 'numeric'});
+const BAND_TXT = {flat: [L('low', 'bassa'), L('usually favors the big caps', 'di solito favorisce le grandi')],
+  mid: [L('middle', 'media'), L('no clear side', 'nessuna parte chiara')],
+  steep: [L('high', 'alta'), L('usually favors the average stock', 'di solito favorisce il titolo medio')]};
+function sigTip(e){
+  const f = e.fwd, after = f == null ? L('6 months later: not passed yet', '6 mesi dopo: non ancora passati')
+    : `${L('6 months later', '6 mesi dopo')}: ${f >= 0 ? L(`big caps ahead by ${f.toFixed(1)} points`, `grandi avanti di ${f.toFixed(1)} punti`) : L(`average stock ahead by ${(-f).toFixed(1)} points`, `titolo medio avanti di ${(-f).toFixed(1)} punti`)}`;
+  return `<b>${L('Signal', 'Segnale')} &middot; ${fdl(e.date)}</b><br>RSI ${e.rsi} &lt; 30 &middot; ${L('10-2 gap', 'differenza 10-2')} ${e.curve} &lt; 0.5<br>${after}`;
+}
+function sigLine(){
+  const s = RECAP.conc_signal; if(!s) return '';
+  const a = s.active, st = s.stats, f = st.low_flat || {}, oth = {n: (st.low_mid?.n || 0) + (st.low_steep?.n || 0), hit: (st.low_mid?.hit || 0) + (st.low_steep?.hit || 0)};
+  const bt = s.band ? BAND_TXT[s.band][0] : '';
+  const what = L(`<b>The signal</b>: in 14 sessions the average stock clearly beat the big caps (RSI of the ratio below ${s.low}) while the 10-year yield is less than 0.5 points above the 2-year (10-2 gap below 0.5). In the past the big caps then led again within 6 months <b>${f.hit} times out of ${f.n}</b>.`,
+                 `<b>Il segnale</b>: in 14 sedute il titolo medio batte nettamente le grandi (RSI del rapporto sotto ${s.low}) mentre il tasso a 10 anni supera quello a 2 anni di meno di 0.5 punti (differenza 10-2 sotto 0.5). In passato le grandi sono poi tornate a guidare entro 6 mesi <b>${f.hit} volte su ${f.n}</b>.`);
+  const on = s.rsi < s.low && s.band === 'flat';
+  const gap = s.curve == null ? L('10-2 gap not available', 'differenza 10-2 non disponibile') : L(`10-2 gap ${s.curve} (${bt})`, `differenza 10-2 ${s.curve} (${bt})`);
+  const today = on ? L(`<b>Today</b>: signal on, RSI ${s.rsi} and 10-2 gap ${s.curve}.`, `<b>Oggi</b>: segnale acceso, RSI ${s.rsi} e differenza 10-2 ${s.curve}.`)
+    : s.rsi < s.low ? L(`<b>Today</b>: RSI ${s.rsi} is below ${s.low}, but with the ${gap} it is not the signal.`, `<b>Oggi</b>: RSI ${s.rsi} sotto ${s.low}, ma con la ${gap} non è il segnale.`)
+    : L(`<b>Today</b>: no signal, RSI ${s.rsi} and ${gap}.`, `<b>Oggi</b>: nessun segnale, RSI ${s.rsi} e ${gap}.`);
+  let last = '';
+  if(a && !(on && a.sessions === 0)){
+    const v = Math.abs(a.since).toFixed(1);
+    last = Math.abs(a.since) < 0.5
+      ? L(`<b>Last signal</b> on ${fdl(a.date)} (RSI ${a.rsi}, 10-2 gap ${a.curve}): since then little has changed (SPY/RSP ${pct(a.since, 1)}).`,
+          `<b>Ultimo segnale</b> il ${fdl(a.date)} (RSI ${a.rsi}, differenza 10-2 ${a.curve}): da allora è cambiato poco (SPY/RSP ${pct(a.since, 1)}).`)
+      : a.since >= 0
+      ? L(`<b>Last signal</b> on ${fdl(a.date)} (RSI ${a.rsi}, 10-2 gap ${a.curve}): since then the big caps are ahead by ${v} points, so far it worked.`,
+          `<b>Ultimo segnale</b> il ${fdl(a.date)} (RSI ${a.rsi}, differenza 10-2 ${a.curve}): da allora le grandi sono avanti di ${v} punti, per ora ha funzionato.`)
+      : L(`<b>Last signal</b> on ${fdl(a.date)} (RSI ${a.rsi}, 10-2 gap ${a.curve}): since then the average stock went ahead by another ${v} points, so far it did not work.`,
+          `<b>Ultimo segnale</b> il ${fdl(a.date)} (RSI ${a.rsi}, differenza 10-2 ${a.curve}): da allora il titolo medio è andato avanti di altri ${v} punti, per ora non ha funzionato.`);
+  }
+  return `<div class="csig">${what}<br>${today}${last ? '<br>' + last : ''}</div>`;
+}
+// fascia sotto il grafico del rapporto, stesse date: lines = [[valore, colore]] linee di soglia tratteggiate
+const STRIPS = {};
+function strip(id, pts, lo, hi, lines, tip){
+  const el = $(id); if(!el || pts.length < 2) return;
+  const W = Math.max(320, el.clientWidth || 860), H = 74, padL = 46, padR = 10, padT = 6, padB = 6;
+  const x = i => padL + (W - padL - padR) * i / (pts.length - 1), y = v => H - padB - (H - padT - padB) * (v - lo) / (hi - lo);
+  const T = {grid: tok('--c-grid'), muted: tok('--muted'), text2: tok('--text2'), font: tok('--f-body'), surf: tok('--surface')};
+  const used = [];             // etichette delle soglie: si salta quella che cadrebbe sopra un'altra
+  const ln = ([v, c]) => { if(v < lo || v > hi) return ''; const yy = y(v), clash = used.some(u => Math.abs(u - yy) < 11); if(!clash) used.push(yy);
+    return `<line x1="${padL}" x2="${W - padR}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="${c}" stroke-dasharray="3 3"/>` + (clash ? '' : `<text x="${padL - 8}" y="${(yy + 4).toFixed(1)}" fill="${T.muted}" font-size="11" text-anchor="end">${v}</text>`); };
+  const d = pts.map(([, v], i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+  STRIPS[id] = {pts, x, y, W, padL, padR, tip, col: T.text2, surf: T.surf};
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-family="${T.font}"><rect x="${padL}" y="${padT}" width="${W - padL - padR}" height="${H - padT - padB}" fill="none" stroke="${T.grid}"/>
+    ${lines.map(ln).join('')}<path d="${d}" fill="none" stroke="${T.text2}" stroke-width="1.5" stroke-linejoin="round"/>
+    <line class="cx" x1="0" x2="0" y1="${padT}" y2="${H - padB}" stroke="${T.muted}" stroke-dasharray="3 3" visibility="hidden"/><g class="dots"></g>
+    <rect x="${padL}" y="0" width="${W - padL - padR}" height="${H}" fill="transparent" onmousemove="stripMove('${id}',evt)" onmouseleave="stripLeave('${id}')"/></svg>`;
+}
+function stripMove(id, e){
+  const C = STRIPS[id]; if(!C) return; const svg = $(id).querySelector('svg'), r = svg.getBoundingClientRect();
+  const xs = (e.clientX - r.left) / r.width * C.W, i = Math.max(0, Math.min(C.pts.length - 1, Math.round((xs - C.padL) / (C.W - C.padL - C.padR) * (C.pts.length - 1))));
+  const [d, v] = C.pts[i], cx = svg.querySelector('.cx');
+  cx.setAttribute('x1', C.x(i)); cx.setAttribute('x2', C.x(i)); cx.setAttribute('visibility', 'visible');
+  svg.querySelector('.dots').innerHTML = `<circle cx="${C.x(i)}" cy="${C.y(v)}" r="3.5" fill="${C.col}" stroke="${C.surf}" stroke-width="1.5"/>`;
+  tipAt(e, `<b>${fdl(d)}</b><br>${C.tip(v)}`);
+}
+function stripLeave(id){ const s = $(id) && $(id).querySelector('svg'); if(s){ s.querySelector('.cx').setAttribute('visibility', 'hidden'); s.querySelector('.dots').innerHTML = ''; } $('chtip').style.display = 'none'; }
+const rsiWord = (v, S) => v < S.low ? L('the average stock is clearly beating the big caps', 'il titolo medio sta battendo nettamente le grandi') : v > S.high ? L('the big caps are clearly beating the average stock', 'le grandi stanno battendo nettamente il titolo medio')
+  : v < 45 ? L('the average stock is doing a bit better', 'il titolo medio va un po\' meglio') : v > 55 ? L('the big caps are doing a bit better', 'le grandi vanno un po\' meglio') : L('they go together', 'vanno di pari passo');
+const curveWord = v => { const b = v < 0.5 ? 'flat' : v <= 1.5 ? 'mid' : 'steep'; return BAND_TXT[b][0] + ', ' + BAND_TXT[b][1]; };
+// fase del mercato (ampiezza), frasi dai dati: zona di oggi, da quanto dura, verso dove va, cosa è seguito in passato
+function phaseLine(){
+  const b = RECAP.breadth, S = b.series || []; if(S.length < 20) return '';
+  const zone = x => x.narrow ? 'narrow' : (x.a50 >= 50 ? 'broad' : 'weak');
+  const NAME = {broad: L('broad', 'largo'), narrow: L('narrow', 'stretto'), weak: L('weak', 'debole')};
+  const z = zone(b);               // la fase di oggi, la stessa del titolo (le settimane servono a contare da quando)
+  let w = 0; for(let i = S.length - 1; i >= 0 && zone(S[i]) === z; i--) w++;
+  const prev = S.length - 1 - w >= 0 ? zone(S[S.length - 1 - w]) : null;
+  const ago = S[Math.max(0, S.length - 5)], d50 = b.a50 - ago.a50;
+  const dd = b.spy_from_high, up = 100 - b.a50;
+  const atHi = dd > -0.05, hiTxt = atHi ? L('at its high', 'al massimo') : L(`${Math.abs(dd).toFixed(1)}% under its high`, `${Math.abs(dd).toFixed(1)}% sotto il massimo`);
+  const what = {broad: dd < -5 ? L(`<b>Broad market</b>: ${b.a50.toFixed(0)}% of the stocks are above their 50-day average, but SPY is still ${hiTxt}.`, `<b>Mercato largo</b>: il ${b.a50.toFixed(0)}% dei titoli è sopra la media a 50 giorni, ma SPY è ancora ${hiTxt}.`)
+                             : L(`<b>Broad market</b>: ${b.a50.toFixed(0)}% of the stocks are above their 50-day average, the rise is shared.`, `<b>Mercato largo</b>: il ${b.a50.toFixed(0)}% dei titoli è sopra la media a 50 giorni, il rialzo è condiviso.`),
+    narrow: L(`<b>Narrow market</b>: SPY is ${atHi ? 'at its high' : 'near its high (' + dd.toFixed(1) + '%)'} but only ${b.a50.toFixed(0)}% of the stocks are above their 50-day average: few stocks carry the index.`, `<b>Mercato stretto</b>: SPY è ${atHi ? 'al massimo' : 'vicino al massimo (' + dd.toFixed(1) + '%)'} ma solo il ${b.a50.toFixed(0)}% dei titoli è sopra la media a 50 giorni: pochi titoli tengono su l'indice.`),
+    weak: L(`<b>Weak market</b>: ${up.toFixed(0)}% of the stocks are below their 50-day average and SPY is ${Math.abs(dd).toFixed(1)}% under its high.`, `<b>Mercato debole</b>: il ${up.toFixed(0)}% dei titoli è sotto la media a 50 giorni e SPY è ${Math.abs(dd).toFixed(1)}% sotto il massimo.`)}[z];
+  const since = prev ? L(`It has been ${NAME[z]} for ${w} week${w > 1 ? 's' : ''}, before it was ${NAME[prev]}.`, `È ${NAME[z]} da ${w} ${w > 1 ? 'settimane' : 'settimana'}, prima era ${NAME[prev]}.`)
+    : L(`It has been ${NAME[z]} for at least ${w} weeks (the whole chart).`, `È ${NAME[z]} da almeno ${w} settimane (tutto il grafico).`);
+  const trend = Math.abs(d50) < 5 ? L(`In 4 weeks the share above the 50-day average is little changed (${ago.a50.toFixed(0)}% → ${b.a50.toFixed(0)}%).`, `In 4 settimane la quota sopra la media a 50 giorni è cambiata poco (${ago.a50.toFixed(0)}% → ${b.a50.toFixed(0)}%).`)
+    : d50 > 0 ? L(`It is improving: in 4 weeks the share above the 50-day average went from ${ago.a50.toFixed(0)}% to ${b.a50.toFixed(0)}%.`, `Sta migliorando: in 4 settimane la quota sopra la media a 50 giorni è passata dal ${ago.a50.toFixed(0)}% al ${b.a50.toFixed(0)}%.`)
+    : L(`It is getting worse: in 4 weeks the share above the 50-day average fell from ${ago.a50.toFixed(0)}% to ${b.a50.toFixed(0)}%.`, `Sta peggiorando: in 4 settimane la quota sopra la media a 50 giorni è scesa dal ${ago.a50.toFixed(0)}% al ${b.a50.toFixed(0)}%.`);
+  // lungo periodo (media a 200) letto insieme al breve (media a 50): conferma o contraddice la fase
+  const shortUp = b.a50 >= 50, a2 = b.a200.toFixed(0);
+  const long = z === 'narrow'
+    ? (b.a200 >= 50 ? L(`On the long run most still hold: ${a2}% are above the 200-day average.`, `Sul lungo periodo la maggior parte tiene ancora: il ${a2}% è sopra la media a 200 giorni.`)
+                    : L(`On the long run too few take part: only ${a2}% are above the 200-day average.`, `Anche sul lungo periodo partecipano in pochi: solo il ${a2}% è sopra la media a 200 giorni.`))
+    : shortUp
+    ? (b.a200 >= 50 ? L(`On the long run it is strong too: ${a2}% are above the 200-day average.`, `Anche sul lungo periodo è forte: il ${a2}% è sopra la media a 200 giorni.`)
+                    : L(`On the long run not yet: only ${a2}% are above the 200-day average, the recovery is recent.`, `Sul lungo periodo non ancora: solo il ${a2}% è sopra la media a 200 giorni, la ripresa è recente.`))
+    : (b.a200 >= 50 ? L(`On the long run it holds: ${a2}% are still above the 200-day average, the drop is recent.`, `Sul lungo periodo regge: il ${a2}% è ancora sopra la media a 200 giorni, il calo è recente.`)
+                    : L(`On the long run most are weak too: only ${a2}% are above the 200-day average.`, `Anche sul lungo periodo la maggior parte è debole: solo il ${a2}% è sopra la media a 200 giorni.`));
+  // cosa è seguito: rendimento di SPY nelle 13 settimane dopo, per zona, sulle settimane del grafico
+  const fw = {}, all = [];
+  for(let i = 0; i + 13 < S.length; i++){ const r = (S[i + 13].spy / S[i].spy - 1) * 100; (fw[zone(S[i])] = fw[zone(S[i])] || []).push(r); all.push(r); }
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length, zz = fw[z] || [];
+  const y0 = new Date(S[0].date + 'T12:00').toLocaleDateString(IT ? 'it-IT' : 'en-US', {month: 'short', year: 'numeric'});
+  const hist = zz.length >= 4 && zz.length < all.length ? L(`Since ${y0}, after the ${NAME[z]} weeks SPY made ${pct(avg(zz), 1)} on average in the next 3 months, against ${pct(avg(all), 1)} over all weeks.`, `Da ${y0}, dopo le settimane di mercato ${NAME[z]} SPY ha reso in media ${pct(avg(zz), 1)} nei 3 mesi successivi, contro ${pct(avg(all), 1)} su tutte le settimane.`) : '';
+  return `<div class="csig">${what}<br>${since} ${trend}<br>${long}${hist ? '<br>' + hist : ''}</div>`;
+}
+function concView(){
+  const b = RECAP.breadth; if(!b || !b.series) return `<div class="none">${L('Breadth data not available yet.', 'Dati sull\'ampiezza non ancora disponibili.')}</div>`;
+  const st = b.narrow ? ['narrow', L('Narrow market', 'Mercato stretto'), '--warn'] : (b.a50 >= 50 ? ['broad', L('Broad market', 'Mercato largo'), '--pos'] : ['weak', L('Weak market', 'Mercato debole'), '--neg']);
+  // chi guida: rapporto SPY/RSP sugli ultimi 3 mesi (sotto 1 punto = alla pari)
+  // ampiezza letta dal lato che conta: mercato debole = quanti sono SOTTO la media, largo = quanti SOPRA, stretto = solo quanti sopra
+  const u50 = b.a50.toFixed(0), u200 = b.a200.toFixed(0), d50 = (100 - b.a50).toFixed(0), d200 = (100 - b.a200).toFixed(0);
+  const width = st[0] === 'weak' ? L(`<b>${d50}%</b> of S&P 500 stocks below their 50-day average (${d200}% below the 200-day)`, `<b>${d50}%</b> dei titoli dell'S&P 500 sotto la media a 50 giorni (${d200}% sotto quella a 200)`)
+    : st[0] === 'narrow' ? L(`only <b>${u50}%</b> of S&P 500 stocks above their 50-day average (${u200}% above the 200-day)`, `solo il <b>${u50}%</b> dei titoli dell'S&P 500 sopra la media a 50 giorni (${u200}% sopra quella a 200)`)
+    : L(`<b>${u50}%</b> of S&P 500 stocks above their 50-day average (${u200}% above the 200-day)`, `<b>${u50}%</b> dei titoli dell'S&P 500 sopra la media a 50 giorni (${u200}% sopra quella a 200)`);
+  const r3 = (b.ratio_daily || []).slice(-63), c3 = r3.length > 1 ? (r3[r3.length - 1][1] / r3[0][1] - 1) * 100 : b.conc_3m, lead = Math.abs(c3) < 1 ? [L(', no clear leader', ', senza una guida chiara'), L(`big caps and average stock even over 3 months (SPY/RSP ${pct(c3, 1)})`, `grandi e titolo medio alla pari in 3 mesi (SPY/RSP ${pct(c3, 1)})`)]
+    : c3 > 0 ? [L(', led by the big caps', ', guidato dalle grandi'), L(`the big caps beat the average stock by ${Math.abs(c3).toFixed(1)} points in 3 months`, `le grandi battono il titolo medio di ${Math.abs(c3).toFixed(1)} punti in 3 mesi`)]
+    : [L(', led by the average stock', ', guidato dal titolo medio'), L(`the average stock beats the big caps by ${Math.abs(c3).toFixed(1)} points in 3 months`, `il titolo medio batte le grandi di ${Math.abs(c3).toFixed(1)} punti in 3 mesi`)];
+  if(st[0] === 'weak' && Math.abs(c3) >= 1) lead[0] = c3 > 0 ? L(', with the average stock weaker', ', con il titolo medio più debole') : L(', with the big caps weaker', ', con le grandi più deboli');
+  const rng = `<span class="seg">${[[63, '3M'], [126, '6M'], [252, L('1Y', '1A')], [756, L('3Y', '3A')]].concat(RECAP.conc_signal && RECAP.conc_signal.long ? [[0, 'ALL']] : []).map(([n, l]) => `<span class="${n === BRD_RANGE ? 'on' : ''}" onclick="BRD_RANGE=${n};render()">${l}</span>`).join('')}</span>`;
+  return `<div class="hd" style="border-top:none"><div class="id"><div class="eyebrow">${L('Market structure', 'Struttura del mercato')} &middot; ${L('as of', 'al')} ${fdl(b.asof)}</div>
+      <h1 style="color:var(${st[2]})">${st[1]}${lead[0]}</h1>
+      <div class="tag">${width} &middot; ${lead[1]}<br>SPY ${b.spy_from_high.toFixed(1)}% ${L('from its high', 'dal massimo')}</div></div></div>
+    <section class="sx" id="s-conc"><div class="sxh"><h2>${L('Concentration', 'Concentrazione')} &middot; SPY / RSP<span class="info" title="${attr(L('SPY weighs companies by size, RSP is the same S&P 500 at equal weight.\nRising = the big caps lead; falling = the average stock leads.\nHigh concentration alone was not a warning in 2021-2026.', 'SPY pesa le società per dimensione, RSP è lo stesso S&P 500 a pesi uguali.\nIn salita = guidano le grandi; in discesa = guida il titolo medio.\nNel 2021-2026 la concentrazione alta da sola non è stata un allarme.'))}">i</span></h2><span class="sub" id="concChg"></span><span class="right">${rng}</span></div>
+      <div class="chart" id="cch"></div>
+      ${RECAP.conc_signal ? `<div class="legend"><span><i class="dot" style="background:var(--pos)"></i>${L('Signal: RSI below 30 with the 10-2 rate gap below 0.5', 'Segnale: RSI sotto 30 con la differenza dei tassi 10-2 sotto 0.5')}</span></div>` : ''}
+      ${RECAP.conc_signal ? `<div class="crl">${L('RSI of the ratio, 14 sessions', 'RSI del rapporto, 14 sedute')}<span class="info" title="${attr(L('Who did better in the last 14 sessions, from 0 to 100.\nNear 50 the big caps and the average stock go together.\nNear 0 the average stock did better, near 100 the big caps.\nBelow 30 the average stock clearly beat the big caps: with the 10-2 rate gap below 0.5 that is the signal.', 'Chi è andato meglio nelle ultime 14 sedute, da 0 a 100.\nVicino a 50 grandi e titolo medio vanno di pari passo.\nVicino a 0 è andato meglio il titolo medio, vicino a 100 le grandi.\nSotto 30 il titolo medio ha battuto nettamente le grandi: con la differenza dei tassi 10-2 sotto 0.5 è il segnale.'))}">i</span>: <b>${RECAP.conc_signal.rsi}</b></div><div class="chart" id="crsi"></div>
+      <div class="crl">${L('Rate gap 10-2 (10-year yield minus 2-year)', 'Differenza dei tassi 10-2 (tasso a 10 anni meno quello a 2)')}: <b>${RECAP.conc_signal.curve ?? '–'}</b> &middot; ${L('below 0.5 (long and short rates almost equal) it usually favors the big caps; above 1.5 the average stock', 'sotto 0.5 (tassi lunghi e brevi quasi uguali) di solito favorisce le grandi; sopra 1.5 il titolo medio')}</div><div class="chart" id="ccur"></div>` : ''}
+      ${sigLine()}
+    </section>
+    <section class="sx" id="s-breadth"><div class="sxh"><h2>${L('Breadth', 'Ampiezza')}</h2><span class="sub">${L('SPY, weekly, shaded by how many stocks are above their 50-day average', 'SPY settimanale, ombreggiato per quanti titoli sono sopra la media a 50 giorni')}</span></div>
+      <div class="chart" id="bch"></div>
+      <div class="legend"><span><i style="background:color-mix(in srgb,var(--pos) 30%,transparent)"></i>${L('Broad: half or more of the stocks above their 50-day', 'Largo: metà o più dei titoli sopra la media a 50 giorni')}</span><span><i style="background:color-mix(in srgb,var(--warn) 34%,transparent)"></i>${L('Narrow: SPY within 3% of its high, less than half above', 'Stretto: SPY entro il 3% dal massimo, meno della metà sopra')}</span><span><i style="background:color-mix(in srgb,var(--neg) 30%,transparent)"></i>${L('Weak: less than half above, SPY off its high', 'Debole: meno della metà sopra, SPY lontano dal massimo')}</span></div>
+      ${phaseLine()}</section>`;
+}
+function drawConc(){
+  const b = RECAP.breadth; if(!b) return;
+  if($('cch')){
+  const LG = BRD_RANGE === 0 && RECAP.conc_signal && RECAP.conc_signal.long;     // ALL: tutta la storia dal 2003, una seduta ogni 5
+  const R = LG ? LG.ratio : b.ratio_daily.slice(-BRD_RANGE), base = R[0][1], chg = R[R.length - 1][1] / base * 100 - 100;
+  const col = tok(chg >= 0 ? '--warn' : '--pos');
+  const S = RECAP.conc_signal, rv = Object.fromEntries(R.map(([d, v]) => [d, v / base * 100]));
+  const marks = S ? S.events.filter(e => e.sig && rv[e.date] != null).map(e => ({d: e.date, v: rv[e.date], col: tok('--pos'), tip: sigTip(e)})) : [];
+  lineChart('cch', [{name: 'SPY / RSP', col, pts: R.map(([d, v]) => ({d, v: v / base * 100}))}], {h: 240, marks});
+  if(S){ const d0 = R[0][0];
+    strip('crsi', (LG ? LG.rsi : S.rsi_daily).filter(([d]) => d >= d0), 0, 100, [[S.high, tok('--warn')], [S.low, tok('--pos')]],
+      v => `RSI <b>${v}</b><br>${L('last 14 sessions', 'ultime 14 sedute')}: ${rsiWord(v, S)}`);
+    const cp = ((LG ? LG.curve : S.curve_daily) || []).filter(([d]) => d >= d0);
+    if(cp.length > 1){ const vs = cp.map(p => p[1]), lo = Math.min(...vs, 0), hi = Math.max(...vs, 0.5), pd = (hi - lo) * 0.12;
+      strip('ccur', cp, lo - pd, hi + pd, [[0.5, tok('--warn')], [1.5, tok('--pos')], [0, tok('--muted')]],
+        v => `${L('Rate gap 10-2', 'Differenza dei tassi 10-2')} <b>${v}</b><br>${curveWord(v)}`); } }
+  $('concChg').innerHTML = `<span style="color:${col}">${pct(chg, 1)}</span> &middot; ${Math.abs(chg) < 1 ? L('big caps and average stock even', 'grandi e titolo medio alla pari') : chg >= 0 ? L('the big caps are leading', 'stanno guidando le grandi') : L('the average stock is leading', 'sta guidando il titolo medio')}`;
+  }
+  const zl = {broad: [L('Broad', 'Largo'), 'lb-bull'], narrow: [L('Narrow', 'Stretto'), 'lb-neu'], weak: [L('Weak', 'Debole'), 'lb-bear']};
+  bandChart('bch', b.series.map(x => ({d: x.date, v: x.spy, z: x.narrow ? 'narrow' : (x.a50 >= 50 ? 'broad' : 'weak'), a: x.a50})),
+    {name: 'SPY', h: 280, zones: {broad: ['--pos'], narrow: ['--warn', 0, .2], weak: ['--neg']}, fmtAxis: v => '$' + v,
+     tip: p => `<b>${p.d}</b><br>SPY $${p.v.toFixed(2)}<br>${p.a.toFixed(0)}% ${L('of stocks above their 50-day', 'dei titoli sopra la media a 50 giorni')}<br><b class="${zl[p.z][1]}">${zl[p.z][0]}</b>`});
+}
+
+// ───────────── pagina ─────────────
+function render(){
+  if(!RECAP){ return; }
+  const top = VIEWS[VIEW][0]; if(top === 'regime') return;
+  const el = $('content');
+  if(!RECAP.spy_momentum){ el.innerHTML = `<div class="none">${L('Regime data not available yet.', 'Dati del regime non ancora disponibili.')}</div>`; return; }
+  if(VIEW === 'trend' && SEL.kind === 'etf') SEL = {kind: 'spy'};
+  el.innerHTML = VIEW === 'trend' ? trendView() : (VIEW === 'momentum' ? momView() : concView());
+  redraw = () => { drawMain(); drawConc(); };
+  redraw();
+}
+// URL: ?view=current|stats|trend|momentum|concentration; restano validi ?sector= ?etf= e i vecchi ?view=mom|etf|multi|breadth|history|now
+(() => {
+  const q = new URLSearchParams(location.search), sv = q.get('view');
+  const OLD = {mom: 'momentum', etf: 'momentum', multi: 'momentum', history: 'stats', now: 'current'};
+  let v = OLD[sv] || sv;
+  if(sv === 'etf') MOM = 'se'; else if(sv === 'multi') MOM = 'ma';
+  if(!VIEWS[v]) v = q.get('etf') ? 'momentum' : (q.get('sector') ? 'trend' : 'current');
+  VIEW = v; go(v, false);
+})();
+fetch('recap.json?v=' + Date.now()).then(r => r.json()).then(j => {
+  RECAP = j;
+  const q = new URLSearchParams(location.search), want = q.get('sector'), et = (q.get('etf') || '').toUpperCase(), E = j.etf_mom121;
+  if(want){ const i = (j.sector_momentum || []).findIndex(x => x.sector.toLowerCase() === want.toLowerCase()); if(i >= 0) SEL = {kind: 'sec', i}; }
+  if(et && E && E.charts && E.charts[et]){ SEL = {kind: 'etf', t: et}; MOM = (E.families.sector.rows || []).some(x => x.t === et) ? 'se' : 'ma'; if(VIEW !== 'momentum') VIEW = 'momentum'; }
+  else if(VIEW === 'momentum' && MOM !== 'ew' && E){ const f = E.families[MOM === 'ma' ? 'multi' : 'sector']; if(f && f.rows.length) SEL = {kind: 'etf', t: f.rows[0].t}; }
+  go(VIEW, false);
+  if((want || et) && VIEWS[VIEW][0] === 'sectors') setTimeout(() => toSec('s-chart'), 60);
+}).catch(() => { $('content').innerHTML = `<div class="none">${L('Regime data not available right now.', 'Dati del regime non disponibili in questo momento.')}</div>`; });
+</script>
+<script src="data_status.js?v=20261218a"></script>
+<script src="tips.js?v=20261218b"></script>
+<script src="trend_badge.js?v=20261218c"></script>
+</body>
+</html>

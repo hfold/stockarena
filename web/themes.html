@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — Macro themes</title>
+<script src="theme.js?v=20261217b"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="paper.css?v=20261218g">
+<style>
+/* MACRO THEMES (24/12/2026, prova in locale): indice dei grandi temi per il 2027. Ogni tema analizzato ha la sua pagina
+   theme_<id>.html con i dati in theme_<id>.json (primo: theme_memory.html, ciclo della memoria). I temi ancora da fare
+   restano nell'elenco con la domanda a cui rispondere e i titoli da guardare. Elenco in themes.json. */
+.lede{font-size:15px;line-height:1.65;color:var(--text2);max-width:980px;margin:4px 0 22px}
+.tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:26px}
+@media(max-width:1000px){ .tgrid{grid-template-columns:1fr} }
+.tc{border:1px solid var(--line2);border-radius:var(--radius);padding:13px 15px 12px;background:var(--bg);display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit}
+a.tc{border-left:4px solid var(--accent);transition:border-color .15s}
+a.tc:hover{border-color:var(--accent)}
+.tc .st{font-size:11px;letter-spacing:.9px;text-transform:uppercase;font-weight:700;color:var(--muted)}
+a.tc .st{color:var(--accent)}
+.tc h3{font-family:var(--f-head);font-weight:var(--head-weight);font-size:20px;margin:0;line-height:1.2;color:var(--text)}
+.tc .q{font-size:13.5px;color:var(--text2);line-height:1.5}
+.tc .tk{font-size:12px;color:var(--muted);letter-spacing:.3px;margin-top:auto;padding-top:4px}
+.tc .now{font-size:13px;color:var(--text2);border-top:1px solid var(--line2);padding-top:7px;margin-top:2px}
+.tc .now b{font-weight:700}
+.grp{font-size:12px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);font-weight:600;margin:6px 0 10px}
+.notes{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:6px;max-width:980px}
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools"><span id="langsw"></span><button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button></div>
+</div></header>
+<main class="pg">
+  <div class="hd"><div class="id"><h1 id="h1">Macro themes</h1><div class="tag" id="tag"></div></div></div>
+  <div id="content"><div class="none">Loading…</div></div>
+  <div class="footer" id="footer"></div>
+</main>
+<script src="paper.js?v=20261221a"></script>
+<script src="tips.js"></script>
+<script>
+$('tag').innerHTML = L('The big themes that can move the market in 2027, one page each: what the data says, which stocks are exposed, what to watch',
+  'I grandi temi che possono muovere il mercato nel 2027, una pagina per ciascuno: cosa dicono i dati, quali titoli sono esposti, cosa tenere d\'occhio');
+$('footer').innerHTML = L('Stock Arena &middot; context, not financial advice', 'Stock Arena &middot; contesto, non una consulenza finanziaria');
+
+// Temi da themes.json (fonte unica, letta anche da src/research/signal_card.py): page = pagina gia' fatta
+// (theme_<id>.html), altrimenti "da analizzare"; q = la domanda a cui risponde il tema; tickers = da dove guardare.
+let TH = [];
+const THEMES = () => TH.map(t => ({id: t.id, page: t.page, title: L(t.title[0], t.title[1]), q: L(t.q[0], t.q[1]), tk: t.tickers.join(', ')}));
+
+const PHC = {bottom: '--c-ma', mid: '--c-price', mature: '--warn', euphoria: '--neg'};
+const PHN = {bottom: L('Cycle bottom', 'Fondo del ciclo'), mid: L('Mid-cycle', 'Meta\' ciclo'), mature: L('Top margins', 'Margini al top'), euphoria: L('Euphoria', 'Euforia')};
+let NOW = {};
+function card(t){
+  const now = NOW[t.id] || '';
+  if(t.page) return `<a class="tc" href="${t.page}"><div class="st">${L('Analysed', 'Analizzato')} ›</div><h3>${t.title}</h3><div class="q">${t.q}</div><div class="tk">${t.tk}</div>${now}</a>`;
+  return `<div class="tc"><div class="st">${L('To analyse', 'Da analizzare')}</div><h3>${t.title}</h3><div class="q">${t.q}</div><div class="tk">${t.tk}</div></div>`;
+}
+function render(){
+  const T = THEMES(), done = T.filter(t => t.page), todo = T.filter(t => !t.page);
+  $('content').innerHTML = `<div class="lede">${L('A theme becomes a page when there is data to test it: first the question, then what the history says, finally which stocks and ETFs are exposed. The first one done is the memory cycle.',
+      'Un tema diventa una pagina quando ci sono dati per verificarlo: prima la domanda, poi cosa dice la storia, infine quali titoli ed ETF sono esposti. Il primo fatto e\' il ciclo della memoria.')}</div>
+    <div class="grp">${L('Analysed', 'Analizzati')} · ${done.length}</div><div class="tgrid">${done.map(card).join('')}</div>
+    <div class="grp">${L('To analyse', 'Da analizzare')} · ${todo.length}</div><div class="tgrid">${todo.map(card).join('')}</div>
+    <div class="notes">${L('List of themes drawn up in December 2026. The tickers are where to start looking, not a recommendation.', 'Elenco dei temi scritto a dicembre 2026. I ticker sono da dove cominciare a guardare, non una raccomandazione.')}</div>`;
+}
+fetch('themes.json?v=' + Date.now()).then(r => r.json()).then(j => { TH = j.themes; render(); });
+// stato di oggi dei temi gia' fatti
+fetch('theme_memory.json?v=' + Date.now()).then(r => r.json()).then(j => {
+  const M = j.monitor; if(!M || !M.phase) return;
+  NOW.memory = `<div class="now">${L('Phase today', 'Fase oggi')}: <b style="color:var(${PHC[M.phase]})">${PHN[M.phase]}</b> · ${L('reports up to', 'bilanci fino al')} ${M.asof_q.replace('Q', L(' Q', ' T'))}</div>`;
+  render();
+}).catch(() => {});
+</script>
+</body>
+</html>

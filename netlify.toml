@@ -1,0 +1,86 @@
+# Configurazione Netlify. Sta nel REPO (non solo nella dashboard) cosi' e' versionata
+# e ricreabile: se il sito va rifatto da zero, questi valori tornano da soli.
+
+[build]
+  # il sito e' in web/, non in root -> senza questo Netlify servirebbe la root e darebbe 404
+  publish = "web"
+  # nessuna build: sono HTML+JSON statici, generati in locale da run_daily e committati
+  command = ""
+
+# POST-PROCESSING DISATTIVATO. Netlify riscriveva l'HTML e ROMPEVA la pagina:
+#   1. style="font-family:'Press Start 2P'..." diventava style='...\'Press Start 2P\'...'
+#      cioe' attributo con apici singoli e apici interni "escapati" con backslash. Ma HTML
+#      NON supporta il backslash-escape: il browser chiude l'attributo al primo \' e lo
+#      scarta -> element.style vuoto, i link senza font/colore/bordo (visto in DevTools).
+#   2. href="portfolio.html" diventava href="/portfolio" (pretty URLs), riscrivendo link
+#      che nel nostro caso puntano a file .html reali.
+# Non serve nulla di tutto questo: le pagine sono scritte a mano e gia' minimali.
+[build.processing]
+  skip_processing = true
+
+# Le PAGINE non devono restare in cache nel browser. Senza questo header, dopo un deploy
+# che cambia l'HTML il browser puo' continuare a servire la versione vecchia finche' non
+# fai un hard refresh (succede: il passaggio ai font locali sembrava "non arrivato" perche'
+# il browser teneva l'HTML precedente, quello che puntava ancora a Google).
+# must-revalidate: il browser puo' tenerla ma DEVE chiedere a Netlify se e' cambiata.
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# JS e CSS del sito (tema, tooltip, lingua): ricontrollati a ogni visita, se no il browser tiene la versione vecchia
+# (16/12: i tooltip nuovi non comparivano)
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# Idem per la root ("/" non matcha /*.html)
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# I JSON sono rigenerati ogni giorno dal cron e il frontend li chiede con ?v=<timestamp>,
+# quindi il cache-busting c'e' gia'. Questo header evita che una CDN o un proxy intermedio
+# tenga comunque una copia vecchia (il ranking di ieri su una pagina di oggi).
+[[headers]]
+  for = "/*.json"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# fonts.css referenzia i woff2 per nome: se cambiasse il set di font, il css deve
+# arrivare aggiornato subito (i woff2 invece restano immutabili, vedi sotto).
+[[headers]]
+  for = "/fonts.css"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# I font sono ospitati nel repo (web/fonts/) e sono IMMUTABILI: il nome file cambierebbe
+# solo rigenerandoli. Cache lunga, al contrario dei JSON.
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# HOME = PORTFOLIOS (deciso dall'utente il 30/10): l'indirizzo del sito ("/") mostra portfolio.html.
+# Riscrittura (status 200), non redirect: l'URL resta "/".
+[[redirects]]
+  from = "/"
+  to = "/portfolio.html"
+  status = 200
+  force = true
+
+# La classifica (STOCKS nel menu) si chiama stocks.html, NON index.html: Netlify tratta index.html come
+# la pagina di "/", e con la riscrittura qui sopra cliccare STOCKS riportava alla home (04/11).
+# I vecchi link a index.html (anche ?pf=<id>) vanno alla classifica.
+[[redirects]]
+  from = "/index.html"
+  to = "/stocks.html"
+  status = 301
+  force = true

@@ -1,0 +1,9 @@
+{
+  "name": "stock-arena-functions",
+  "private": true,
+  "description": "Solo per le Netlify Functions (bot Telegram): il sito resta statico",
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "8.1.0"
+  }
+}

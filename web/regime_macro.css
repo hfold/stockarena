@@ -1,0 +1,164 @@
+/* REGIME > CURRENT / STATS (regime_macro.js) nel tema PAPER (18/12), dopo theme.css e paper.css.
+   Colori dei 6 regimi (Fed x inflazione) come variabili, con valori propri di giorno e di notte: l'HTML usa var(--rg-...),
+   l'SVG li legge con tok(). Il tooltip (.ctip) ha lo sfondo invertito, quindi dentro il tooltip i colori dei regimi e
+   di pos/neg prendono i valori del modo opposto, cosi' restano leggibili. */
+/* i colori di giorno e di notte dei 6 regimi stanno in theme.css (servono anche al badge del regime in cima a ogni pagina) */
+/* tooltip: sfondo scuro di giorno -> colori della notte; sfondo chiaro di notte -> colori del giorno */
+html[data-mode="day"] .ctip{
+  --pos:#74c08f; --neg:#e57d6f; --warn:#d8b35d; --accent:#7db8a7; --accent2:#e2966b; --c-ma:#93acd8;
+  --rg-hike_up:#e07b6b; --rg-hike_down:#b49bd2; --rg-hold_up:#dcbf5f;
+  --rg-hold_down:#8dc07b; --rg-cut_up:#eb9b5b; --rg-cut_down:#6db3cf;
+}
+html[data-mode="night"] .ctip{
+  --pos:#2d7a4b; --neg:#b13a2d; --warn:#a8781a; --accent:#2c6b5e; --accent2:#b1592f; --c-ma:#4d6b9a;
+  --rg-hike_up:#b0473a; --rg-hike_down:#7d5a94; --rg-hold_up:#b08a22;
+  --rg-hold_down:#5b8a4c; --rg-cut_up:#cc7432; --rg-cut_down:#3c7b96;
+}
+
+/* tooltip dei grafici e delle voci con data-ct */
+.ctip{position:fixed;left:0;top:0;z-index:600;max-width:360px;pointer-events:none;background:var(--tipbg);color:var(--tiptx);
+  font-family:var(--f-body);font-size:13px;line-height:1.5;padding:8px 11px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);
+  opacity:0;visibility:hidden;transition:opacity .1s}
+.ctip.on{opacity:1;visibility:visible}
+.ctip b{font-weight:700}
+.ctip .k{opacity:.7}
+
+/* pezzi comuni */
+#pgRegime svg text{font-family:var(--f-body)}
+.info{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:6px;border:1px solid var(--line);
+  border-radius:50%;font:italic 600 10px/1 var(--f-head);color:var(--muted);cursor:help;vertical-align:2px;flex:none;
+  text-transform:none;letter-spacing:0}
+.info:hover{color:var(--text);border-color:var(--muted)}
+.sxh h2 .info{width:17px;height:17px;font-size:11px}
+.arw{font-weight:600}
+.rg-sq{display:inline-block;width:.45em;height:.45em;margin-right:.35em;vertical-align:.1em;border-radius:2px;flex:none}
+.rg-leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--muted);margin-top:6px}
+.rg-leg>span{white-space:nowrap}
+.rg-leg>span[data-ct]{cursor:help}
+.sw{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px;border:0 solid}
+.sw.sq{width:10px;height:10px;vertical-align:-1px}
+.sw.dot{width:9px;height:9px;border-radius:50%;vertical-align:0}
+.sw.dash{background:none !important;height:0;border-radius:0;border-top-width:2px;border-top-style:dashed}
+.sw.ring{background:none;border:2px solid;width:10px;height:10px;border-radius:50%;vertical-align:-1px}
+.rg-wrap{overflow-x:auto}
+.rg-tog{color:var(--accent);cursor:pointer;font-size:13px;white-space:nowrap;user-select:none;font-weight:500}
+.rg-tog::before{content:'▸ '}
+.rg-tog.open::before{content:'▾ '}
+.rg-tog:hover{text-decoration:underline}
+.h96{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;white-space:nowrap;cursor:help;margin-left:4px}
+.rg-star{color:var(--warn)}
+.rg-h3{font-size:19px;margin:30px 0 10px;display:flex;align-items:center}
+
+/* testata */
+.rg-hd{align-items:flex-start}   /* le due colonne a righe allineate: occhiello, titolo, sottotitolo */
+.rg-h1{cursor:help}
+.rg-hd .tag{font-size:14px;color:var(--muted);margin-top:8px}   /* sottotitolo discreto sotto il nome del regime */
+.rg-why{margin:14px 0 22px}
+.two.rg-why{align-items:stretch}   /* colonne alte uguali: i due grafici partono alla stessa altezza anche se i testi hanno righe diverse */
+.hd .tag b{font-weight:600;color:var(--text)}
+.rg-next{text-align:right;cursor:pointer;padding-top:0}
+.rg-next .nx{font-family:var(--f-head);font-weight:var(--head-weight);font-size:24px;height:42px;line-height:42px;padding-top:4px;box-sizing:border-box;margin-top:6px;white-space:nowrap;color:var(--text);transition:color .15s}
+.rg-next:hover .nx{color:var(--accent)}
+.rg-next .when{font-size:14px;color:var(--muted);margin-top:8px}
+.rg-alert{border-left:3px solid var(--neg);background:color-mix(in srgb,var(--neg) 7%,transparent);padding:10px 16px 11px;
+  margin:2px 0 30px;font-size:14px;color:var(--text2);line-height:1.6}
+.rg-alert .eyebrow{color:var(--neg);margin-bottom:4px;display:flex;align-items:center}
+.rg-alert b{color:var(--text);font-weight:600}
+
+/* CURRENT: perche' questo regime */
+.rg-axis{display:flex;flex-direction:column;min-width:0}
+.rg-axis .big{font-family:var(--f-num);font-weight:var(--head-weight);font-size:30px;line-height:1.1;margin:6px 0 6px}
+.rg-axis .big small{font-family:var(--f-body);font-size:13px;color:var(--muted);font-weight:500;margin-left:6px}
+.rg-axis .ad{font-size:14px;color:var(--text2);line-height:1.55;min-height:3.1em}
+.rg-axis .axchart{margin-top:auto;padding-top:10px}
+
+/* ultimi tre anni */
+.rg-strip{display:flex;height:22px;gap:1px}
+.rg-strip span{flex:1;opacity:.9;cursor:help}
+.rg-strip span:hover{opacity:1;box-shadow:inset 0 0 0 1px var(--text)}
+.rg-stripax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin:4px 0 6px}
+
+/* contesto e mercati */
+.two.rg-bg{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+.rg-el{display:flex;align-items:center;padding-bottom:7px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.rg-chips{display:flex;flex-wrap:wrap;gap:8px}
+.rg-chips .chip{cursor:help}
+.rg-chips .chip b{color:var(--text);font-weight:600}
+.rg-chips .chip i{font-style:normal;color:var(--muted);font-size:11.5px}
+
+/* cosa ha funzionato */
+.rg-thd{display:block;text-transform:none;letter-spacing:0;font-weight:500;font-size:11.5px;color:var(--muted);margin-top:2px}
+.tbl.rg-works th{vertical-align:bottom}
+.tbl tr.wmore{display:none}
+.tbl tr.wmore.on{display:table-row}
+.tbl td.rg-sub{padding-left:22px;color:var(--text2)}
+.rg-sl{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:600}
+
+/* strade d'uscita */
+.rg-road{border-top:2px solid var(--line);padding-top:12px;margin-bottom:36px;scroll-margin-top:130px}
+.rg-rhd{display:flex;align-items:baseline;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;margin-bottom:12px}
+.rg-rhd h3{font-size:20px;line-height:1.3;display:flex;align-items:center;flex-wrap:wrap}
+.rg-freq{font-size:13px;color:var(--muted);cursor:help;white-space:nowrap}
+.rg-uw{font-family:var(--f-body);font-size:10.5px;letter-spacing:.8px;font-weight:700;text-transform:uppercase;padding:2px 8px;
+  border-radius:999px;border:1px solid currentColor;margin-left:10px}
+.rg-xgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
+.rg-xinfo{font-size:14px;color:var(--text2);line-height:1.6}
+.rg-xinfo b{color:var(--text);font-weight:600}
+.rg-xinfo .eyebrow{display:block;margin-bottom:8px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+.rg-nc{margin-top:12px;padding-left:12px;border-left:2px solid var(--line)}
+.rg-picks{margin-top:16px;border-top:1px solid var(--line2);padding-top:12px}
+.rg-picks>.eyebrow{display:flex;align-items:center}
+.rg-prow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:baseline;margin-top:9px}
+.rg-pk{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700}
+.rg-xd{display:flex;flex-wrap:wrap;gap:6px}
+.xa{display:inline-flex;align-items:baseline;gap:5px;font-size:12.5px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;
+  color:var(--text2);background:var(--surface);cursor:help;white-space:nowrap}
+.xa b{font-weight:600}
+.rg-tog[data-act="method"]{display:inline-block;margin-top:4px}
+.rg-method{display:none}
+.rg-method.on{display:block}
+.rg-method p{margin:0 0 8px}
+.rg-method b{color:var(--text2);font-weight:600}
+
+/* STATS: epoche */
+.rg-eras{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 16px;margin:0 0 22px}
+.rg-era{border-top:1px solid var(--line);padding:8px 2px 6px;cursor:pointer}
+.rg-era .en{font-family:var(--f-head);font-weight:var(--head-weight);font-size:15.5px;line-height:1.25;color:var(--text2)}
+.rg-era .ey{font-size:12px;color:var(--muted);margin-top:2px}
+.rg-era:hover .en{color:var(--accent)}
+.rg-era.on{border-top:2px solid var(--text);padding-top:7px}
+.rg-era.on .en{color:var(--text)}
+.rg-pbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 44px;margin:0 0 8px}
+.rg-pbox .eyebrow{display:flex;align-items:center;padding-bottom:7px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.rg-kv{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:13.5px;color:var(--text2)}
+.rg-kv>*{padding:5px 0;border-bottom:1px solid var(--line2)}
+.rg-kv b{text-align:right;color:var(--text);font-weight:600}
+.rg-tlc{margin-top:18px}
+.rg-tlhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin-bottom:4px}
+.rg-tlhead .rg-leg{margin-top:0}
+.tbl.rg-mini{width:auto}
+.tbl.rg-mini td.l,.tbl.rg-stt td.l{cursor:help}
+
+/* mappa di calore */
+.hm{border-collapse:separate;border-spacing:2px;width:100%;font-size:13px}
+.hm th{font-weight:500;font-size:12px;color:var(--text2);padding:4px 3px 8px;vertical-align:bottom;line-height:1.4;text-align:center}
+.hm th>span{display:block;border-top:3px solid var(--line);padding-top:6px;cursor:help}
+.hm td{padding:6px 8px;text-align:center;color:var(--text);font-variant-numeric:tabular-nums;border-radius:2px;cursor:help;white-space:nowrap}
+.hm td.weak{opacity:.5}
+.hm td.na{background:var(--surface2);color:var(--muted)}
+.hm td.l{text-align:left;color:var(--text2);background:none;cursor:default;padding-left:0}
+.hm tr.grp td{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:600;text-align:left;
+  padding:16px 0 4px;background:none;cursor:default;border-bottom:1px solid var(--line);border-radius:0}
+.hm td .rb{margin-left:3px;font-size:11px}
+
+/* come si comportano i regimi */
+.tbl.rg-stt{width:auto}
+.tbl.rg-stt th{vertical-align:bottom}
+.rg-dt{border-bottom:1px dotted var(--muted);cursor:help}
+.rg-bar{display:block;width:130px;height:6px;background:var(--surface2)}
+.rg-bar i{display:block;height:100%}
+.tbl tr.cur td{background:var(--surface)}
+.rg-lead{margin:-6px 0 12px}
+
+@media(max-width:900px){ .rg-xgrid,.rg-pbox,.two.rg-bg{grid-template-columns:minmax(0,1fr)} .rg-next{text-align:left} }
+@media(max-width:640px){ .rg-prow{grid-template-columns:minmax(0,1fr);gap:4px} .rg-bar{width:70px} }

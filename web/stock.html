@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — Stock detail</title>
+<script src="theme.js?v=20261217b"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261218b">
+<style>
+/* PAGINA TITOLO, PROVA (16/12): stessi dati di stock.html, riordinati in sezioni (Overview, Price, Factors, Business,
+   Portfolios) con una barra di navigazione fissa; colori e caratteri dal tema (theme.css), giorno e notte. */
+.pg{max-width:1180px;margin:0 auto;padding:22px 28px 80px}
+h1,h2,h3{font-family:var(--f-head);font-weight:var(--head-weight);margin:0;color:var(--text)}
+.eyebrow{font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:600}
+
+/* testata */
+/* riga sopra il titolo (17/12): torna allo screener + cerca un altro titolo */
+.tkbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+.tkbar .back{font-size:13.5px;color:var(--text2)}
+.tkbar .back:hover{color:var(--text);text-decoration:none}
+.tkbar form{display:flex;align-items:center;gap:6px}
+.tkbar input{font:inherit;font-size:13.5px;width:230px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface);color:var(--text);outline:none}
+.tkbar input:focus{border-color:var(--text2)}
+.tkbar .miss{font-size:12.5px;color:var(--neg,#c0392b)}
+.hd{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap;padding:8px 0 18px}
+.hd .id{flex:1;min-width:280px}
+.hd h1{font-size:44px;line-height:1.05;letter-spacing:-.5px;margin-top:6px}
+.hd h1 .nm{font-size:22px;color:var(--text2);font-weight:400;letter-spacing:0;margin-left:10px;font-family:var(--f-body)}
+.hd .px{text-align:right}
+.hd .px .p{font-family:var(--f-num);font-size:38px;line-height:1;font-weight:var(--head-weight)}
+.hd .px .d1{font-size:16px;font-weight:600;margin-left:8px}
+.hd .px .asof{font-size:12.5px;color:var(--muted);margin-top:6px}
+.verdict{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;border-radius:var(--radius);
+  background:var(--surface);border:var(--card-border);box-shadow:var(--shadow);margin-bottom:8px}
+html[data-family="paper"] .verdict{border-top:2px solid var(--text);border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:12px 2px}
+.verdict .v{font-family:var(--f-head);font-weight:var(--head-weight);font-size:18px}
+.verdict .t{color:var(--text2);font-size:14px;flex:1;min-width:260px}
+.vgood{color:var(--pos)} .vmid{color:var(--warn)} .vbad{color:var(--neg)} .vnone{color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);
+  color:var(--text2);background:var(--surface);white-space:nowrap}
+.chip.on{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent)}
+.chip:hover{text-decoration:none;color:var(--text)}
+
+/* navigazione fra le sezioni */
+.secnav{position:sticky;top:53px;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
+  display:flex;gap:6px;padding:10px 0;margin:6px 0 18px;border-bottom:1px solid var(--line2);overflow-x:auto}
+.secnav{scrollbar-width:none} .secnav::-webkit-scrollbar{display:none}
+.secnav a{font-size:13.5px;color:var(--text2);padding:5px 12px;border-radius:999px;white-space:nowrap}
+.secnav a:hover{text-decoration:none;background:var(--surface2);color:var(--text)}
+/* quando la testata esce di vista, nella barra compaiono titolo, prezzo e variazione del giorno */
+.secnav .ncur{margin-left:auto;display:flex;gap:9px;align-items:baseline;white-space:nowrap;padding-left:14px;opacity:0;transition:opacity .15s;pointer-events:none}
+.secnav .ncur.show{opacity:1;pointer-events:auto}
+.secnav .ncur b{font-family:var(--f-head);font-weight:var(--head-weight);font-size:16px;color:var(--text)}
+.secnav .ncur .nm{font-size:12.5px;color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.secnav .ncur .np{font-family:var(--f-num);font-size:15px;color:var(--text);font-weight:600}
+.secnav .ncur .nd{font-size:13px;font-weight:600}
+.secnav a.on{background:none;color:var(--text);text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:7px}   /* sezione corrente: sottolineata, non a pillola (le pillole sono i comandi) */
+section.sx{scroll-margin-top:120px;margin-bottom:34px}
+.sxh{display:flex;align-items:baseline;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.sxh h2{font-size:26px;letter-spacing:-.2px}
+/* segno per sezione (16/12, idea presa dalla prova BAUHAUS nei toni di PAPER): aiuta a orientarsi scorrendo */
+.sxh h2{display:flex;align-items:center;gap:11px}
+.sxh h2::before{content:'';width:11px;height:11px;background:var(--accent);opacity:.75;flex:none}
+#factors .sxh h2::before{border-radius:50%}
+#business .sxh h2::before{clip-path:polygon(50% 0,100% 100%,0 100%);width:13px;height:12px}
+#portfolios .sxh h2::before{transform:rotate(45deg) scale(.85)}
+.sxh .sub{color:var(--muted);font-size:13.5px}
+.sxh .right{margin-left:auto}
+.card{background:var(--surface);border:var(--card-border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 22px}
+html[data-family="paper"] .card{background:transparent;padding:4px 0;border-top:1px solid var(--line)}
+html[data-family="paper"] .card.boxed{background:var(--surface);border:1px solid var(--line2);padding:18px 20px}
+
+/* overview: quattro riquadri */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.tile{display:block;color:inherit;background:var(--surface);border:var(--card-border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
+html[data-family="paper"] .tile{border:none;border-left:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;padding:4px 18px}
+html[data-family="paper"] .tile:first-child{border-left:none;padding-left:0}
+.tile:hover{text-decoration:none}
+.tile .big{font-family:var(--f-num);font-size:30px;line-height:1.1;margin:8px 0 2px;font-weight:var(--head-weight)}
+.tile .big small{font-family:var(--f-body);font-size:13px;color:var(--muted);font-weight:500;margin-left:6px}
+.tile .ln{font-size:13px;color:var(--text2);line-height:1.4}
+/* riquadro dei fattori: una voce per riga, etichetta tenue a sinistra */
+.tile .fl3{display:grid;grid-template-columns:max-content 1fr;column-gap:10px}   /* valori allineati in colonna (23/12) */
+.tile .fl3 .r{display:contents;line-height:1.55} .tile .fl3 .r>*{line-height:1.55}
+.tile .fl3 i{font-style:normal;color:var(--muted);min-width:84px;flex:none}
+.tile .fl3 b{font-weight:600;color:var(--text)} .tile .fl3 b.pos{color:var(--pos)} .tile .fl3 b.neg{color:var(--neg)}
+
+/* grafico */
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px}
+.seg span{font-size:12.5px;padding:4px 11px;border-radius:999px;color:var(--text2);cursor:pointer;user-select:none}
+.seg span.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+html[data-family="paper"] .seg span.on{background:var(--text);color:var(--bg);box-shadow:none}
+.tg{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.tg .chip{cursor:pointer;user-select:none}
+.tg .chip.off{opacity:.45}
+.tg .chip .sw{width:14px;height:3px;border-radius:2px;display:inline-block}
+#chart svg{width:100%;height:auto;display:block;overflow:visible}
+#chart rect.hv{cursor:crosshair}
+.chempty{color:var(--muted);text-align:center;padding:40px}
+.chnote{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+.chnote .k{display:inline-flex;gap:5px;align-items:center}
+.chnote .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+#chtip{position:absolute;display:none;z-index:500;pointer-events:none;background:var(--tipbg);color:var(--tiptx);
+  font-size:13px;line-height:1.45;padding:7px 10px;border-radius:8px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+#chtip .d{opacity:.65;font-size:12px}
+#chtip .pos{color:inherit;font-weight:700} #chtip .neg{color:inherit;font-weight:700}
+
+/* settore e numeri di mercato sotto il grafico */
+.minis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:18px}
+.mini{background:var(--surface2);border-radius:calc(var(--radius) - 4px);padding:10px 12px}
+html[data-family="paper"] .mini{background:transparent;border:1px solid var(--line2);border-radius:2px}
+.mini .eyebrow{font-size:10.5px}
+.mini .val{font-family:var(--f-num);font-size:20px;margin-top:2px;font-weight:var(--head-weight)}
+.mini .ln{font-size:12px;color:var(--muted);line-height:1.35}
+.mini.alert{outline:2px solid var(--accent2);outline-offset:-2px}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.8px;padding:3px 8px;border-radius:999px;
+  background:var(--accent2);color:var(--surface)}
+.crit details{scroll-margin-top:90px}
+.kgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 34px;margin-top:22px}
+/* TREND (16/12): titolo e settore affiancati, riga per riga; orizzonti dei rendimenti legati al periodo del grafico */
+.kgrid.ktr{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.kg .eyebrow .d{text-transform:none;letter-spacing:0;font-weight:400}
+.trt{width:100%;border-collapse:collapse;font-size:14px}
+.trt th{font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:600;text-align:right;padding:0 0 6px 12px;border-bottom:1px solid var(--line2)}
+.trt td{text-align:right;padding:7px 0 7px 12px;border-bottom:1px solid var(--line2);font-weight:600;white-space:nowrap}
+.trt .l{text-align:left;padding-left:0;color:var(--text2);font-weight:400}
+.trt th.l{color:var(--muted);font-weight:600;border-bottom-color:var(--line)}
+.trt .df{color:var(--muted);font-weight:500;font-size:13px}
+.trt .df.pos{color:var(--pos)} .trt .df.neg{color:var(--neg)}
+.trt th .badge{margin-left:6px;vertical-align:1px}
+/* sotto il grafico (16/12): riquadri MARKET VIEW (col confronto con la mediana del settore), Trend e Risk in righe,
+   riquadri SECTOR (stato dell'ETF e titolo contro settore) */
+.subh{margin:24px 0 8px} .subh .d{text-transform:none;letter-spacing:0;font-weight:400}
+.minis.mv{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}
+.mini .val small{font-family:var(--f-body);font-size:12.5px;color:var(--muted);margin-left:6px}
+.kg .eyebrow{padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.kv .k{color:var(--text2)} .kv .v{font-weight:600}
+.kv .v small{color:var(--muted);font-weight:500;margin-left:4px}
+
+/* fattori */
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+.scorehd{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+.scorehd .big{font-family:var(--f-num);font-size:48px;line-height:1;font-weight:var(--head-weight)}
+.scorehd .of{color:var(--muted);font-size:14px}
+.datebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:10px 0 16px}
+.datebar select{font:inherit;font-size:13px;background:var(--surface2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:3px 6px}
+.datebar .arr{cursor:pointer;padding:2px 8px;border-radius:6px;border:1px solid var(--line);color:var(--text2);user-select:none}
+.datebar .arr.off{opacity:.3;pointer-events:none}
+.datebar .today{cursor:pointer;color:var(--accent)}
+.frow{display:grid;grid-template-columns:110px minmax(0,1fr) 64px;gap:12px;align-items:center;padding:6px 0}
+.frow .n{font-size:13.5px;color:var(--text2)}
+.frow .tr{height:8px;background:var(--surface2);border-radius:999px;position:relative;overflow:visible}
+html[data-family="paper"] .frow .tr{border-radius:0;height:6px}
+.frow .fl{height:100%;border-radius:inherit}
+.frow .gh{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text);opacity:.55}
+.frow .num{text-align:right;font-weight:600;font-size:14px}
+.frow .num small{color:var(--muted);font-weight:500;font-size:11.5px;margin-left:3px}
+.smlist{list-style:none;margin:0;padding:0}
+.smlist li{padding:10px 0;border-bottom:1px solid var(--line2)}
+.smlist li:last-child{border-bottom:none}
+.smlist b{font-weight:600} .smlist .smd{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.smbonus{font-family:var(--f-num);font-size:26px;font-weight:var(--head-weight)}
+.none{color:var(--muted);font-size:14px}
+.note{color:var(--muted);font-size:12.5px;line-height:1.5;margin-top:14px}
+
+/* business */
+.bhd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.prof{font-size:11.5px;letter-spacing:1px;font-weight:700;color:var(--text2);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+.cwarn{color:var(--warn);font-size:13.5px;margin:6px 0}
+.crit .cg{margin:16px 0 2px}
+.crit .cg .cgs{margin-left:10px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted);opacity:.85}
+.crit .cg.cgp{margin-top:26px;padding-top:16px;border-top:1px solid var(--line)}
+.crit details{border-bottom:1px solid var(--line2)}
+.crit summary{display:grid;grid-template-columns:22px minmax(0,1.2fr) minmax(0,1.3fr) 18px;gap:10px;align-items:baseline;padding:9px 0;cursor:pointer;list-style:none}
+.crit summary::-webkit-details-marker{display:none}
+.crit summary:hover .n{color:var(--accent)}
+.crit .ic{font-weight:700;text-align:center}
+.crit .n{font-size:14px}
+.crit .val{font-size:13.5px;color:var(--text2)}
+.crit .val.pos{color:var(--pos)} .crit .val.neg{color:var(--neg)}
+.crit .pl{color:var(--muted);text-align:right;transition:transform .15s}
+.crit details[open] .pl{transform:rotate(45deg)}
+.crit .body{padding:0 0 12px 32px;font-size:13px;line-height:1.5;color:var(--text2)}
+.crit .body .need{color:var(--text)}
+.crit .body .wm{color:var(--muted);margin-top:8px}
+/* requisiti del criterio: requisito | dato del titolo, esito a sinistra */
+.crit .req{list-style:none;margin:0 0 6px;padding:0}
+.crit .req li{display:grid;grid-template-columns:18px minmax(0,1.45fr) minmax(0,1fr);gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line2)}
+.crit .req li:last-child{border-bottom:none}
+.crit .req li.hd{font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);font-weight:600;padding:0 0 5px;border-bottom-color:var(--line)}
+.crit .req li.hd span:last-child{text-align:right}
+.crit .req .ic{font-size:12.5px;text-align:center}
+.crit .req .t{color:var(--text2)}
+.crit .req .inf,.crit summary .n .inf,.kv .v .inf,.rlsum .inf{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;margin-left:7px;border-radius:50%;
+  border:1px solid var(--line);color:var(--muted);font:italic 600 10px/1 var(--f-head);vertical-align:1px;cursor:help;user-select:none}
+.crit .req .inf:hover,.crit summary .n .inf:hover,.kv .v .inf:hover,.rlsum .inf:hover{color:var(--text);border-color:var(--muted)}
+.crit .req .rv{text-align:right;color:var(--text);font-weight:600}
+.crit .req li.no .rv{color:var(--neg)}
+.crit .req .rv .pd{font-weight:400;color:var(--muted)}
+.crit .req .nw{white-space:nowrap}
+.crit .body .nt{color:var(--text2);margin-top:4px}
+.crit .req li.x{display:block;padding:0}
+.crit details.rq{border:none}
+.crit details.rq>summary{display:grid;grid-template-columns:18px minmax(0,1.45fr) minmax(0,1fr);gap:10px;align-items:baseline;padding:6px 0;cursor:pointer;list-style:none}
+.crit details.rq>summary:hover .t{color:var(--text)}
+.crit .req .chev{display:inline-block;margin-left:7px;font-size:13px;line-height:1;color:var(--muted);transition:transform .15s}
+.crit details.rq[open] .chev{transform:rotate(90deg)}
+.crit .cp{margin:0 0 10px 28px;padding:9px 12px;background:var(--surface2);border-radius:6px;font-size:12.5px;line-height:1.55;color:var(--text2)}
+.crit .cp p{margin:0}
+.crit .cp p+p{margin-top:5px}
+.crit .cp .lead{color:var(--text);font-weight:600}
+.crit .cp .cn{color:var(--text);font-variant-numeric:tabular-nums}
+.crit .cp .vd{font-weight:600;color:var(--text)}
+.crit .cp .vd.pos{color:var(--pos)} .crit .cp .vd.neg{color:var(--neg)}
+
+/* portafogli */
+.pft{width:100%;border-collapse:collapse;font-size:14px}
+.pft th{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+.pft td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line2)}
+.pft .l{text-align:left} .pft .d{color:var(--muted)}
+/* comunicati ufficiali (8-K, 10-Q, 10-K) e voti del modello */
+.rlt td{vertical-align:top;white-space:nowrap} .rlt td.w{white-space:normal;min-width:260px}
+.rlt .tags{margin-top:5px} .rlt .ftag{display:inline-block;font-size:10.5px;letter-spacing:.5px;font-weight:600;padding:1px 5px;margin:0 4px 0 0;cursor:help;border-radius:3px;background:var(--surface2);color:var(--text2)}
+.rlt .vp{display:inline-block;min-width:26px;text-align:center;font-weight:700;font-size:12.5px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--text2)}
+.rlt .vp.pos{color:var(--pos);border-color:color-mix(in srgb,var(--pos) 50%,transparent)} .rlt .vp.neg{color:var(--neg);border-color:color-mix(in srgb,var(--neg) 50%,transparent)}
+.rlt .ev{margin:1px 0;line-height:1.45} .rlt .ev+.ev{margin-top:4px} .rlt .evd{color:var(--text2)} .rlt b.pos{color:var(--pos)} .rlt b.neg{color:var(--neg)}
+@keyframes rlflash{from{background:color-mix(in srgb,var(--accent) 22%,transparent)}to{background:transparent}}
+.rlt tr.flash td{animation:rlflash 2.4s ease-out}
+.rlt .mu{color:var(--muted)}
+.nwd{padding:10px 0;border-top:1px solid var(--line)} .nwd:first-of-type{border-top:0}
+.nwh{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:6px}
+.nwi{margin:4px 0;line-height:1.45} #news .nwi a{color:var(--text);text-decoration:none} #news .nwi a:hover{color:var(--accent);text-decoration:underline} .nwi .mu{color:var(--muted);font-size:12.5px} .rlt tr.old td{color:var(--muted)}
+@media(max-width:700px){ .rlt{display:block;overflow-x:auto} }
+.pfsub{margin:22px 0 4px}
+.tagx{font-size:11px;font-weight:700;letter-spacing:.8px}
+
+@media(max-width:1000px){ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))} .minis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .two,.kgrid{grid-template-columns:1fr}
+  html[data-family="paper"] .tile{border-left:none;padding-left:0} }
+@media(max-width:640px){ .pg{padding:14px 16px 60px} .tb .in{padding:10px 16px;gap:14px;flex-wrap:wrap} .tiles{grid-template-columns:1fr}
+  .hd h1{font-size:34px} .hd .px{text-align:left} .crit summary{grid-template-columns:22px minmax(0,1fr) 18px} .crit .val{grid-column:2} }
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools">
+    <span id="langsw"></span>
+    <button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button>
+  </div>
+</div></header>
+<main class="pg"><div class="tkbar" id="tkbar"></div><div id="content"></div></main>
+<script>
+// ── TEMA: selettore (solo nella prova) e pulsante giorno/notte; a ogni cambio si ridisegna il grafico ─────────────
+function renderTools(){
+  const r = document.documentElement.dataset;
+  document.getElementById('modebtn').innerHTML = r.mode==='night' ? '&#9790; '+L('Night','Notte') : '&#9788; '+L('Day','Giorno');
+  document.getElementById('modebtn').title = r.mode==='night' ? L('Switch to day','Passa al giorno') : L('Switch to night','Passa alla notte');
+}
+document.getElementById('nav').innerHTML = navHtml('stocks.html');
+document.getElementById('langsw').innerHTML = langHtml();
+renderTools();
+addEventListener('themechange', ()=>{ renderTools(); if(CH) drawChart(); });
+let _rsz=null; addEventListener('resize', ()=>{ clearTimeout(_rsz); _rsz=setTimeout(()=>{ if(CH) drawChart(); },150); });
+
+const STATS=[
+  ["value","Value",L("Factor, short term: how cheap the multiples are (P/E, P/B, P/S) against the other S&P 500 stocks of its sector and against the stock's own history.",
+    "Fattore, breve periodo: quanto sono bassi i multipli (P/E, P/B, P/S) rispetto agli altri titoli del suo settore nell'S&P 500 e alla storia del titolo stesso.")],
+  ["quality","Quality",L("Factor, short term: profitability and solidity today (ROE, ROA, margins, low debt) against the other S&P 500 stocks of its sector.",
+    "Fattore, breve periodo: redditività e solidità di oggi (ROE, ROA, margini, poco debito) rispetto agli altri titoli del suo settore nell'S&P 500.")],
+  ["momentum","Momentum",L("Price trend over the last 12 months, recent months weigh more (half-life 5 months).",
+    "Andamento del prezzo negli ultimi 12 mesi, i mesi recenti pesano di più (dimezzamento in 5 mesi).")],
+  ["lowrisk","Low risk",L("Price stability: low volatility (recent-weighted) + small drawdown.",
+    "Stabilità del prezzo: bassa volatilità (pesata sul periodo recente) e cali contenuti.")],
+  ["growth","Growth",L("Revenue growth, weighted to recent years + consistency.",
+    "Crescita dei ricavi, pesata sugli anni recenti, e sua regolarità.")],
+  ["upside","Upside",L("Analyst target price vs current price.",
+    "Prezzo obiettivo degli analisti rispetto al prezzo attuale.")]
+];
+// VALORI DEL TITOLO nei tooltip dei fattori (18/12): le misure che entrano nel fattore, contro la mediana del settore
+// (value e quality si confrontano nel settore) o dell'S&P 500 (gli altri fattori sono assoluti). Sempre i valori di oggi.
+let FMED = null;      // web/factor_medians.json: mediane dei valori grezzi per seduta (S&P 500 e settori)
+fetch('factor_medians.json?v=' + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null).then(j => { FMED = j; });
+function fDetail(k){
+  const d = CUR; if(!d) return '';
+  // FONTE dei valori (18/12): l'ultimo giorno dal ranking di oggi; un giorno passato scelto nel selettore dallo storico
+  // dei valori grezzi (prices/<tk>.json -> fraw, mediane di quel giorno in factor_medians.json), se c'e'
+  const day = SEL_DAY == null ? null : FH[SEL_DAY][0];
+  const raw = day && CH && CH.fraw && CH.fraw[day], md = day && FMED && FMED.days[day];
+  let val, med, label, past = '';
+  if(raw && md){
+    const ix = f => FMED.cols.indexOf(f);
+    val = f => raw[ix(f)];
+    med = (scope, f) => { const m = scope === 'sec' ? md[d.sector] : md.ALL; return m ? m[ix(f)] : null; };
+    label = `${d.ticker} ${fdS(day)}`;
+  } else {
+    const all = TKLIST.length ? TKLIST : [d], sec = all.filter(x => x.sector === d.sector), key = f => f === 'upside' ? 'upside_raw' : f;
+    const POS = ['trailingPE', 'priceToBook', 'priceToSalesTrailing12Months'];
+    val = f => d[key(f)];
+    med = (scope, f) => { const a = (scope === 'sec' ? sec : all).map(x => x[key(f)]).filter(v => v != null && isFinite(v) && (!POS.includes(f) || v > 0)).sort((x, y) => x - y);
+      if(!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+    label = day ? L(`${d.ticker} today`, `${d.ticker} oggi`) : d.ticker;
+    const first = FMED && Object.keys(FMED.days).sort()[0];
+    if(day) past = L(`Values of today: the values of ${fdS(day)} were not saved${first ? ` (they are kept from ${fdS(first)})` : ''}.`,
+      `Valori di oggi: quelli del ${fdS(day)} non sono stati salvati${first ? ` (si conservano dal ${fdS(first)})` : ''}.`);
+  }
+  const nf = (v, n = 1) => v == null ? '-' : v.toFixed(n), pc = (v, n = 1) => v == null ? '-' : (v * 100).toFixed(n) + '%',
+        sp = (v, n = 1) => v == null ? '-' : (v >= 0 ? '+' : '') + (v * 100).toFixed(n) + '%';
+  const sn = secName(d.sector || ''), mS = L(`${sn} median`, `Mediana ${sn}`), mA = L('S&P 500 median', 'Mediana S&P 500');
+  // una misura: [nome, ambito della mediana, direzione (+1 alto = meglio, -1 basso = meglio), formato]. Il valore del
+  // titolo si colora (tips.js: ~g~ meglio, ~b~ peggio) se si stacca dalla mediana di piu' del 10%
+  const col = ([f, sc, dir, fm]) => { const v = val(f), r = med(sc, f), t = fm(v); if(v == null || r == null || !dir) return t;
+    const better = dir > 0 ? v > r : v < r, gap = Math.abs(v - r) / Math.max(Math.abs(r), 1e-9);
+    return gap < 0.1 ? t : (better ? '~g~' : '~b~') + t; };
+  const tb = (head, ms) => ['\t' + head.join('\t'), [label, ...ms.map(col)].join('\t'),
+    [ms[0][1] === 'sec' ? mS : mA, ...ms.map(m => m[3](med(m[1], m[0])))].join('\t')];
+  const peF = v => v == null ? '-' : v <= 0 ? L('loss', 'perdita') : nf(v), n2 = v => nf(v, 2), p0 = v => pc(v, 0);
+  const sw = v => v == null ? '-' : '±' + (Math.abs(v) * 100).toFixed(0);
+  let rows = [], note = '';
+  if(k === 'value'){
+    rows = tb(['P/E', 'P/B', 'P/S'], [['trailingPE', 'sec', -1, peF], ['priceToBook', 'sec', -1, n2], ['priceToSalesTrailing12Months', 'sec', -1, n2]]);
+    const ey = val('ey_current'), eh = val('ey_hist_median');
+    if(ey != null && eh != null)
+      note = L(`Against its own history: net income / market cap ${pc(ey)}, ${pc(eh)} its median, so ${ey > eh ? 'cheaper' : 'dearer'} than usual.`,
+        `Rispetto alla sua storia: utile netto / capitalizzazione ${pc(ey)}, ${pc(eh)} la sua mediana, quindi ${ey > eh ? 'più economico' : 'più caro'} del solito.`);
+  } else if(k === 'quality'){
+    rows = tb(['ROE', 'ROA', L('Margin', 'Margine'), L('Liab./equity', 'Pass./patr.')],
+      [['returnOnEquity', 'sec', 1, pc], ['returnOnAssets', 'sec', 1, pc], ['profitMargins', 'sec', 1, pc], ['debtToEquity', 'sec', -1, n2]]);
+    note = L('Margin = net income on revenue; liab./equity = total liabilities on equity.', 'Margine = utile netto sui ricavi; pass./patr. = passività totali sul patrimonio.');
+  } else if(k === 'momentum'){
+    rows = tb([L('12 months', '12 mesi'), L('6 months', '6 mesi')], [['momentum_12m', 'all', 1, sp], ['momentum_6m', 'all', 1, sp]]);
+  } else if(k === 'lowrisk'){
+    rows = tb([L('Volatility', 'Volatilità'), L('Largest fall', 'Calo massimo')], [['volatility', 'all', -1, p0], ['max_drawdown', 'all', 1, p0]]);
+    note = L('Annual volatility; largest fall from a high in the last year.', "Volatilità annua; calo massimo da un picco nell'ultimo anno.");
+  } else if(k === 'growth'){
+    rows = tb([L('Revenue / year', 'Ricavi / anno'), L('Swing', 'Oscillazione')], [['growth_wmean', 'all', 1, sp], ['growth_consistency', 'all', 1, sw]]);
+    note = L('Last 5 years, recent ones weigh more; swing = how much the growth changes from one year to the next, in points.',
+      "Ultimi 5 anni, i recenti pesano di più; oscillazione = quanto cambia la crescita da un anno all'altro, in punti.");
+  } else if(k === 'upside'){
+    rows = tb(['Upside'], [['upside', 'all', 1, sp]]);
+    const tp = val('target_price'), px = val('price'), na = val('n_analysts');
+    note = tp ? L(`Analyst target: $${nf(tp, 2)} against a price of $${nf(px, 2)}${na ? `, ${na} analysts` : ''}.`,
+      `Prezzo obiettivo: $${nf(tp, 2)} contro un prezzo di $${nf(px, 2)}${na ? `, ${na} analisti` : ''}.`) : L('No analyst target.', 'Nessun prezzo obiettivo degli analisti.');
+  }
+  return [...rows, note, past].filter(Boolean).join('\n');
+}
+const fdS = x => new Date(x + 'T12:00').toLocaleDateString(IT ? 'it-IT' : 'en-US', {day: 'numeric', month: 'short', year: 'numeric'});
+const fcol = v => v==null ? 'var(--line)' : v>=67 ? 'var(--pos)' : v>=34 ? 'var(--warn)' : 'var(--neg)';
+function pct(v){return v==null?"-":(v>=0?"+":"")+(v*100).toFixed(0)+"%";}
+function money(v){if(v==null)return "-";const b=v/1e9;return b>=1?"$"+b.toFixed(1)+"B":"$"+(v/1e6).toFixed(0)+"M";}
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+const pn = v => v==null ? '' : v>0 ? 'pos' : 'neg';
+
+// ── SCORE NEL PASSATO (prices/<tk>.json -> fhist) ──────────────────────────────────────────────────────────────
+let CUR=null, FH=[], SEL_DAY=null;
+const FH_COL={score:1,value:3,quality:4,momentum:5,lowrisk:6,growth:7,upside:8};
+const dlt=(a,b)=>a!=null&&b!=null&&a!==b?`${a-b>0?'+':''}${a-b}`:'';
+function statsHtml(){
+  const p = SEL_DAY==null ? null : FH[SEL_DAY];
+  return STATS.map(([k,lbl,tip])=>{
+    const now=CUR[k], v=p?p[FH_COL[k]]:now;
+    const ghost = p&&now!=null ? `<div class="gh" style="left:calc(${now}% - 1px)" title="${L('latest','ultimo')} ${now}"></div>` : '';
+    const dd = p ? dlt(now,v) : '';
+    const fd = fDetail(k);
+    return `<div class="frow"><div class="n" title="${esc(tip + (fd ? '\n' + fd : ''))}">${lbl}</div>
+      <div class="tr"><div class="fl" style="width:${v??0}%;background:${fcol(v)}"></div>${ghost}</div>
+      <div class="num">${v??'-'}${dd?`<small title="${L('latest minus this day','ultimo meno questo giorno')}">${dd}</small>`:''}</div></div>`;
+  }).join('');
+}
+function dateBar(){
+  const el=document.getElementById('datebar'); if(!el) return;
+  if(FH.length<2){ el.innerHTML=''; return; }
+  const last=FH.length-1, i=SEL_DAY==null?last:SEL_DAY;
+  const sc=SEL_DAY==null?CUR.score:FH[i][1];
+  const opts=FH.map((r,k)=>`<option value="${k}" ${k===i?'selected':''}>${r[0]}${k===last?L(' (latest)',' (ultimo)'):''}</option>`).reverse().join('');
+  el.innerHTML=`<span>${L('Scores on','Punteggi del')}</span><span class="arr ${i<=0?'off':''}" onclick="setDay(${i-1})">&lsaquo;</span>
+    <select onchange="setDay(+this.value)">${opts}</select><span class="arr ${i>=last?'off':''}" onclick="setDay(${i+1})">&rsaquo;</span>
+    ${SEL_DAY!=null?`<span>${L('score','punteggio')} ${sc??'-'} (${L('latest','ultimo')} ${CUR.score})</span><span class="today" onclick="setDay(${last})">${L('back to latest',"torna all'ultimo")}</span>`:''}`;
+}
+// SMART MONEY DEL GIORNO SCELTO (25/12): il riquadro segue la data dei punteggi. Il bonus viene da fhist (colonna 9),
+// le componenti da prices/<tk>.json -> smhist (src/rank/smart_history.py, ricostruite con i dati noti quel giorno).
+let SM_NOW='', SMH={};
+function smBody(b, items){
+  return `${b?`<div class="smbonus ${b>0?'pos':'neg'}">${b>0?'+':''}${b}<span class="muted" style="font-size:13px;font-family:var(--f-body);margin-left:6px">${L('points on the score','punti sul punteggio')}</span></div>`:''}
+    ${items.length?`<ul class="smlist">${items.join('')}</ul>`:`<div class="none" style="margin-top:8px">${L('No active signal.','Nessun segnale attivo.')}</div>`}`;
+}
+function smPast(day, b){
+  const ago = iso => { const n=Math.round((new Date(day)-new Date(iso))/86400000); return `${iso} · ${n===1?L('1 day earlier','1 giorno prima'):L(`${n} days earlier`,`${n} giorni prima`)}`; };
+  const MO = IT?{"1m":"1 mese","2m":"2 mesi","3m":"3 mesi","6m":"6 mesi"}:{"1m":"1 month","2m":"2 months","3m":"3 months","6m":"6 months"};
+  const li=(name,detail,cls)=>`<li><b class="${cls||''}">${name}</b><span class="smd">${detail}</span></li>`;
+  const lasts=L('signal lasts 3 months','il segnale dura 3 mesi');
+  const items=(SMH[day]||[]).map(x=>{
+    if(x[0]==='c') return li(L('Politician buying','Acquisti di politici'),`${esc(x[1])} · ${L('filed ','depositato ')}${ago(x[2])}${MO[x[3]]?L(' · signal lasts ',' · il segnale dura ')+MO[x[3]]:''}${x[4]!=null?' · extra +'+x[4]+'%':''}`);
+    if(x[0]==='i') return li(L(`Insider buying $${x[1].toFixed(0)}M`,`Acquisti degli insider $${x[1].toFixed(0)}M`),`${x[2]} ${L(x[2]>1?'buys':'buy',x[2]>1?'acquisti':'acquisto')} · ${L('last ','ultimo ')}${ago(x[3])} · ${lasts}`);
+    if(x[0]==='b') return li(L(`Buyback $${(x[1]/1000).toFixed(1)}B`,`Riacquisto di azioni $${(x[1]/1000).toFixed(1)}B`),`${L('announced','annunciato')} ${ago(x[2])} · ${lasts}`);
+    if(x[0]==='s') return li(L('Short interest spike','Impennata delle vendite allo scoperto'),`${L('unfavourable payoff','esito sfavorevole')} · ${L('spiked ','salite ')}${ago(x[1])} · ${lasts}`,'neg');
+    return '';
+  }).filter(Boolean);
+  if(b && !items.length) items.push(li(L('Source not found','Fonte non trovata'),L('the data of that day were corrected later','i dati di quel giorno sono stati corretti dopo')));
+  return smBody(b, items);
+}
+function smCard(){
+  const el=document.getElementById('smcard'), dl=document.getElementById('smday'); if(!el) return;
+  if(SEL_DAY==null){ el.innerHTML=SM_NOW; if(dl) dl.textContent=''; return; }
+  const r=FH[SEL_DAY];
+  el.innerHTML=smPast(r[0], r[9]);
+  if(dl) dl.textContent=' · '+fdS(r[0]);
+}
+function setDay(k){
+  SEL_DAY=(k==null||k>=FH.length-1)?null:Math.max(0,k);
+  document.getElementById('stats').innerHTML=statsHtml(); dateBar(); smCard();
+  const b=document.getElementById('scorebig'); if(b) b.textContent = SEL_DAY==null ? CUR.score : FH[SEL_DAY][1];
+}
+
+const params=new URLSearchParams(location.search);
+const ticker=params.get("t");
+const ETF_PAGES=new Set(["XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY", "SPY", "QQQ", "IWM", "DIA", "RSP", "SMH", "EFA", "EEM", "FXI", "GLD", "SLV", "USO", "TLT", "IEF", "HYG", "LQD", "UUP"]);
+if(ticker && ETF_PAGES.has(ticker.toUpperCase())) location.replace('regime.html?etf='+encodeURIComponent(ticker.toUpperCase()));
+
+// ── PORTAFOGLI (stock_portfolios.json) ─────────────────────────────────────────────────────────────────────────
+let SP={held:{},candidate:{},exited:{},pending:{}};
+const sgn=v=>v==null?'-':(v>=0?'+':'')+(+v).toFixed(1)+'%';
+const gr=v=>v==null?'d':v>=0?'pos':'neg';
+function pfPanel(tk){
+  const h=SP.held[tk]||[], c=(SP.candidate[tk]||[]).filter(x=>x.zone==='in'&&!h.some(y=>y.id===x.id)), e=SP.exited[tk]||[], p=SP.pending[tk]||[];
+  const held=h.length?`<table class="pft"><tr><th class="l">${L('Held by','In portafoglio in')}</th><th>${L('Since','Dal')}</th><th>${L('Buy price','Prezzo di acquisto')}</th><th>${L('Return','Rendimento')}</th><th>${L('Weight','Peso')}</th></tr>
+    ${h.map(x=>`<tr><td class="l"><a href="portfolio.html?pf=${x.id}">${esc(x.name)}</a></td><td class="d">${x.buy_date||'-'}</td>
+      <td>${x.buy_price!=null?'$'+(+x.buy_price).toFixed(2):'-'}</td><td class="${gr(x.ret)}">${sgn(x.ret)}</td><td class="d">${x.weight!=null?x.weight+'%':'-'}</td></tr>`).join('')}</table>`
+    :`<div class="none">${L('Not held by any portfolio.','Non è in nessun portafoglio.')}</div>`;
+  const pend=p.length?`<div class="eyebrow pfsub">${L('Next open','Prossima apertura')}</div><table class="pft">${p.map(x=>`<tr><td class="l"><a href="portfolio.html?pf=${x.id}">${esc(x.name)}</a></td>
+      <td><span class="tagx ${x.side==='buy'?'pos':'neg'}">${x.side==='buy'?L('BUY','COMPRA'):L('SELL','VENDE')}</span></td><td class="l d">${esc(x.why||'')} ${x.date||''}</td></tr>`).join('')}</table>`:'';
+  const zone=z=>z==='in'?`<span class="tagx pos" title="${L('in the entry zone of the list',"nella zona d'ingresso della lista")}">${L('IN','DENTRO')}</span>`:z==='keep'?`<span class="tagx warn" title="${L('in the keep zone of the list','nella zona in cui si tiene')}">${L('KEEP','TIENI')}</span>`:'';
+  const cand=c.length?`<div class="eyebrow pfsub">${L('Candidate today','Candidato oggi')}</div><table class="pft"><tr><th class="l">${L('Portfolio','Portafoglio')}</th><th>${L('Position in the list','Posizione nella lista')}</th><th></th></tr>
+    ${c.map(x=>`<tr><td class="l"><a href="stocks.html?pf=${x.id}">${esc(x.name)}</a></td><td>#${x.pos}</td><td>${zone(x.zone)}</td></tr>`).join('')}</table>`:'';
+  const ex=e.length?`<div class="eyebrow pfsub">${L('Exited','Uscito')}</div><table class="pft"><tr><th class="l">${L('Portfolio','Portafoglio')}</th><th>${L('From','Dal')}</th><th>${L('To','Al')}</th><th>${L('Return','Rendimento')}</th></tr>
+    ${e.map(x=>`<tr><td class="l"><a href="portfolio.html?pf=${x.id}">${esc(x.name)}</a></td><td class="d">${x.buy_date||'-'}</td><td class="d">${x.exit_date||'-'}</td><td class="${gr(x.ret)}">${sgn(x.ret)}</td></tr>`).join('')}</table>`:'';
+  return held+pend+cand+ex;
+}
+
+// ── PAGINA ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// TORNA ALLO SCREENER E CERCA UN TITOLO (17/12, utente): se si arriva da Stocks si torna indietro (filtri e ordine
+// restano quelli lasciati), altrimenti si apre Stocks. Ricerca per ticker o nome sui titoli della classifica.
+function tkBar(list){
+  const fromScreener=/stocks\.html/.test(document.referrer||'')&&history.length>1;
+  const opts=list.map(x=>`<option value="${x.ticker}">${esc(x.name||'')}</option>`).join('');
+  document.getElementById('tkbar').innerHTML=`
+    <a class="back" href="stocks.html"${fromScreener?' onclick="history.back();return false"':''}>&larr; ${L('Back to Explorer','Torna a Explorer')}</a>
+    <form onsubmit="return goTicker(this.q.value)"><span class="miss" id="tkmiss"></span>
+      <input name="q" list="tklist" autocomplete="off" spellcheck="false" placeholder="${L('Search ticker or company','Cerca ticker o azienda')}"
+        aria-label="${L('Search ticker or company','Cerca ticker o azienda')}" onchange="goTicker(this.value,true)">
+      <datalist id="tklist">${opts}</datalist></form>`;
+  TKLIST=list;
+}
+let TKLIST=[];
+function goTicker(q,quiet){
+  q=(q||'').trim(); if(!q) return false;
+  // nomi senza punteggiatura ("yum b" trova "Yum! Brands", "att" trova "AT&T")
+  const u=q.toUpperCase().replace('.','-'), nz=t=>(t||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim(), lo=nz(q);
+  const hit=TKLIST.find(x=>x.ticker===u)||(lo&&(TKLIST.find(x=>nz(x.name).startsWith(lo))||TKLIST.find(x=>nz(x.name).includes(lo))));
+  if(hit){ if(hit.ticker!==ticker) location.href='stock.html?t='+encodeURIComponent(hit.ticker); }
+  else if(!quiet) document.getElementById('tkmiss').textContent=L('Not in the S&P 500 ranking','Non è nella classifica S&P 500');
+  return false;
+}
+Promise.all([fetch('ranking.json?v='+Date.now()).then(r=>r.json()),
+             fetch('stock_portfolios.json?v='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([j,sp])=>{
+  if(sp) SP=Object.assign(SP,sp);
+  tkBar(j.stocks);
+  const d=j.stocks.find(x=>x.ticker===ticker);
+  if(!d){ notRanked(); return; }
+  CUR=d;
+  const dago = iso => { const n=Math.round((Date.now()-new Date(iso))/86400000); return `${iso} · ${L(`${n} days ago`,`${n} giorni fa`)}`; };
+  const sm=[];
+  const it=(name,detail,cls)=>sm.push(`<li><b class="${cls||''}">${name}</b><span class="smd">${detail}</span></li>`);
+  if(d.insider_net_musd>0){
+    const n = d.insider_n_buy ? `${d.insider_n_buy} ${L(d.insider_n_buy>1?'buys':'buy',d.insider_n_buy>1?'acquisti':'acquisto')} · ` : "";
+    it(L(`Insider buying $${d.insider_net_musd.toFixed(0)}M`,`Acquisti degli insider $${d.insider_net_musd.toFixed(0)}M`),`${n}${d.insider_date?L('last ','ultimo ')+dago(d.insider_date):L('last 3 months','ultimi 3 mesi')} · ${L('signal lasts 3 months','il segnale dura 3 mesi')}`);
+  }
+  if(d.buyback_announce_musd){
+    let sub=L("announced","annunciato"), cls='';
+    if(d.buyback_date){ const days=Math.round((Date.now()-new Date(d.buyback_date))/86400000); sub=`${L('announced','annunciato')} ${dago(d.buyback_date)}`; if(days>=83){ sub+=L(" · expiring"," · in scadenza"); cls='warn'; } }
+    it(L(`Buyback $${(d.buyback_announce_musd/1000).toFixed(1)}B`,`Riacquisto di azioni $${(d.buyback_announce_musd/1000).toFixed(1)}B`),`${sub} · ${L('signal lasts 3 months','il segnale dura 3 mesi')}`,cls);
+  }
+  if(d.sm_congress && d.congress_filers){
+    const months = (IT?{"1m":"1 mese","2m":"2 mesi","3m":"3 mesi","6m":"6 mesi"}:{"1m":"1 month","2m":"2 months","3m":"3 months","6m":"6 months"})[d.congress_best_tf] || d.congress_best_tf;
+    it(L('Politician buying','Acquisti di politici'),`${d.congress_filers}${d.congress_date?L(' · filed ',' · depositato ')+dago(d.congress_date):''}${months?L(' · signal lasts ',' · il segnale dura ')+months:''}${d.congress_alpha!=null?' · extra +'+d.congress_alpha+'%':''}`);
+  }
+  if(d.sm_short) it(L('Short interest spike','Impennata delle vendite allo scoperto'),`${L('unfavourable payoff','esito sfavorevole')} · ${d.short_date?L('spiked ','salite ')+dago(d.short_date)+' · ':''}${L('signal lasts 3 months','il segnale dura 3 mesi')}`,'neg');
+  const b=d.smartmoney;
+  SM_NOW=smBody(b, sm);
+
+  const caps=j.stocks.filter(x=>x.marketCap), capRank=d.marketCap ? 1+caps.filter(x=>x.marketCap>d.marketCap).length : null;
+  const kv=(k,v,cls,tip,id)=>`<div class="kv"${tip?` title="${esc(tip)}"`:''}><span class="k">${k}</span><span class="v ${cls||''}"${id?` id="${id}"`:''}>${v}</span></div>`;
+  const h=SP.held[d.ticker]||[], cands=(SP.candidate[d.ticker]||[]).filter(x=>x.zone==='in'&&!h.some(y=>y.id===x.id));
+  const fs=STATS.map(([k,l])=>[l.charAt(0).toUpperCase()+l.slice(1).toLowerCase(),d[k]]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);
+  const best=fs.slice(0,2).map(x=>`${x[0]} <b>${x[1]}</b>`).join(' &middot; '), worst=fs.length?`${fs[fs.length-1][0]} <b>${fs[fs.length-1][1]}</b>`:'';
+
+  document.getElementById("content").innerHTML=`
+    <div class="hd">
+      <div class="id"><div class="eyebrow">${esc(secName(d.sector||''))}${capRank?L(` · #${capRank} by size in the S&amp;P 500`,` · #${capRank} per dimensione nell'S&amp;P 500`):''}</div>
+        <h1>${d.ticker}<span class="nm">${esc(d.name||'')}</span></h1></div>
+      <div class="px"><span class="p">${d.price?"$"+d.price.toFixed(2):"-"}</span><span class="d1" id="d1"></span><div class="asof" id="asof"></div></div>
+    </div>
+    <div class="verdict" id="verdict"><span class="eyebrow" title="${L('Long-term judgement from the SEC filings: is this a business to hold for years at this price?',"Giudizio di lungo periodo dai bilanci depositati alla SEC: è un'azienda da buy e hold a questo prezzo?")}">${L('Long-term hold','Lungo periodo')}</span><span class="v vnone">&hellip;</span><span class="t"></span></div>
+    <nav class="secnav" id="secnav"><a href="#overview">${L('Overview','Panoramica')}</a><a href="#price">${L('Price','Prezzo')}</a><a href="#factors">${L('Factors','Fattori')}</a><a href="#business">${'Business'}</a><a href="#filings">${L('Official filings','Comunicati ufficiali')}</a><a href="#news">${L('News','Notizie')}</a><a href="#portfolios">${L('Portfolios','Portafogli')}</a>
+      <span class="ncur" id="ncur"><b>${d.ticker}</b><span class="nm">${esc(d.name||'')}</span><span class="np">${d.price?"$"+d.price.toFixed(2):""}</span><span class="nd" id="nd1"></span></span></nav>
+
+    <section class="sx" id="overview"><div class="tiles">
+      <a class="tile" href="#factors" title="${L('Factor score 0-100 from the ranking, rebuilt every session.','Punteggio dei fattori 0-100 dalla classifica, ricalcolato a ogni seduta.')}">
+        <div class="eyebrow">${L('Short term · factor score','Breve periodo · fattori')}</div><div class="big">${d.score??'-'}<small>${L(`rank #${d.rank} of ${j.stocks.length}`,`#${d.rank} su ${j.stocks.length}`)}</small></div>
+        <div class="ln fl3"><div class="r"><i>${L('Best','Migliori')}</i><span>${best}</span></div>${worst?`<div class="r"><i>${L('Weakest','Più debole')}</i><span>${worst}</span></div>`:''}${b?`<div class="r"><i>Smart money</i><span><b class="${b>0?'pos':'neg'}">${b>0?'+':''}${b}</b></span></div>`:''}</div></a>
+      <a class="tile" href="#business" id="tQ" title="${L('Long-term quality of the business: criteria 1-9 of the business check.',"Qualità di lungo periodo dell'azienda: criteri 1-9 dei controlli sull'azienda.")}">
+        <div class="eyebrow">${L("Long term · business","Lungo periodo · business")}</div><div class="big vnone">&hellip;</div><div class="ln"></div></a>
+      <a class="tile" href="#crit10" id="tP" onclick="return goCrit(10)" title="${L('Market cap against our fair value, estimated from the filings (criterion 10).','Capitalizzazione rispetto al nostro fair value, stimato dai bilanci (criterio 10).')}">
+        <div class="eyebrow">${L('Price vs fair value','Prezzo e fair value')}</div><div class="big vnone">&hellip;</div><div class="ln"></div></a>
+      <a class="tile" href="#portfolios" title="${L('Portfolios holding the stock now, and those where it is a candidate today.','Portafogli che hanno il titolo ora, e quelli in cui oggi è candidato.')}">
+        <div class="eyebrow">${L('Portfolios','Portafogli')}</div><div class="big ${h.length?'':'vnone'}">${h.length?L(`In ${h.length}`,`In ${h.length}`):L('None','Nessuno')}<small>${cands.length?L(`candidate in ${cands.length}`,`candidato in ${cands.length}`):''}</small></div>
+        <div class="ln">${h.length?h.map(x=>esc(x.name)).join(' · '):L('not held','non in portafoglio')}</div></a>
+    </div></section>
+
+    <section class="sx" id="price">
+      <div class="sxh"><h2>${L('Price','Prezzo')}</h2><span class="sub" id="pxsub">${pxSub(null, d.sector)}</span></div>
+      <div class="card boxed">
+        <div class="ctl"><div class="seg" id="pfbar"></div><div class="tg" id="toggles"></div></div>
+        <div id="chart"></div>
+        <div class="chnote" id="chnote"></div>
+        <div class="eyebrow subh">${L('Market view','Il mercato')} <span class="d">&middot; ${L(`against the median of ${esc(d.sector||'its sector')} in the S&amp;P 500`,`rispetto alla mediana del settore ${esc(secName(d.sector||''))} nell'S&amp;P 500`)}</span></div>
+        <div class="minis mv">${mvBoxes(d, j.stocks)}</div>
+        <div class="kgrid ktr">
+          <div class="kg"><table class="trt" id="trt"></table></div>
+          <div class="kg"><table class="trt" id="rkt"></table></div>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sx" id="factors">
+      <div class="sxh"><h2>${L('Factors','Fattori')}</h2><span class="sub">${L('short term: the ranking score, rebuilt every session','breve periodo: il punteggio della classifica, ricalcolato a ogni seduta')}</span></div>
+      <div class="two">
+        <div class="card boxed">
+          <div class="scorehd"><span class="big" id="scorebig">${d.score??'-'}</span><span class="of">${L(`score out of 100 · rank #${d.rank} of ${j.stocks.length}`,`punteggio su 100 · #${d.rank} su ${j.stocks.length}`)}</span></div>
+          <div class="datebar" id="datebar"></div>
+          <div id="stats">${statsHtml()}</div>
+        </div>
+        <div class="card boxed">
+          <div class="eyebrow">Smart money <span id="smday" class="muted"></span></div>
+          <div id="smcard">${SM_NOW}</div>
+          <div class="note">${L('Insider buys, buybacks and politicians with a track record add to the score (up to +10); a short-interest spike subtracts (down to -5).',"Acquisti degli insider, riacquisti di azioni e politici con buoni risultati passati aggiungono punti (fino a +10); un'impennata delle vendite allo scoperto ne toglie (fino a -5).")}</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sx" id="business"></section>
+
+    <section class="sx" id="filings"></section>
+
+    <section class="sx" id="news"></section>
+
+    <section class="sx" id="portfolios">
+      <div class="sxh"><h2>${L('Portfolios','Portafogli')}</h2></div>
+      <div class="card boxed">${pfPanel(d.ticker)}</div>
+    </section>`;
+  document.title=`${d.ticker} — STOCK ARENA`;
+  watchSections();
+  loadChart(d.ticker);
+  loadCriteria(d.ticker);
+  loadReleases(d.ticker); loadNews(d.ticker);
+});
+
+// la voce della sezione in vista si accende nella barra
+function watchSections(){
+  const links=[...document.querySelectorAll('#secnav a')];
+  // accesa = l'ultima sezione il cui inizio e' gia' passato sotto la barra (in fondo alla pagina: l'ultima)
+  const upd=()=>{ const secs=[...document.querySelectorAll('section.sx')]; let cur=secs[0];
+    for(const s of secs) if(s.getBoundingClientRect().top<=140) cur=s;
+    if(innerHeight+scrollY>=document.body.scrollHeight-4) cur=secs[secs.length-1];
+    links.forEach(a=>a.classList.toggle('on', a.getAttribute('href')==='#'+cur.id));
+    const hd=document.querySelector('#content .hd'), nc=document.getElementById('ncur');
+    if(hd&&nc) nc.classList.toggle('show', hd.getBoundingClientRect().bottom<110); };
+  addEventListener('scroll', upd, {passive:true}); upd();
+}
+
+// ── BUSINESS CHECK (criteria/<TICKER>.json) ──────────────────────────────────────────────────────────────────
+const CRIT_NAMES=IT?{1:"Utili costanti",2:"Vantaggio duraturo",3:"Rendimento del capitale",4:"Cash flow da investimenti",5:"Margini che tengono",
+  6:"Utili trattenuti",7:"Uso della cassa",8:"Conti puliti",9:"Debito prudente",10:"Margine di sicurezza"}
+  :{1:"Consistent earnings",2:"Durable advantage",3:"Return on capital",4:"Real cash",5:"Margins that hold",
+  6:"Retained earnings",7:"Use of cash",8:"Clean accounts",9:"Prudent debt",10:"Margin of safety"};
+// PERCHE' DEL CRITERIO (17/12): tooltip sul nome, cosa misura in sintesi e perche' conta (il calcolo e' nei requisiti)
+const CRIT_WHY=IT?{
+  1:"Cosa misura: nessun anno in perdita operativa negli ultimi 10 e ricavi non in calo. Perché: un'azienda che guadagna in ogni fase del ciclo è prevedibile, e solo di un'azienda prevedibile si può stimare il valore.",
+  2:"Cosa misura: quanto utile operativo produce il capitale che serve davvero all'attività (impianti, magazzino, crediti), per 10 anni. Perché: rendere tanto con poco capitale, a lungo, vuol dire avere qualcosa che i concorrenti non riescono a copiare (marchio, rete, costi bassi).",
+  3:"Cosa misura: quanto rende ogni dollaro lasciato nell'azienda da soci e creditori (utile netto su patrimonio più debito). Perché: sotto il 10% l'azienda trattiene soldi che renderebbero di più altrove.",
+  4:"Cosa misura: se la cassa dell'attività basta a pagare gli investimenti (flusso di cassa libero). Perché: chi si finanzia da solo non dipende da banche e nuovi azionisti; e gli utili si possono abbellire con la contabilità, la cassa molto meno.",
+  5:"Cosa misura: se il margine operativo di oggi regge rispetto alla sua storia e agli anni migliori. Perché: un margine che si erode è il primo segno che concorrenza o costi stanno mangiando il vantaggio.",
+  6:"Cosa misura: quanto valore di mercato ha creato ogni dollaro di utili non distribuito ai soci. Perché: trattenere gli utili ha senso solo se l'azienda li fa fruttare più di quanto farebbero in tasca ai soci.",
+  7:"Cosa misura: se le azioni restano ferme o calano, e se i riacquisti sono fatti a prezzi giusti. Perché: emettere azioni diluisce i soci, e ricomprarle care distrugge valore invece di restituirlo.",
+  8:"Cosa misura: i segnali d'allarme nei conti: svalutazioni ricorrenti, crediti e magazzino che crescono più dei ricavi, utili sopra la cassa, cambi di revisore. Perché: sono i modi più comuni di gonfiare gli utili, e spesso anticipano brutte sorprese.",
+  9:"Cosa misura: quanto debito ha l'azienda rispetto alla cassa che produce, e se regge gli interessi anche in un anno cattivo. Perché: il debito trasforma un anno difficile in una crisi; un'azienda prudente sopravvive al ciclo.",
+  10:"Cosa misura: se il prezzo è almeno il 30% sotto il nostro fair value. Perché: la stima può sbagliare, e lo sconto è il margine di sicurezza contro l'errore. Decide il giudizio sul prezzo, non la qualità."}
+  :{
+  1:"What it measures: no operating loss year in the last 10 and revenue not shrinking. Why: a company that earns money in every phase of the cycle is predictable, and only a predictable company can be valued.",
+  2:"What it measures: how much operating income the capital the business really needs (plants, inventory, receivables) produces, over 10 years. Why: earning a lot on little capital, for a long time, means having something competitors cannot copy (brand, network, low costs).",
+  3:"What it measures: what every dollar left in the company by shareholders and lenders earns (net income on equity plus debt). Why: below 10% the company keeps money that would earn more elsewhere.",
+  4:"What it measures: whether the cash from the business pays for the investment (free cash flow). Why: a company that funds itself does not depend on banks and new shareholders; and earnings can be dressed up by accounting, cash much less.",
+  5:"What it measures: whether today's operating margin holds against its own history and its best years. Why: an eroding margin is the first sign that competition or costs are eating the advantage.",
+  6:"What it measures: how much market value every dollar of earnings not paid out to shareholders has created. Why: keeping earnings only makes sense if the company makes them earn more than they would in the shareholders' pockets.",
+  7:"What it measures: whether the share count stays flat or falls, and whether buybacks are made at fair prices. Why: issuing shares dilutes shareholders, and buying them back expensively destroys value instead of returning it.",
+  8:"What it measures: the warning signs in the accounts: recurring write-downs, receivables and inventory growing faster than revenue, earnings above cash, auditor changes. Why: they are the most common ways to inflate earnings, and often come before bad surprises.",
+  9:"What it measures: how much debt the company has against the cash it produces, and whether it can pay the interest even in a bad year. Why: debt turns a hard year into a crisis; a prudent company survives the cycle.",
+  10:"What it measures: whether the price is at least 30% below our fair value. Why: the estimate can be wrong, and the discount is the margin of safety against the error. It decides the price verdict, not the quality."};
+const Q_LAB=IT?{excellent:["Eccellente","vgood","Supera tutti i controlli di qualità che i dati permettono di misurare (criteri 1-9)."],
+  good:["Buona","vgood","Un controllo di qualità non superato, fuori dal nucleo dell'azienda (criteri 1-3 tutti superati)."],
+  fails:["Bocciata","vbad","Non supera un controllo centrale (utili costanti, vantaggio duraturo, rendimento del capitale) o due o più degli altri."],
+  "n/a":["Non valutata","vnone","Troppo pochi controlli di qualità misurabili (servono i criteri 1 e 3 e almeno 4 in tutto)."]}
+  :{excellent:["Excellent","vgood","Passes every quality check the data can measure (criteria 1-9)."],
+  good:["Good","vgood","One quality check failed, outside the core of the business (criteria 1-3 all passed)."],
+  fails:["Fails","vbad","Fails a core check (consistent earnings, durable advantage, return on capital) or two or more of the others."],
+  "n/a":["Not rated","vnone","Too few quality checks measurable (needs criteria 1 and 3 and at least 4 in all)."]};
+const P_LAB=IT?{cheap:["Conveniente","vgood","Capitalizzazione al massimo il 70% del nostro fair value: un margine di sicurezza contro gli errori di stima."],
+  "in line":["In linea","vmid","Non sopra il nostro fair value, ma senza il margine di sicurezza del 30%."],
+  expensive:["Caro","vbad","Sopra il nostro fair value."],
+  "n/a":["Non stimato","vnone","Valore non stimabile: cassa del proprietario non positiva lungo il ciclo, o meno di 5 anni di bilanci."]}
+  :{cheap:["Cheap","vgood","Market cap at most 70% of our fair value: a margin of safety against estimate errors."],
+  "in line":["In line","vmid","Not above our fair value, but without the 30% margin of safety."],
+  expensive:["Expensive","vbad","Above our fair value."],
+  "n/a":["Not valued","vnone","Value not estimable: owner cash not positive over the cycle, or fewer than 5 years of accounts."]};
+const V_LAB=IT?{"closer look":["Buona azienda, prezzo giusto","vgood","Un'azienda di qualità a un prezzo non sopra il suo fair value: una candidata da buy e hold."],
+  wait:["Aspettare il prezzo","vmid","Un'azienda di qualità, ma con il prezzo sopra il suo fair value: buy e hold solo se il prezzo si abbassa."],
+  "possible trap":["Possibile trappola","vbad","Il prezzo sembra basso, ma l'azienda ha un difetto: non è un hold di lungo periodo. Spesso un prezzo basso ha un motivo."],
+  exclude:["Da escludere","vbad","L'azienda non supera i controlli di qualità e il prezzo è sopra il fair value: non è un hold di lungo periodo."],
+  "n/a":["Nessun giudizio","vnone","Qualità o valore non giudicabili: nessuna indicazione di lungo periodo."]}
+  :{"closer look":["Good business, fair price","vgood","A quality business at a price not above its fair value: a candidate to buy and hold for years."],
+  wait:["Wait for the price","vmid","A quality business, but priced above its fair value: worth holding for years only if bought lower."],
+  "possible trap":["Possible trap","vbad","The price looks low, but the business has a flaw: not one to hold for years. A low price often has a reason."],
+  exclude:["Exclude","vbad","Neither the quality nor the price: not one to hold for years."],
+  "n/a":["No verdict","vnone","Quality or value could not be judged: no long-term view."]};
+// gruppi come il giudizio (17/12): 1-9 decidono la QUALITA' (1-3 il nucleo: un no boccia), il 10 da solo decide il PREZZO
+const CRIT_GROUPS=[
+  [L("Quality · the core","Qualità · il nucleo"),[1,2,3],L("one fail here and quality fails","basta un no qui e la qualità è bocciata")],
+  [L("Quality · cash and margins","Qualità · cassa e margini"),[4,5]],
+  [L("Quality · use of capital","Qualità · uso del capitale"),[6,7]],
+  [L("Quality · accounts and debt","Qualità · conti e debito"),[8,9]],
+  [L("Price · fair value","Prezzo · fair value"),[10],L("decides the price verdict, not quality","decide il giudizio sul prezzo, non la qualità"),'cgp']];
+const CT=(x,k)=>(IT&&x[k+'_it'])||x[k]||'';
+// REQUISITI DEL CRITERIO (17/12): uno per riga, col dato del titolo e l'esito; sotto la nota con gli altri numeri.
+// Criteri non misurati (banche, dati corti) senza elenco: soglia e motivo come prima
+// valore del requisito: il dettaglio finale tra parentesi ("+12% (ultimo anno +16%)") in chiaro, non in grassetto
+// la "i" resta attaccata all'ultima parola: non va mai a capo da sola (17/12)
+// riquadro del prezzo in cima: porta al criterio 10 (fair value) e lo apre (17/12)
+function goCrit(k){const d=document.getElementById('crit'+k); if(!d) return true;
+  d.open=true; d.scrollIntoView({behavior:'smooth',block:'start'}); history.replaceState(null,'','#crit'+k); return false;}
+function glueI(t,inf){if(!inf)return esc(t);const k=t.lastIndexOf(' ');return `${esc(t.slice(0,k+1))}<span class="nw">${esc(t.slice(k+1))}${inf}</span>`;}
+function infHtml(tip){return tip?`<span class="inf" title="${esc(tip)}">i</span>`:'';}
+function rvHtml(v,inf){v=v||'';const m=/^(.*?)\s(\([^()]*\))$/.exec(v);return m?`${esc(m[1])} <span class="pd">${glueI(m[2],inf)}</span>`:glueI(v,inf);}
+function reqHtml(x){
+  const ic=ok=>ok===true?'<span class="ic pos">&#10003;</span>':ok===false?'<span class="ic neg">&#10005;</span>':'<span class="ic muted">&ndash;</span>';
+  // SENZA REQUISITI (non misurato, non stimabile, debito oltre il valore): stessa tabella con le righe dello schema
+  // (criteria_help.json -> _tpl, dai titoli dove il criterio e' misurato), esito "–", e sotto il motivo (17/12)
+  if(!x.r||!x.r.length){
+    const tpl=(HELP._tpl||{})[x.k]||[[x.th||'',x.th_it||x.th||'','']], one=tpl.length===1;
+    const rows=tpl.map(([t,ti,hk])=>({t,t_it:ti,hk,ok:one?x.ok:null,v:one&&x.v&&x.v!=='-'?x.v:'–',v_it:one&&x.v_it&&x.v_it!=='-'?x.v_it:'–'}));
+    let why=CT(x,'d'); if(x.ok==null) why=why.replace(/^(non misurato|not measured)\s*:?\s*/i,'');   // gia' nell'etichetta
+    why=why.charAt(0).toUpperCase()+why.slice(1);
+    return reqHtml({...x,r:rows,n:null})+(why?`<div class="nt">${x.ok==null?`<b>${L('Not measured','Non misurato')}:</b> `:''}${esc(why)}</div>`:'');
+  }
+  // 17/12: ogni requisito col calcolo coi numeri del titolo si apre con un clic sulla riga (al posto del tooltip);
+  // senza calcolo resta la "i" con la spiegazione generale
+  const row=q=>{const cls=q.ok===true?'ok':q.ok===false?'no':'na', vh=q.vh?CT(q,'vh'):'';
+    const mark=vh?'<span class="chev">&#9656;</span>':infHtml(q.hk&&HELP[q.hk]?HELP[q.hk][IT?1:0]:'');
+    const cells=`${ic(q.ok)}<span class="t">${glueI(CT(q,'t'),mark)}</span><span class="rv">${rvHtml(CT(q,'v'))}</span>`;
+    return vh?`<li class="${cls} x"><details class="rq"><summary>${cells}</summary>${calcPanel(vh,q.ok)}</details></li>`
+             :`<li class="${cls}">${cells}</li>`;};
+  return `<ul class="req"><li class="hd"><span></span><span>${L('Requirement','Requisito')}</span><span>${esc(ticker)}</span></li>`
+    + x.r.map(row).join('') + `</ul>${x.n?`<div class="nt">${esc(CT(x,'n'))}</div>`:''}`;
+}
+// il calcolo: una riga per paragrafo; titolo (finisce con ":") in evidenza, passi numerati col numero in grassetto,
+// righe coi numeri di un anno ("2025: ...") in cifre allineate, l'ultima riga (soglia ed esito) colorata
+function calcPanel(t,ok){
+  const ls=t.split('\n').filter(Boolean);
+  // riga dell'esito: l'ultima, o nel fair value il confronto col prezzo (dopo c'e' il passo per azione)
+  let vi=ls.findIndex(l=>/^\d+\. (Rispetto al prezzo|Against the price):/.test(l)); if(vi<0) vi=ls.length-1;
+  return `<div class="cp">${ls.map((l,i)=>{let h=esc(l), c='';
+    if(i===0&&/:$/.test(l)) c='lead';
+    else if(i===vi) c='vd '+(ok===true?'pos':ok===false?'neg':'');
+    else if(/^\d{4}: /.test(l)) c='cn';
+    h=h.replace(/^(\d+)\. /,'<b>$1.</b> ').replace(/\. (\d{4}: .*)$/,'.<br><span class="cn">$1</span>');
+    return `<p class="${c}">${h}</p>`;}).join('')}</div>`;
+}
+let BENCH={};  // mediane dei numeri chiave per settore e S&P 500 (criteria_bench.json)
+let HELP={};   // spiegazioni dei requisiti, uguali per tutti i titoli (criteria_help.json)
+// ───────────── comunicati ufficiali (web/releases/<TK>.json, src/export/export_releases.py) ─────────────
+const RL_SHORT = {'1.01': 'AGR', '1.02': 'AGR-', '2.01': 'DEAL', '2.02': 'RES', '2.03': 'DEBT', '2.04': 'DEBT', '2.05': 'RSTR', '2.06': 'IMP', '3.01': 'DLST', '3.03': 'RGHT', '4.02': 'REST', '1.05': 'CYB', '5.02': 'EXEC', '5.03': 'BYL', '5.04': 'PENS', '5.05': 'ETH', '5.07': 'VOTE', '5.08': 'MEET', '7.01': 'INV', '8.01': 'OTH'};
+const RL_ITEM = IT ? {'1.01': 'accordo', '1.02': 'accordo chiuso', '2.01': 'operazione conclusa', '2.02': 'risultati', '2.03': 'debito', '2.05': 'ristrutturazione', '2.06': 'svalutazione',
+  '3.01': 'avviso di esclusione dal listino', '3.02': 'vendita di azioni', '3.03': 'diritti degli azionisti', '4.01': 'cambio del revisore', '5.01': 'cambio di controllo', '5.02': 'dirigenti', '5.03': 'statuto', '5.04': 'blocco del fondo pensione', '5.05': 'codice etico', '5.07': 'voto degli azionisti', '5.08': 'data dell\'assemblea', '1.05': 'incidente informatico', '2.04': 'debito anticipato', '4.02': 'bilanci da rifare', '7.01': 'aggiornamento agli investitori', '8.01': 'altro evento'}
+  : {'1.01': 'agreement', '1.02': 'agreement ended', '2.01': 'deal completed', '2.02': 'results', '2.03': 'debt', '2.05': 'restructuring', '2.06': 'impairment',
+  '3.01': 'delisting notice', '3.02': 'share sale', '3.03': 'shareholder rights', '4.01': 'auditor change', '5.01': 'change of control', '5.02': 'executives', '5.03': 'bylaws', '5.04': 'pension plan blackout', '5.05': 'code of ethics', '5.07': 'shareholder vote', '5.08': 'meeting date', '1.05': 'cybersecurity incident', '2.04': 'debt accelerated', '4.02': 'restatement', '7.01': 'investor update', '8.01': 'other event'};
+const RL_FORM = {'10-Q': ['Quarterly report', 'Bilancio trimestrale'], '10-K': ['Annual report', 'Bilancio annuale'], '8-K': ['Company announcement', 'Comunicato']};
+const RL_EV = {earnings: ['Earnings', 'Utili'], revenue: ['Revenue', 'Ricavi'], guidance: ['Guidance', 'Previsioni'], margins: ['Margins', 'Margini'],
+  'capital return': ['Capital return', 'Remunerazione degli azionisti'], deals: ['Deals', 'Operazioni'], 'legal regulatory': ['Legal and regulatory', 'Legale e regolatorio'],
+  management: ['Management', 'Dirigenti'], other: ['Other', 'Altro']};
+const rlName = k => { k = k.replace(/_/g, ' ').toLowerCase(); return RL_EV[k] ? L(...RL_EV[k]) : k[0].toUpperCase() + k.slice(1); };
+const RL_RE = /^([a-z][a-z _\/-]*?)\s+([+\-−]?\d+)\s*(?:\(([\s\S]*)\))?\s*$/i;
+const RL_IT = [[/vs estimates/g, 'contro le stime'], [/previous release/g, 'comunicato precedente'], [/FY EPS guide/g, 'previsione utile per azione annuale'],
+  [/FY revenue guide/g, 'previsione ricavi annuale'], [/EPS/g, 'utile per azione'], [/as stated in the release/g, 'come dice il comunicato'], [/outlook/g, 'previsione'], [/raised/g, 'alzata'], [/lowered/g, 'abbassata'], [/reaffirmed/g, 'confermata'],
+  [/buyback/gi, 'riacquisto'], [/dividend/gi, 'dividendo'], [/gross margin/gi, 'margine lordo'], [/operating margin/gi, 'margine operativo'], [/revenue/gi, 'ricavi']];
+const rlIt = t => { if(!IT) return t; return RL_IT.reduce((x, [re, v]) => x.replace(re, v), t); };
+function rlFacts(t){
+  return (t || '').split(' | ').map(p => { const m = RL_RE.exec(p.trim()); if(!m) return `<div class="ev">${esc(p)}</div>`;
+    const v = parseInt(m[2].replace('−', '-'));
+    return `<div class="ev"><b>${esc(rlName(m[1]))}</b> <b class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v}</b>${m[3] ? ` <span class="evd">${esc(/^[A-Z][a-z]+ [a-z]/.test(m[3].trim()) ? m[3].trim() : rlIt(m[3].trim()))}</span>` : ''}</div>`; }).join('');
+}
+let RL_DATA = null;
+// risultati sul grafico -> comunicato votato: 8-K di risultati (item 2.02) entro 4 giorni dalla data dei risultati
+function rlMatch(date){
+  if(!RL_DATA) return -1; const t = Date.parse(date); let best = -1, bd = 5;
+  RL_DATA.filings.forEach((f, n) => { const dd = Math.abs(Date.parse(f.date) - t) / 864e5; if(f.items.includes('2.02') && dd < bd){ bd = dd; best = n; } });
+  return best;
+}
+function rlVoteHtml(n){
+  const f = RL_DATA.filings[n], sg = v => `${v > 0 ? '+' : ''}${v}`;
+  const asp = Object.entries(f.aspects || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(rlName(k))} ${sg(v)}`).join(' &middot; ');
+  return `${L('Model score', 'Voto del modello')} <b>${sg(f.score)}</b>${asp ? '<br>' + asp : ''}`;
+}
+function goRelease(date){
+  const n = rlMatch(date), r = n >= 0 && document.getElementById('rl' + n); if(!r) return;
+  hideTip(); r.scrollIntoView({behavior: 'smooth', block: 'center'});
+  r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash');
+}
+function loadReleases(tk){
+  const el = document.getElementById('filings'); if(!el) return;
+  fetch(`releases/${encodeURIComponent(tk)}.json?v=` + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null).then(d => {
+    const hd = `<div class="sxh"><h2>${L('Official filings', 'Comunicati ufficiali')}</h2><span class="sub">${L('announcements filed with the SEC that the model scored', 'comunicati depositati alla SEC e votati dal modello')}</span></div>`;
+    const tip = infHtml(L('The model reads each announcement (8-K and press release) and scores every aspect from -2 to +2: results against estimates, outlook against the previous release, margins, buybacks and dividends, deals, legal matters, management.', 'Il modello legge ogni comunicato (8-K e comunicato stampa) e vota ogni aspetto da -2 a +2: risultati contro le stime, previsioni contro il comunicato precedente, margini, riacquisti e dividendi, operazioni, questioni legali, dirigenti.'));
+    const fd = x => new Date(x + 'T12:00').toLocaleDateString(IT ? 'it-IT' : 'en-US', {day: 'numeric', month: 'short', year: 'numeric'});
+    if(!d || !d.filings.length){ el.innerHTML = hd + `<div class="card boxed"><span class="mu">${d && d.scored_since ? L(`No announcement with a score since ${fd(d.scored_since)}: the model found no new fact to score (results, outlook, deals, buybacks...).`, `Nessun comunicato con un voto dal ${fd(d.scored_since)}: il modello non ha trovato fatti nuovi da votare (risultati, previsioni, operazioni, riacquisti...).`) : L('No announcement scored for this stock.', 'Nessun comunicato votato per questo titolo.')}</span></div>`; return; }
+    RL_DATA = d; const sc = d.filings;
+    const pos = sc.filter(f => f.score > 0).length, neg = sc.filter(f => f.score < 0).length;
+    const parts = [[pos, L('positive', 'positivo'), L('positive', 'positivi')], [neg, L('negative', 'negativo'), L('negative', 'negativi')], [sc.length - pos - neg, L('neutral', 'neutro'), L('neutral', 'neutri')]]
+      .filter(([n]) => n).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(', ');
+    const sum = L(`${sc.length} announcement${sc.length > 1 ? 's' : ''} scored since ${fd(d.scored_since)}: ${parts}.`, `${sc.length} ${sc.length > 1 ? 'comunicati votati' : 'comunicato votato'} dal ${fd(d.scored_since)}: ${parts}.`);
+    const row = (f, n) => {
+      const kind = (RL_FORM[f.form] ? L(...RL_FORM[f.form]) : f.form);
+      const items = f.items.map(i => `<span class="ftag" title="${esc('8-K item ' + i + ': ' + (RL_ITEM[i] || i))}">${esc(RL_SHORT[i] || i)}</span>`).join('');
+      const vote = `<span class="vp ${f.score > 0 ? 'pos' : f.score < 0 ? 'neg' : ''}">${f.score > 0 ? '+' : ''}${f.score}</span>`;
+      return `<tr id="rl${n}"><td class="l">${fd(f.date)}</td><td class="l">${kind}<span class="mu"> &middot; ${f.form}</span>${items ? `<div class="tags">${items}</div>` : ''}</td>
+        <td>${vote}</td><td class="l w">${f.facts ? rlFacts(f.facts) : ''}</td><td><a href="${f.url}" target="_blank" rel="noopener" title="${esc(L('the filing on the SEC site', 'il documento sul sito della SEC'))}">SEC &#8599;</a></td></tr>`;
+    };
+    el.innerHTML = hd + `<div class="card boxed"><div class="mu rlsum" style="margin-bottom:10px">${sum}${tip}</div>
+      <table class="pft rlt"><tr><th class="l">${L('Date', 'Data')}</th><th class="l">${L('Document', 'Documento')}</th><th>${L('Score', 'Voto')}</th><th class="l">${L('Scored facts', 'Fatti votati')}</th><th></th></tr>
+      ${d.filings.map(row).join('')}</table>
+      </div>`;
+  });
+}
+// NOTIZIE: titoli degli articoli che nominano la societa', ultimi 30 giorni (src/export/export_releases.py -> tnews/)
+let NW_ALL = false, NW_DATA = null;
+function loadNews(tk){
+  const el = document.getElementById('news'); if(!el) return;
+  const go = d => {
+    NW_DATA = d;
+    const hd = `<div class="sxh"><h2>${L('News', 'Notizie')}</h2><span class="sub">${L('headlines naming the company, last 30 days', 'titoli degli articoli che nominano la società, ultimi 30 giorni')}</span></div>`;
+    const tip = infHtml(L('Collected every day from Yahoo Finance and Google News. Only articles with the company name or ticker in the headline, without duplicates; generic articles (lists, ETFs, market wraps) are left out. Headlines stay in the original language.',
+      'Raccolte ogni giorno da Yahoo Finance e Google News. Solo gli articoli col nome o il ticker della società nel titolo, senza doppioni; quelli generici (liste, ETF, andamento del mercato) restano fuori. I titoli sono nella lingua originale.'));
+    if(!d || !d.news.length){ el.innerHTML = hd + `<div class="card boxed"><span class="mu">${L('No article naming the company in the last 30 days.', 'Nessun articolo che nomina la società negli ultimi 30 giorni.')}</span>${tip}</div>`; return; }
+    const MAX = 20, show = NW_ALL ? d.news : d.news.slice(0, MAX);
+    // giorno di New York (le notizie della sera americana restano su quel giorno)
+    const ny = t => new Date(t).toLocaleDateString('en-CA', {timeZone: 'America/New_York'});
+    const fd = x => new Date(x + 'T12:00').toLocaleDateString(IT ? 'it-IT' : 'en-US', {weekday: 'short', day: 'numeric', month: 'short'});
+    let last = '', html = '';
+    for(const n of show){
+      const day = ny(n.t);
+      if(day !== last){ html += `${last ? '</div>' : ''}<div class="nwd"><div class="nwh">${fd(day)}</div>`; last = day; }
+      html += `<div class="nwi">${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>` : esc(n.title)}${n.pub ? `<span class="mu"> &middot; ${esc(n.pub)}</span>` : ''}</div>`;
+    }
+    html += '</div>';
+    const cnt = L(`${d.news.length} article${d.news.length > 1 ? 's' : ''} in the last 30 days`, `${d.news.length} ${d.news.length > 1 ? 'articoli' : 'articolo'} negli ultimi 30 giorni`);
+    el.innerHTML = hd + `<div class="card boxed"><div class="mu rlsum" style="margin-bottom:6px">${cnt}${tip}</div>${html}
+      ${d.news.length > MAX && !NW_ALL ? `<div style="margin-top:12px"><a href="#news" onclick="NW_ALL=true;loadNews.render();return false">${L(`Show all (${d.news.length})`, `Mostra tutti (${d.news.length})`)}</a></div>` : ''}</div>`;
+  };
+  loadNews.render = () => go(NW_DATA);
+  fetch(`tnews/${encodeURIComponent(tk)}.json?v=` + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null).then(go);
+}
+function loadCriteria(tk){
+  Promise.all([fetch(`criteria/${tk}.json?v=`+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null),
+               fetch('criteria_help.json?v='+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({})),
+               fetch('criteria_bench.json?v='+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([c,hp,bm])=>{
+    HELP=hp||{}; BENCH=bm||{};
+    const el=document.getElementById("business"); if(!el) return;
+    const tile=(id,lab,big,small,det)=>{const e=document.getElementById(id); if(!e) return;
+      e.title=lab[2]; const v=e.querySelector('.big'); v.className='big '+lab[1]; v.innerHTML=big+(small?`<small>${small}</small>`:''); const ln=e.querySelector('.ln');
+      if(Array.isArray(det)){ ln.className='ln fl3'; ln.innerHTML=det.map(([k,x])=>`<div class="r"><i>${k}</i><span>${x}</span></div>`).join(''); }
+      else ln.textContent=det;};
+    if(!c||!c.c){
+      tile('tQ',Q_LAB["n/a"],'N/A','',L('no long-term accounts in the SEC filings','nessun bilancio di lungo periodo nei depositi alla SEC')); tile('tP',P_LAB["n/a"],'N/A','','');
+      document.querySelector('#verdict .v').textContent=L('No business check',"Nessun controllo sull'azienda");
+      el.innerHTML=`<div class="sxh"><h2>${'Business'}</h2></div><div class="card boxed"><div class="none">${L('No long-term accounts in the SEC filings.','Nessun bilancio di lungo periodo nei depositi alla SEC.')}</div></div>`;
+      return; }
+    const ic=ok=>ok===true?'<span class="ic pos">&#10003;</span>':ok===false?'<span class="ic neg">&#10005;</span>':'<span class="ic muted">&ndash;</span>';
+    const by={}; c.c.forEach(x=>by[x.k]=x);
+    const prof=(IT?{cyclical:"Ciclici",steady:"Stabili",mixed:"Misti"}:{cyclical:"Cyclical",steady:"Steady",mixed:"Mixed"})[c.profile]||c.profile;
+    const profTip=(IT?{cyclical:"Due o più anni in perdita negli ultimi 10, o un margine operativo che oscilla molto: gli utili seguono il ciclo.",
+      steady:"Nessun anno in perdita in 8 o più anni.",mixed:"Né chiaramente stabili né ciclici."}
+      :{cyclical:"Two or more loss years in the last 10, or an operating margin that swings a lot: earnings follow the cycle.",
+      steady:"No loss year in 8 or more years.",mixed:"Neither clearly steady nor cyclical."})[c.profile]||"";
+    const Q=c.quality||{v:"n/a"}, P=c.price||{v:"n/a"}, ql=Q_LAB[Q.v]||Q_LAB["n/a"], pl=P_LAB[P.v]||P_LAB["n/a"], vl=V_LAB[c.verdict]||V_LAB["n/a"];
+    const usd=x=>x==null?'-':'$'+(x>=1000?Math.round(x).toLocaleString('en-US'):x.toFixed(2));
+    // una voce per riga, come il riquadro dei fattori: controlli superati e quelli non superati (il profilo degli utili
+    // non e' un criterio: resta solo nell'etichetta della sezione Business)
+    // MOTIVO DEL "NON VALUTATA / NON STIMATO" (17/12, utente): societa' giovane (meno di 5 bilanci annuali) o il
+    // criterio che manca, nel tooltip e nella riga del riquadro al posto della spiegazione generica
+    const young=c.n!=null&&c.n<5, fy0=String(c.fy||'').split('-')[0];
+    const youngTxt=L(`Young company: only ${c.n} annual report${c.n===1?'':'s'} (since ${fy0}), at least 5 are needed to judge it.`,
+      `Società giovane: solo ${c.n} ${c.n===1?'bilancio annuale':'bilanci annuali'} (dal ${fy0}), ne servono almeno 5 per giudicarla.`);
+    const why=k=>{const x=by[k]; return x&&x.ok==null?`${CRIT_NAMES[k]}: ${CT(x,'d')}`:'';};
+    const cap=t=>t?t.charAt(0).toUpperCase()+t.slice(1):t;
+    const qWhy=cap(Q.v==='n/a'?(young?youngTxt:[1,3].map(why).filter(Boolean).join('. ')||ql[2]):'');
+    const pWhy=cap(P.v==='n/a'?(young?youngTxt:(by[10]&&CT(by[10],'d'))||pl[2]):'');
+    const short=t=>young?L(`Young company: ${c.n} years of reports`,`Società giovane: ${c.n} anni di bilanci`):t;
+    tile('tQ',qWhy?[ql[0],ql[1],qWhy]:ql,ql[0],'',[
+      ...(Q.measured?[[L('Passed','Superati'),`<b>${Q.pass}</b> ${L(`of ${Q.measured} checks`,`su ${Q.measured} controlli`)}`]]:[]),
+      ...(Q.no&&Q.no.length?[[L('Failed','Non superati'),Q.no.map(k=>CRIT_NAMES[k]).join('<br>')]]:[]),
+      ...(qWhy?[[L('Why','Perché'),esc(short(qWhy))]]:[])]);
+    tile('tP',pWhy?[pl[0],pl[1],pWhy]:pl,pl[0],P.diff!=null?`${P.diff>=0?'+':''}${(P.diff*100).toFixed(0)}%`:'',
+      P.value_ps!=null?[[L('Fair value','Fair value'),`<span style="white-space:nowrap"><b>${usd(P.value_ps)}</b> ${L('a share','per azione')}</span>`],[L('Cheap below','Conveniente sotto'),`<b>${usd(P.cheap_ps)}</b>`]]
+        :pWhy?[[L('Why','Perché'),esc(short(pWhy))]]
+        :by[10]&&by[10].ok===false?[[L('Why','Perché'),esc(CT(by[10],'v'))]]:'');   // debito oltre il valore (ECHO)
+    const vd=document.getElementById('verdict');
+    vd.querySelector('.v').className='v '+vl[1]; vd.querySelector('.v').textContent=vl[0]; vd.querySelector('.t').textContent=c.verdict==='n/a'&&young?youngTxt:vl[2];
+    const rows=CRIT_GROUPS.map(([g,ks,sub,cls])=>`<div class="eyebrow cg ${cls||''}">${g}${sub?`<span class="cgs">${sub}</span>`:''}</div>`+ks.map(k=>{const x=by[k]; if(!x) return '';
+      return `<details id="crit${k}"><summary>${ic(x.ok)}<span class="n">${glueI(`${k}. ${CRIT_NAMES[k]}`,infHtml(CRIT_WHY[k]))}</span>
+        <span class="val ${x.ok===true?'pos':x.ok===false?'neg':''}">${esc(CT(x,'v'))}</span><span class="pl">+</span></summary>
+        <div class="body">${reqHtml(x)}</div></details>`;}).join('')).join('');
+    const kv=(k,v,cls,tip)=>`<div class="kv"${tip?` title="${esc(tip)}"`:''}><span class="k">${k}</span><span class="v ${cls||''}">${v}</span></div>`;
+    // NUMERI CHIAVE (17/12): solo cose che non sono gia' nei criteri, tutte dai bilanci EDGAR come il fair value.
+    // Un tooltip per riga. La base e' la cassa del proprietario di un anno normale (utile netto per banche,
+    // assicurazioni e utility); i due multipli sulla base dicono quanti anni di quella cassa pagano il prezzo e il fair value
+    const keyNums=P=>{
+      // tooltip tutti nello stesso formato (17/12): come si calcola (coi numeri del titolo) + una frase su come leggerlo
+      const bn=x=>{if(x==null)return '-';const a=Math.abs(x);return (x<0?'-':'')+'$'+(a>=100e9?Math.round(a/1e9)+'B':a>=1e9?(a/1e9).toFixed(1)+'B':Math.round(a/1e6)+'M');};
+      const xx=x=>x==null?'-':Math.round(x)+'x', yr=x=>x==null?'-':L(`${(x*100).toFixed(1)}% a year`,`${(x*100).toFixed(1)}% l'anno`);
+      const fv=P.value_ps!=null, fl=P.earn?L('net income','utile netto'):L('owner cash','cassa del proprietario');
+      const Fl=P.earn?L('Net income','Utile netto'):L('Owner cash','Cassa del proprietario');
+      const mcap=P.mcap!=null?P.mcap:(P.mcap_x!=null&&P.flow!=null?P.mcap_x*P.flow:null), fvt=P.fv!=null?P.fv:(P.fv_x!=null&&P.flow!=null?P.fv_x*P.flow:null);
+      const norm=P.base==='3y'?L('median of the last 3 years','mediana degli ultimi 3 anni')
+        :P.base==='margin'?L('median margin of 10 years × average revenue of the last 5','margine mediano dei 10 anni × ricavi medi degli ultimi 5')
+        :L('median of the last 10 years (a full cycle)','mediana degli ultimi 10 anni (un ciclo intero)');
+      const row=(k,v,cls,en,it)=>kv(k,v,cls,L(en,it));
+      // CONFRONTO COL SETTORE (17/12): colore = meglio (verde) / peggio (rosso) / in linea (neutro) della mediana del
+      // settore, a parita' di base del fair value (cassa del proprietario o utile netto); nella "i" mediane e riferimento.
+      // In linea = entro il 15% della mediana (crescita dei ricavi: entro 1.5 punti)
+      const b=P.earn?'e':'c', sec=CUR&&CUR.sector, sb=(((BENCH.sec||{})[sec])||{})[b]||{}, ab=((BENCH.all||{})[b])||{};
+      const cmp=(key,x,high,f,ref)=>{
+        const sm=sb[key], am=ab[key]; if(x==null) return ['',''];
+        let cls='', st=L('no sector comparison','nessun confronto col settore');
+        if(sm){ const m=sm[0], ab_=key==='g_rev'||key==='g', d=ab_?x-m:(m>0?x/m-1:x-m), band=key==='g_rev'?0.015:key==='g'?0.005:0.15;
+          const better=high?d>band:d<-band, worse=high?d<-band:d>band;
+          cls=better?'pos':worse?'neg':'';
+          st=better?L('better than the sector','meglio del settore'):worse?L('worse than the sector','peggio del settore'):L('in line with the sector','in linea col settore'); }
+        const sn=secName(sec||'');
+        const share=(m,en,it)=>m&&m[2]!=null?L(` ${Math.round(m[2]*100)}% of ${en} have growth above zero.`,` Il ${Math.round(m[2]*100)}% ${it} ha crescita sopra zero.`):'';
+        const tip=[sm?L(`Sector ${sn}: median ${f(sm[0])} (${sm[1]} stocks).`,`Settore ${sn}: mediana ${f(sm[0])} (${sm[1]} titoli).`)+share(sm,'them','dei titoli del settore'):'',
+          am?L(`S&P 500: median ${f(am[0])}.`,`S&P 500: mediana ${f(am[0])}.`)+share(am,'the S&P 500',"dell'S&P 500"):'',
+          high?L('Higher is better.','Meglio se più alto.'):L('Lower is better.','Meglio se più basso.'),
+          ref?L(`Reference: ${ref[0]}.`,`Riferimento: ${ref[1]}.`):'',
+          `${tk}: ${st}.`].filter(Boolean).join('\n');
+        return [cls,tip];
+      };
+      const withI=(v,tip)=>tip?`${v}${infHtml(tip)}`:v;
+      const rt=(c&&c.rate)||0.055, r0=1/rt;
+      const cX=cmp('mcap_x',P.mcap_x,false,xx,P.earn?null:[`${Math.round(r0)}x = a company that does not grow (1 / rate)`,`${Math.round(r0)}x = un'azienda che non cresce (1 / tasso)`]);
+      const cF=cmp('fv_x',P.fv_x,true,xx,P.earn?null:[`${Math.round(r0)}x with zero growth, up to 52x with 3.5% growth, plus net cash or minus net debt`,`${Math.round(r0)}x con crescita zero, fino a 52x con crescita 3.5%, più la cassa netta o meno il debito netto`]);
+      const cG=cmp('g_rev',P.g_rev,true,yr,['about 4-5% a year, the US economy in nominal terms',"circa 4-5% l'anno, l'economia americana in termini nominali"]);
+      const cGf=cmp('g',P.g,true,yr,['3.5% = the most we pay, only to companies that have proven they reinvest well','3.5% = il massimo che paghiamo, solo a chi ha dimostrato di saper reinvestire']);
+      const cR=cmp('rot',P.rot,true,pct,['12% = threshold of criterion 2 (durable advantage)','12% = soglia del criterio 2 (vantaggio duraturo)']);
+      return [
+        row(L('Price now','Prezzo attuale'), CUR&&CUR.price?usd(CUR.price):'-', '',
+          'Last close. The reference for every comparison below.',
+          'Ultima chiusura. È il riferimento per tutti i confronti qui sotto.'),
+        fv?row(L('Our fair value a share','Il nostro fair value per azione'), usd(P.value_ps), '',
+          `${P.earn?'Net income':'Owner cash'} of a normal year growing forever, plus net cash or minus net debt, divided by the shares. What the company is worth to us; step by step in criterion 10.`,
+          `${P.earn?"L'utile netto":'La cassa del proprietario'} di un anno normale che cresce per sempre, più la cassa netta o meno il debito netto, diviso le azioni. Quanto vale l'azienda per noi; il calcolo passo passo è nel criterio 10.`):'',
+        fv?row(L('Cheap below','Conveniente sotto'), usd(P.cheap_ps), '',
+          '70% of the fair value. The 30% discount is the margin of safety against estimate errors.',
+          'Il 70% del fair value. Lo sconto del 30% è il margine di sicurezza contro gli errori di stima.'):'',
+        fv?row(L('Price vs fair value','Prezzo rispetto al fair value'), `${P.diff>=0?'+':''}${(P.diff*100).toFixed(0)}%`, P.diff<=0?'pos':'neg',
+          `Market cap / fair value - 1 (${bn(mcap)} / ${bn(fvt)}). Above zero the price is higher than our fair value.`,
+          `Capitalizzazione / fair value - 1 (${bn(mcap)} / ${bn(fvt)}). Sopra zero il prezzo è più alto del nostro fair value.`):'',
+        P.flow!=null?row(L(`${Fl}, normal year`,`${Fl}, anno normale`),
+          bn(P.flow), '',
+          P.earn?`${norm[0].toUpperCase()+norm.slice(1)}. For banks, insurers and utilities the base of the fair value is net income, already after interest.`
+                :`Operating cash flow - maintenance investment - stock pay + after-tax interest, ${norm}. The cash the business leaves to shareholders: the base of the fair value.`,
+          P.earn?`${norm[0].toUpperCase()+norm.slice(1)}. Per banche, assicurazioni e utility la base del fair value è l'utile netto, già dopo gli interessi.`
+                :`Flusso operativo - investimenti di mantenimento - compensi in azioni + interessi al netto delle tasse, ${norm}. La cassa che l'azienda lascia ai soci: la base del fair value.`):'',
+        P.mcap_x!=null?row(L(`Market cap / ${fl}`,`Capitalizzazione / ${fl}`), withI(xx(P.mcap_x),cX[1]), cX[0],
+          `${bn(mcap)} / ${bn(P.flow)}. The price is worth ${Math.round(P.mcap_x)} years of today's ${fl}: if it stayed flat, the investor would get back what was paid in ${Math.round(P.mcap_x)} years, i.e. ${(100/P.mcap_x).toFixed(1)}% a year.`,
+          `${bn(mcap)} / ${bn(P.flow)}. Il prezzo vale ${Math.round(P.mcap_x)} anni ${P.earn?"dell'utile netto":'della cassa del proprietario'} di oggi: se restasse ${P.earn?'fermo':'ferma'}, l'investitore recupererebbe quanto ha pagato in ${Math.round(P.mcap_x)} anni, cioè il ${(100/P.mcap_x).toFixed(1)}% l'anno.`):'',
+        P.fv_x!=null?row(L(`Fair value / ${fl}`,`Fair value / ${fl}`), withI(xx(P.fv_x),cF[1]), cF[0],
+          `${bn(fvt)} / ${bn(P.flow)}. Our fair value is worth ${Math.round(P.fv_x)} years of today's ${fl}: the price that would earn ${(rt*100).toFixed(1)}% a year with the growth we assume (${(P.g*100).toFixed(1)}%). If the price is worth more years, the market expects more growth.`,
+          `${bn(fvt)} / ${bn(P.flow)}. Il nostro fair value vale ${Math.round(P.fv_x)} anni ${P.earn?"dell'utile netto":'della cassa del proprietario'} di oggi: è il prezzo che renderebbe il ${(rt*100).toFixed(1)}% l'anno con la crescita che ipotizziamo (${(P.g*100).toFixed(1)}%). Se il prezzo vale più anni, il mercato si aspetta più crescita.`):'',
+        P.g_rev!=null?row(L('Revenue growth, 10 years','Crescita dei ricavi, 10 anni'), withI(yr(P.g_rev),cG[1]), cG[0],
+          'Compound yearly growth from the first to the last of the 10 filings. The growth the company has had.',
+          "Crescita annua composta dal primo all'ultimo dei 10 bilanci. La crescita che l'azienda ha avuto."):'',
+        fv?row(L('Growth in our fair value','Crescita nel fair value'), withI(yr(P.g),P.earn?'':cGf[1]), P.earn?'':cGf[0],
+          'A third of the lower of revenue and owner cash growth, at most 3.5%. The growth we pay for: it lasts forever, so it is kept low.',
+          'Un terzo della minore tra crescita dei ricavi e della cassa del proprietario, al massimo 3.5%. La crescita che paghiamo: dura per sempre, quindi resta bassa.'):'',
+        P.rot!=null?row(L('Return on tangible capital','Rendimento sul capitale tangibile'), withI(pct(P.rot),cR[1]), cR[0],
+          'Operating income / (assets - cash - goodwill - intangibles - current liabilities), 10-year average. Above 12% it signals a durable advantage (criterion 2).',
+          'Utile operativo / (attivo - cassa - avviamento - immateriali - passività correnti), media dei 10 anni. Sopra il 12% indica un vantaggio duraturo (criterio 2).'):''
+      ].join('');
+    };
+    el.innerHTML=`<div class="sxh"><h2>${'Business'}</h2><span class="sub">${L(`long term: ten checks on the SEC filings, fiscal ${c.fy}; not part of the score`,`lungo periodo: dieci controlli sui bilanci depositati alla SEC, esercizi ${c.fy}; non entrano nel punteggio`)}</span>
+        <span class="right prof" title="${esc(profTip)}">${L(`${prof.toUpperCase()} EARNINGS`,`UTILI ${prof.toUpperCase()}`)}</span></div>
+      <div class="two">
+        <div class="card boxed">${((IT&&c.warn_it)||c.warn||[]).map(w=>`<div class="cwarn">&#9888; ${esc(w)}</div>`).join('')}<div class="crit">${rows}</div>
+          <div class="note">${L('Click a criterion, then a requirement for its calculation with the company\'s numbers. Over 2013-2024 (5 years after): excellent businesses beat the index median by 14%, excluded ones lagged by 8%.',"Clicca un criterio, poi un requisito per il calcolo coi numeri dell'azienda. Nel 2013-2024 (a 5 anni): le aziende eccellenti hanno battuto la mediana dell'indice del 14%, quelle da escludere sono rimaste indietro dell'8%.")}</div></div>
+        <div class="card boxed"><div class="eyebrow">${L('Key numbers','Numeri chiave')}</div>
+          ${keyNums(P)}
+        </div>
+      </div>`;
+  });
+}
+
+// TITOLO FUORI DAL RANKING: motivo e grafico
+function notRanked(){
+  fetch('recap.json?v='+Date.now()).then(r=>r.json()).catch(()=>({})).then(j=>{
+    let info=null, sec='';
+    for(const sm of (j.sector_momentum||[])){ const x=sm.stocks.find(s=>s.ticker===ticker); if(x){ info=x; sec=sm.sector; break; } }
+    if(!info){ document.getElementById("content").innerHTML=`<p>${L('Stock not found.','Titolo non trovato.')}</p>`; return; }
+    const why = info.twin ? L(`Same company as <a href="stock.html?t=${info.twin}">${info.twin}</a>: the ranking keeps one share class only.`,`Stessa azienda di <a href="stock.html?t=${info.twin}">${info.twin}</a>: la classifica tiene una sola classe di azioni.`)
+      : L(`Not in the ranking: listed recently, so there is not enough data yet for at least 5 of the 6 factors. Only the price is shown.`,`Fuori classifica: quotato da poco, quindi non ci sono ancora dati per almeno 5 dei 6 fattori. Si mostra solo il prezzo.`);
+    document.getElementById("content").innerHTML=`
+      <div class="hd"><div class="id"><div class="eyebrow">${esc(secName(sec))}</div><h1>${ticker}<span class="nm">${esc(info.name||'')}</span></h1></div>
+        <div class="px"><span class="p" id="pxn"></span><span class="d1" id="d1"></span><div class="asof" id="asof"></div></div></div>
+      <div class="verdict"><span class="t">${why}</span></div>
+      <section class="sx" id="price"><div class="card boxed"><div class="ctl"><div class="seg" id="pfbar"></div><div class="tg" id="toggles"></div></div>
+        <div id="chart"></div><div class="chnote" id="chnote"></div></div></section>
+      <section class="sx" id="filings"></section>
+      <section class="sx" id="news"></section>`;
+    loadChart(ticker);
+    loadReleases(ticker); loadNews(ticker);
+  });
+}
+
+// ── GRAFICO ────────────────────────────────────────────────────────────────────────────────────────────────────
+let CH=null, PERIOD=3, SIGDATA=[], SEL={a:null,b:null,dragging:false}, VIEW={};
+let SHOW={spy:false, etf:true, ma:false, rsi:false};  // di default solo prezzo e settore
+function toggleShow(k){ SHOW[k]=!SHOW[k]; drawChart(); }
+function rsi14(a){
+  const out=new Array(a.length).fill(null), al=1/14; let up=null, dn=null, prev=null;
+  a.forEach((v,i)=>{ if(v==null) return;
+    if(prev!=null){ const d=v-prev, u=Math.max(d,0), w=Math.max(-d,0);
+      if(up==null){ up=u; dn=w; } else { up+=al*(u-up); dn+=al*(w-dn); }
+      out[i]=dn===0?100:100-100/(1+up/dn); }
+    prev=v; });
+  return out;
+}
+// MEDIA A 20 SEDUTE E DEVIAZIONE STANDARD dell'ETF di settore (come etf_rebound_portfolio.indicators: rolling 20, dev.st.
+// campionaria): la linea della media e quella a -2.5 dev.st. mostrano la regola dell'ipervenduto sul grafico
+function band20(a, k){
+  return a.map((_,i)=>{ if(i<19) return [null,null]; const w=a.slice(i-19,i+1); if(w.some(v=>v==null)) return [null,null];
+    const m=w.reduce((s,v)=>s+v,0)/20, sd=Math.sqrt(w.reduce((s,v)=>s+(v-m)*(v-m),0)/19); return [m, m+k*sd, sd]; });
+}
+// perche' l'ETF era ipervenduto quel giorno: le regole scattate (RSI e/o distanza dalla media in sigma)
+function osoldHtml(d){
+  if(!CH.sec||!SHOW.etf||!CH.sec.days.has(d)) return '';
+  const j=CH.dates.slice(CH.i0).indexOf(d); if(j<0) return '';
+  const ind=CH.sec.ind||{}, ri=ind.rsi_in??30, zi=ind.z_in??-2.5, r=CH.sec.rsi[j], z=CH.sec.z[j], t=CH.sec.t;
+  const rows=[];
+  if(r!=null&&r<ri) rows.push(L(`${t} RSI at <b>${r.toFixed(0)}</b>, below ${ri}`,`RSI di ${t} a <b>${r.toFixed(0)}</b>, sotto ${ri}`));
+  if(z!=null&&z<zi) rows.push(L(`<b>${z.toFixed(1)} &sigma;</b> from its 20-day average, below ${zi}`,`<b>${z.toFixed(1)} &sigma;</b> dalla media a 20 giorni, sotto ${zi}`));
+  if(!rows.length) rows.push(L(`${t} RSI ${r==null?'-':r.toFixed(0)} &middot; ${z==null?'-':z.toFixed(1)+' &sigma;'} from its 20-day average`,`RSI di ${t} ${r==null?'-':r.toFixed(0)} &middot; ${z==null?'-':z.toFixed(1)+' &sigma;'} dalla media a 20 giorni`));
+  return `<span style="color:var(--c-sec);font-weight:700">${L(`${t} oversold`,`${t} ipervenduto`)}</span><br>${rows.join('<br>')}`;
+}
+const SEC_NAME={SMH:L('Semiconductors','Semiconduttori')};
+function showTip(evt, html){
+  let t=document.getElementById('chtip'); if(!t){ t=document.createElement('div'); t.id='chtip'; document.body.appendChild(t); }
+  t.innerHTML=html; t.style.display='block';
+  const w=t.offsetWidth; t.style.left=Math.min(evt.clientX+14, innerWidth-w-12)+'px'; t.style.top=(evt.clientY-12+scrollY)+'px';
+}
+function hideTip(){ const t=document.getElementById('chtip'); if(t) t.style.display='none'; }
+function showVal(evt, val, date){ showTip(evt, `<b>${esc(val)}</b><br><span class="d">${esc(date)}</span>`); }
+const SIGTOK={insider:'--accent', buyback:'--pos', politician:'--warn', short:'--neg', earnings:'--muted'};
+const SIGLAB=IT?{insider:'acquisto insider', buyback:'riacquisto di azioni', politician:'acquisto di un politico', short:'impennata dello scoperto', earnings:'risultati'}
+  :{insider:'insider buy', buyback:'buyback', politician:'politician buy', short:'short spike', earnings:'earnings'};
+function showSig(evt,k){
+  const s=SIGDATA[k]; if(!s) return; const det=[];
+  if(s.who) det.push(esc(s.who));
+  if(s.alpha!=null) det.push(`${L('track record: extra vs S&P 500','risultati passati: extra su S&P 500')} ${s.alpha>=0?'+':''}${s.alpha}%`);
+  if(s.amt!=null && s.type!=='politician') det.push(s.type==='buyback' ? (s.amt>=1000?L(`$${(s.amt/1000).toFixed(1)}B program`,`programma da $${(s.amt/1000).toFixed(1)}B`):L(`$${s.amt}M program`,`programma da $${s.amt}M`)) : (s.amt>=1?`$${s.amt.toFixed(1)}M`:`$${(s.amt*1000).toFixed(0)}k`));
+  const rn=s.type==='earnings'?rlMatch(s.date):-1; if(evt.target&&evt.target.style) evt.target.style.cursor=rn>=0?'pointer':'';
+  if(rn>=0) det.push(rlVoteHtml(rn));
+  showTip(evt, `<b>${esc(s.type==='earnings'?L('Earnings report','Pubblicazione dei risultati'):SIGLAB[s.type]||s.type)}</b>${det.length?'<br>'+det.join('<br>'):''}<br><span class="d">${esc(s.date)}${rn>=0?' &middot; '+L('click: go to the announcement','clic: vai al comunicato'):''}</span>`);
+}
+
+// MARKET VIEW: P/E, obiettivo degli analisti e dimensione, ciascuno contro la mediana dei titoli dello stesso settore
+function mvBoxes(d, all){
+  const peers=all.filter(x=>x.sector===d.sector&&x.ticker!==d.ticker);
+  const med=a=>{ a=a.filter(v=>v!=null&&isFinite(v)).sort((x,y)=>x-y); if(!a.length) return null; const m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2; };
+  const pct0=v=>`${v>=0?'+':''}${(v*100).toFixed(0)}%`;
+  const box=(lab,val,ln,tip,cls)=>`<div class="mini" title="${esc(tip)}"><div class="eyebrow">${lab}</div><div class="val ${cls||''}">${val}</div><div class="ln">${ln}</div></div>`;
+  // multiplo: P/E; per le aziende in perdita P/S (ricavi), e se mancano i ricavi P/B (patrimonio). Sempre contro la
+  // mediana dello STESSO multiplo nel settore, contando solo i valori positivi
+  const MUL=[['trailingPE','P/E',L('Price / earnings, last 12 months','Prezzo / utili, ultimi 12 mesi')],
+             ['priceToSalesTrailing12Months','P/S',L('Price / sales, last 12 months: used because the company has no profit',"Prezzo / ricavi, ultimi 12 mesi: usato perché l'azienda non ha utili")],
+             ['priceToBook','P/B',L('Price / book value: used because the company has no profit and no sales figure',"Prezzo / patrimonio: usato perché l'azienda non ha utili né un dato sui ricavi")]];
+  const [mk,mlab,mtip]=MUL.find(([k])=>d[k]>0)||MUL[0], mv=d[mk]>0?d[mk]:null, mMed=med(peers.map(x=>x[mk]>0?x[mk]:null));
+  const peLn=(mk!=='trailingPE'?L('no profit &middot; ','senza utili &middot; '):'')+(mMed==null?'':`${L('sector median','mediana del settore')} ${mMed.toFixed(1)}`
+    +(mv?` &middot; ${Math.abs(mv/mMed-1)<.05?L('in line','in linea'):`${Math.abs((mv/mMed-1)*100).toFixed(0)}% ${mv<mMed?L('cheaper','più economico'):L('dearer','più caro')}`}`:''));
+  const mUp=med(peers.map(x=>x.upside_raw));
+  const upLn=d.upside_raw==null?'':`${pct0(d.upside_raw)} ${L('to target',"all'obiettivo")}${mUp!=null?` &middot; ${L('sector median','mediana del settore')} ${pct0(mUp)}`:''}`;
+  const caps=all.filter(x=>x.marketCap).map(x=>x.marketCap), sc=peers.filter(x=>x.marketCap).map(x=>x.marketCap);
+  const rk=(a,v)=>1+a.filter(x=>x>v).length;
+  const szLn=d.marketCap?L(`#${rk(caps,d.marketCap)} in the S&amp;P 500 &middot; #${rk(sc,d.marketCap)} of ${sc.length+1} in the sector`,`#${rk(caps,d.marketCap)} nell'S&amp;P 500 &middot; #${rk(sc,d.marketCap)} su ${sc.length+1} nel settore`):'';
+  return box(mlab, mv?mv.toFixed(1):'-', peLn, mtip+L('; against the median of the other S&P 500 stocks of the same sector (positive values only)',"; rispetto alla mediana degli altri titoli dell'S&P 500 dello stesso settore (solo valori positivi)"))
+    + box(L('Analyst target','Obiettivo degli analisti'), d.target_price?'$'+d.target_price.toFixed(2):'-', upLn, L('Analyst target price, 12 months forward: distance from the price, against the sector median','Prezzo obiettivo degli analisti a 12 mesi: distanza dal prezzo, rispetto alla mediana del settore'))
+    + box(L('Market cap','Capitalizzazione'), money(d.marketCap), szLn, L('Market value of the company and its rank by size',"Valore di mercato dell'azienda e posizione per dimensione"));
+}
+// TREND: per ogni voce il titolo e il suo ETF di settore affiancati. I due orizzonti dei rendimenti seguono il periodo
+// scelto nel grafico (1W -> 1 e 3 mesi, 1M -> 3 e 6, 3M e 6M -> 6 e 12, 1Y e 2Y -> 12 e 24).
+const TR_HZ={0.25:[1,3],1:[3,6],3:[6,12],6:[6,12],12:[12,24],24:[12,24]};
+function renderTrend(){
+  const el=document.getElementById('trt'); if(!el||!CH) return;
+  const c=CH.close, sec=CH.sec, t=sec?sec.t:null, ind=(sec&&sec.ind)||{}, ec=sec?sec.close:null;
+  const ret=(a,m)=>{ if(!a) return null; const L=a.length-1; let n=Math.round(m*21); if(n>L&&n-L<=12) n=L;   // 2 anni: quello che c'e'
+    return n<=L&&a[L-n]!=null&&a[L]!=null?a[L]/a[L-n]-1:null; };
+  const z=a=>{ if(!a) return null; const b=band20(a.map(v=>v??null),-2.5), L=a.length-1; const [m,lo]=b[L]||[]; if(m==null) return null;
+    const sd=(m-lo)/2.5; return sd?(a[L]-m)/sd:null; };
+  const last=a=>a?a[a.length-1]:null;
+  const P=v=>v==null?'-':`<span class="${v>=0?'pos':'neg'}">${v>=0?'+':''}${(v*100).toFixed(0)}%</span>`;
+  const hz=TR_HZ[PERIOD]||[6,12], ml=m=>IT?(m>=12?(m>12?`${m/12} anni`:'1 anno'):(m>1?`${m} mesi`:'1 mese')):(m>=12?`${m/12} year${m>12?'s':''}`:`${m} month${m>1?'s':''}`);
+  const rsiC=v=>v==null?'':v<30?'pos':v>70?'neg':'';
+  const sig=!!ind.signal;
+  let h=`<tr><th class="l" title="${L(`Returns over ${ml(hz[0])} and ${ml(hz[1])}: the horizons follow the period chosen in the chart`,`Rendimenti a ${ml(hz[0])} e ${ml(hz[1])}: gli orizzonti seguono il periodo scelto nel grafico`)}">${L('Trend','Andamento')}</th><th>${esc(ticker)}</th>${t?`<th title="${esc(SEC_NAME[t]||'')}">${t}${sig?`<span class="badge" title="${L(`${t} RSI below ${ind.rsi_in} or ${t} price more than ${-ind.z_in} st.dev. under its 20-day average: the ETF REBOUND entry signal`,`RSI di ${t} sotto ${ind.rsi_in} o prezzo di ${t} più di ${-ind.z_in} deviazioni standard sotto la media a 20 giorni: il segnale d'ingresso di ETF REBOUND`)}">${L('OVERSOLD','IPERVENDUTO')}</span>`:''}</th><th>${L('Difference','Differenza')}</th>`:''}</tr>`;
+  for(const m of hz){ const a=ret(c,m), b=ret(ec,m), d=a!=null&&b!=null?a-b:null;
+    h+=`<tr title="${L(`Price return over ${ml(m)}`,`Rendimento del prezzo a ${ml(m)}`)}"><td class="l">${L(`Return ${ml(m)}`,`Rendimento ${ml(m)}`)}</td><td>${P(a)}</td>${t?`<td>${P(b)}</td><td class="df ${d==null?'':d>=0?'pos':'neg'}">${d==null?'-':`${d>=0?'+':''}${(d*100).toFixed(0)} pt`}</td>`:''}</tr>`; }
+  const rs=last(CH.rsi), re=sec?last(sec.rsi):null;
+  h+=`<tr title="${L('Daily relative strength, Wilder method over the last 14 sessions: below 30 oversold, above 70 overbought','Forza relativa giornaliera, metodo di Wilder sulle ultime 14 sedute: sotto 30 ipervenduto, sopra 70 ipercomprato')}"><td class="l">RSI 14</td><td class="${rsiC(rs)}">${rs==null?'-':rs.toFixed(0)}</td>${t?`<td class="${rsiC(re)}">${re==null?'-':re.toFixed(0)}</td><td></td>`:''}</tr>`;
+  const zs=z(c), ze=sec?z(ec):null, zf=v=>v==null?'-':`${v>=0?'+':''}${v.toFixed(1)} &sigma;`, zC=v=>v!=null&&v<-2.5?'pos':'';
+  h+=`<tr title="${L("Distance of the price from its 20-session average, in standard deviations. For the sector ETF below -2.5 is the oversold signal","Distanza del prezzo dalla media delle ultime 20 sedute, in deviazioni standard. Per l'ETF del settore sotto -2.5 è il segnale di ipervenduto")}"><td class="l">${L('vs 20-day avg','vs media 20 giorni')}</td><td class="${zC(zs)}">${zf(zs)}</td>${t?`<td class="${zC(ze)}">${zf(ze)}</td><td></td>`:''}</tr>`;
+  el.innerHTML=h;
+  // RISK sugli stessi due orizzonti: volatilita' annualizzata dei rendimenti giornalieri e massimo calo da un picco
+  const win=m=>{ const L=c.length-1; let n=Math.round(m*21); if(n>L&&n-L<=12) n=L; return n<=L?c.slice(L-n):null; };
+  const vol=a=>{ if(!a) return null; const r=[]; for(let i=1;i<a.length;i++) r.push(Math.log(a[i]/a[i-1]));
+    const mu=r.reduce((x,y)=>x+y,0)/r.length; return Math.sqrt(r.reduce((x,y)=>x+(y-mu)**2,0)/(r.length-1)*252); };
+  const mdd=a=>{ if(!a) return null; let pk=a[0], m=0; for(const v of a){ pk=Math.max(pk,v); m=Math.min(m,v/pk-1); } return m; };
+  const W=hz.map(win);
+  document.getElementById('rkt').innerHTML=`<tr><th class="l">${L('Risk','Rischio')}</th>${hz.map(m=>`<th>${ml(m)}</th>`).join('')}</tr>`
+    + `<tr title="${L('Annualized volatility of daily returns over the period','Volatilità annualizzata dei rendimenti giornalieri nel periodo')}"><td class="l">${L('Volatility','Volatilità')}</td>${W.map(a=>{const v=vol(a); return `<td>${v==null?'-':(v*100).toFixed(0)+'%'}</td>`;}).join('')}</tr>`
+    + `<tr title="${L('Largest fall from a peak within the period','Il calo più grande da un massimo nel periodo')}"><td class="l">${L('Max drawdown','Calo massimo')}</td>${W.map(a=>{const v=mdd(a); return `<td class="${v<0?'neg':''}">${v==null?'-':(v*100).toFixed(0)+'%'}</td>`;}).join('')}</tr>`;
+}
+// sottotitolo della sezione Prezzo: l'ETF del settore con ticker e nome, appena si sa quale (prices/<tk>.json -> etf)
+function pxSub(etf, sector){
+  const nm = etf ? (SEC_NAME[etf] || secName(sector||'')) : '', w = etf ? ` (${etf}${nm?` &ndash; ${esc(nm)}`:''})` : '';
+  return L(`against the S&amp;P 500 and the sector ETF${w}, rebased to the stock`,`confrontato con l'S&amp;P 500 e l'ETF del settore${w}, riportati al prezzo del titolo`);
+}
+const PERIODS=IT?[[0.25,'1S'],[1,'1M'],[3,'3M'],[6,'6M'],[12,'1A'],[24,'2A']]:[[0.25,'1W'],[1,'1M'],[3,'3M'],[6,'6M'],[12,'1Y'],[24,'2Y']];
+function loadChart(tk){
+  Promise.all([fetch('prices/_dates.json?v='+Date.now()).then(r=>r.json()), fetch(`prices/${tk}.json?v=`+Date.now()).then(r=>r.ok?r.json():null)])
+  .then(([dates,s])=>{
+    if(!s){ document.getElementById('chart').innerHTML=`<div class="chempty">${L('No price history for this ticker.','Nessuno storico dei prezzi per questo titolo.')}</div>`; return; }
+    CH={dates,...s}; FH=s.fhist||[]; SMH=s.smhist||{}; dateBar(); smCard();
+    CH.rsi=rsi14(CH.close);
+    const c=s.close||[], el=document.getElementById('d1');
+    if(el&&c.length>1){ const r=(c[c.length-1]/c[c.length-2]-1)*100, dd=dates.slice(s.i0)[c.length-1];
+      el.className='d1 '+(r>=0?'pos':'neg'); el.textContent=(r>=0?'+':'')+r.toFixed(2)+'%';
+      const n1=document.getElementById('nd1'); if(n1){ n1.className='nd '+(r>=0?'pos':'neg'); n1.textContent=el.textContent; }
+      const a=document.getElementById('asof'); if(a&&dd) a.textContent=L('last session ','ultima seduta ')+dd;
+      const pn2=document.getElementById('pxn'); if(pn2) pn2.textContent='$'+c[c.length-1].toFixed(2); }
+    const kr=document.getElementById('kRsi'); const lr=CH.rsi[CH.rsi.length-1];
+    if(kr&&lr!=null){ kr.textContent=lr.toFixed(0); kr.className='v '+(lr<30?'pos':lr>70?'neg':''); }
+    renderPfbar(); drawChart();
+    const ps=document.getElementById('pxsub'); if(ps&&s.etf&&CUR) ps.innerHTML=pxSub(s.etf, CUR.sector);
+    if(s.etf) fetch(`prices/${s.etf}.json?v=`+Date.now()).then(r=>r.ok?r.json():null).then(e=>{
+      if(!e) return;
+      const al=k=>CH.close.map((_,j)=>{ const q=s.i0+j-e.i0; return q>=0&&q<k.length?k[q]:null; });
+      const bd=band20(e.close, (e.ind&&e.ind.z_in)||-2.5);
+      CH.sec={t:s.etf, close:al(e.close), full:e.close, ind:e.ind||null, rsi:al(rsi14(e.close)), ma:al(bd.map(x=>x[0])), lo:al(bd.map(x=>x[1])), z:al(e.close.map((p,i)=>bd[i][2]?(p-bd[i][0])/bd[i][2]:null)), days:new Set((e.ind&&e.ind.days)||[])};
+      drawChart();
+    }).catch(()=>{});
+  }).catch(()=>{ document.getElementById('chart').innerHTML=`<div class="chempty">${L('Price history unavailable.','Storico dei prezzi non disponibile.')}</div>`; });
+}
+function renderPfbar(){ document.getElementById('pfbar').innerHTML=PERIODS.map(([m,l])=>`<span class="${m===PERIOD?'on':''}" onclick="setPeriod(${m})">${l}</span>`).join(''); }
+function setPeriod(m){ PERIOD=m; SEL={a:null,b:null,dragging:false}; renderPfbar(); drawChart(); }
+function selStart(i,evt){ SEL={a:i,b:i,dragging:true}; evt.preventDefault(); drawChart(); }
+function selMove(i,evt){
+  const {dates:d, close:c}=VIEW; if(!d) return;
+  if(!SEL.dragging){ const os=osoldHtml(d[i]); if(os) showTip(evt,`<b>$${c[i].toFixed(2)}</b> <span class="d">${d[i]}</span><br>${os}`); else showVal(evt,'$'+c[i].toFixed(2),d[i]); return; }
+  if(i!==SEL.b){ SEL.b=i; drawChart(); }
+  const [i0,i1]=SEL.a<SEL.b?[SEL.a,SEL.b]:[SEL.b,SEL.a];
+  if(i0===i1){ showVal(evt,'$'+c[i].toFixed(2),d[i]); return; }
+  const r=(c[i1]/c[i0]-1)*100;
+  const cmp=(a,lab)=>a&&a[i0]&&a[i1]?(()=>{ const x=(a[i1]/a[i0]-1)*100; return `<br>${lab} ${x>=0?'+':''}${x.toFixed(2)}% <span class="d">(${L('stock','titolo')} ${r-x>=0?'+':''}${(r-x).toFixed(1)} pt)</span>`; })():'';
+  showTip(evt, `${esc((ticker||'').toUpperCase())} <b>${r>=0?'+':''}${r.toFixed(2)}%</b>${VIEW.etf?cmp(VIEW.etf,CH.sec.t):''}${VIEW.spy?cmp(VIEW.spy,'S&amp;P 500'):''}
+    <br><span class="d">${d[i0]} &rarr; ${d[i1]} · ${i1-i0} ${L('sessions','sedute')}</span>`);
+}
+document.addEventListener('mouseup',()=>{ if(SEL.dragging){ SEL.dragging=false; if(SEL.a===SEL.b){ SEL={a:null,b:null,dragging:false}; drawChart(); } } });
+
+function drawChart(){
+  renderTrend();
+  const T={price:tok('--c-price'), fill:tok('--c-fill'), spy:tok('--c-spy'), sec:tok('--c-sec'), ma:tok('--c-ma'), grid:tok('--c-grid'),
+    muted:tok('--muted'), text:tok('--text'), pos:tok('--pos'), neg:tok('--neg'), lo:tok('--c-zone-lo'), hi:tok('--c-zone-hi'),
+    surf:tok('--surface'), font:tok('--f-body')};
+  SIGDATA=[];
+  // disegno alla dimensione vera (1 unita' = 1 px): larghezza del riquadro, altezza dallo spazio della finestra, cosi'
+  // titolo, pulsanti e grafico entrano insieme nello schermo (prima 860x424 ingrandito: ~550 px su uno schermo largo)
+  const W=Math.max(320,document.getElementById('chart').clientWidth||860), padL=44, padR=8, padT=14, padB=24, GAP=12;
+  const H=Math.round(Math.min(440,Math.max(300,innerHeight-250))), SH=Math.round(H*.24), PH=H-GAP-SH;
+  const n=Math.max(2,Math.min(CH.close.length,Math.round(PERIOD*21)));
+  const close=CH.close.slice(-n), dates=CH.dates.slice(CH.i0).slice(-n);
+  const spy=CH.spy&&SHOW.spy?CH.spy.slice(-n):null, etf=CH.sec&&SHOW.etf?CH.sec.close.slice(-n):null;
+  VIEW={dates,close,spy,etf};
+  if(close.length<2){ document.getElementById('chart').innerHTML=`<div class="chempty">${L('Not enough data for this period.','Dati insufficienti per questo periodo.')}</div>`; return; }
+  const reb=a=>{ if(!a) return null; const f=a.findIndex(v=>v!=null); if(f<0) return null; const k=close[f]/a[f]; return a.map(v=>v==null?null:v*k); };
+  const spyR=reb(spy), etfR=reb(etf);
+  // media 20 e fascia -2.5 dev.st. dell'ETF, riportate con lo STESSO fattore della linea dell'ETF: moltiplicare per una
+  // costante non cambia la distanza del prezzo dalla media in deviazioni standard, quindi le tacche restano dove la linea esce
+  let ma=null, maLo=null;
+  if(CH.sec&&SHOW.ma){ const ec=CH.sec.close.slice(-n), f=ec.findIndex(v=>v!=null);
+    if(f>=0){ const k=close[f]/ec[f]; ma=CH.sec.ma.slice(-n).map(v=>v==null?null:v*k); maLo=CH.sec.lo.slice(-n).map(v=>v==null?null:v*k); } }
+  const all=[...close,...(spyR||[]),...(etfR||[]),...(ma||[]),...(maLo||[])].filter(v=>v!=null);
+  const mn=Math.min(...all), mx=Math.max(...all), pd=(mx-mn)*0.08||1, lo=mn-pd, hi=mx+pd;
+  const x=i=>padL+(W-padL-padR)*i/(close.length-1);
+  const y=v=>PH-padB-(PH-padT-padB)*(v-lo)/(hi-lo);
+  const txt=(xx,yy,s,anchor,extra)=>`<text x="${xx}" y="${yy}" fill="${T.muted}" font-family="${T.font}" font-size="11.5" text-anchor="${anchor||'start'}" ${extra||''}>${s}</text>`;
+  const pth=(sv,clr,w,dash,yf)=>{ let d='',pen=false; sv.forEach((v,i)=>{ if(v==null){pen=false;return;} d+=(pen?'L':'M')+x(i).toFixed(1)+' '+(yf||y)(v).toFixed(1)+' '; pen=true; });
+    return `<path d="${d}" fill="none" stroke="${clr}" stroke-width="${w}" stroke-dasharray="${dash||''}" stroke-linejoin="round" stroke-linecap="round"/>`; };
+  let grid='';
+  for(let g=0;g<=4;g++){ const v=lo+(hi-lo)*g/4, yy=y(v);
+    grid+=`<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W-padR}" y2="${yy.toFixed(1)}" stroke="${T.grid}" stroke-width="1"/>`+txt(padL-8,(yy+4).toFixed(1),v.toFixed(0),'end'); }
+  const line=close.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+  const area=line+` L${x(close.length-1).toFixed(1)} ${PH-padB} L${padL} ${PH-padB} Z`;
+  let osold='';
+  if(CH.sec&&SHOW.etf&&CH.sec.days.size){ const ind=CH.sec.ind||{};
+    osold=dates.map((d,i)=>CH.sec.days.has(d)?`<rect x="${(x(i)-1.5).toFixed(1)}" y="${PH-padB-6}" width="3" height="6" rx="1" fill="${T.sec}"
+      onmousemove="showTip(evt,osoldHtml('${d}')+'<br><span class=d>${d}</span>')" onmouseleave="hideTip()"/>`:'').join(''); }
+  const first=dates[0], last=dates[dates.length-1], shown=(CH.signals||[]).filter(s=>s.date>=first&&s.date<=last), seen={};
+  const marks=shown.map(s=>{ const i=dates.findIndex(d=>d>=s.date); if(i<0) return '';
+    const c=tok(SIGTOK[s.type]||'--muted'), dup=seen[i]||0; seen[i]=dup+1; const k=SIGDATA.push(s)-1;
+    return `<line x1="${x(i).toFixed(1)}" y1="${padT}" x2="${x(i).toFixed(1)}" y2="${PH-padB}" stroke="${c}" stroke-width="1" opacity=".35" stroke-dasharray="2 3"/>
+      <circle cx="${x(i).toFixed(1)}" cy="${(y(close[i])-dup*11).toFixed(1)}" r="4.5" fill="${c}" stroke="${T.surf}" stroke-width="2" onmousemove="showSig(evt,${k})" onmouseleave="hideTip()"${s.type==='earnings'?` onclick="goRelease('${s.date}')"`:''}/>`; }).join('');
+  const bw=(W-padL-padR)/Math.max(close.length-1,1);
+  const hover=close.map((v,i)=>`<rect class="hv" x="${(x(i)-bw/2).toFixed(1)}" y="${padT}" width="${bw.toFixed(1)}" height="${(PH-padT-padB).toFixed(1)}" fill="transparent"
+      onmousedown="selStart(${i},evt)" onmousemove="selMove(${i},evt)" onmouseleave="hideTip()"/>`).join('');
+  let selBox='';
+  if(SEL.a!=null&&SEL.b!=null&&SEL.a!==SEL.b){ const [i0,i1]=SEL.a<SEL.b?[SEL.a,SEL.b]:[SEL.b,SEL.a], col=close[i1]>=close[i0]?T.pos:T.neg;
+    selBox=`<rect x="${x(i0).toFixed(1)}" y="${padT}" width="${(x(i1)-x(i0)).toFixed(1)}" height="${(PH-padT-padB).toFixed(1)}" fill="${col}" opacity=".08" pointer-events="none"/>`; }
+  const lab=[0,Math.floor(close.length/2),close.length-1].map(i=>txt(x(i).toFixed(1),PH-6,dates[i],i===0?'start':i===close.length-1?'end':'middle')).join('');
+  const chg=(close[close.length-1]/close[0]-1)*100;
+  // RSI 14 sotto, scala propria 0-100
+  const top=PH+GAP, bot=top+SH-6, sy=v=>bot-(bot-top-6)*v/100;
+  const rsOn=SHOW.rsi||!CH.sec, rs=CH.rsi.slice(-n), re=CH.sec&&SHOW.etf&&CH.sec.rsi?CH.sec.rsi.slice(-n):null;
+  const rg=[30,50,70].map(v=>`<line x1="${padL}" y1="${sy(v).toFixed(1)}" x2="${W-padR}" y2="${sy(v).toFixed(1)}" stroke="${T.grid}" stroke-width="1" ${v!==50?'stroke-dasharray="3 3"':''}/>`+txt(padL-8,(sy(v)+4).toFixed(1),v,'end')).join('');
+  const zone=`<rect x="${padL}" y="${sy(30).toFixed(1)}" width="${W-padL-padR}" height="${(sy(0)-sy(30)).toFixed(1)}" fill="${T.lo}"/>
+    <rect x="${padL}" y="${sy(100).toFixed(1)}" width="${W-padL-padR}" height="${(sy(70)-sy(100)).toFixed(1)}" fill="${T.hi}"/>`;
+  const rh=rs.map((v,i)=>`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${top}" width="${bw.toFixed(1)}" height="${SH}" fill="transparent"
+      onmousemove="showVal(evt,'${[re&&re[i]!=null?CH.sec.t+' RSI '+re[i].toFixed(0):'',rsOn&&v!=null?ticker+' RSI '+v.toFixed(0):''].filter(Boolean).join(' · ')||'RSI -'}','${dates[i]}')" onmouseleave="hideTip()"/>`).join('');
+  const lv=rs[rs.length-1], le=re?re[re.length-1]:null;
+  document.getElementById('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" font-family="${T.font}">
+    ${grid}<path d="${area}" fill="${T.fill}"/>
+    ${spyR?pth(spyR,T.spy,1.4,'4 4'):''}${etfR?pth(etfR,T.sec,1.6,'7 4'):''}${ma?pth(ma,T.ma,1.3,'1 3'):''}${maLo?pth(maLo,T.ma,1,'1 4'):''}
+    <path d="${line}" fill="none" stroke="${T.price}" stroke-width="2.2" stroke-linejoin="round"/>
+    ${selBox}${hover}${osold}${marks}${lab}
+    <text x="${W-padR}" y="${padT+6}" fill="${chg>=0?T.pos:T.neg}" font-size="13" font-weight="700" text-anchor="end">${chg>=0?'+':''}${chg.toFixed(1)}% ${L('in','in')} ${PERIODS.find(p=>p[0]===PERIOD)[1]}</text>
+    ${zone}${rg}${re?pth(re,T.sec,1.7,'',sy):''}${rsOn?pth(rs,T.price,1.4,'5 3',sy):''}${rh}
+    ${txt(padL+4,top+12,'RSI 14','start',`fill="${T.text}" font-weight="600"`)}
+    <text x="${W-padR}" y="${top+12}" font-size="11.5" text-anchor="end" font-weight="600">${le==null?'':`<tspan fill="${T.sec}">${CH.sec.t} ${le.toFixed(0)}</tspan>`}${!rsOn||lv==null?'':`<tspan fill="${T.price}">${le==null?'':'  ·  '}${L('stock','titolo')} ${lv.toFixed(0)}</tspan>`}</text>
+  </svg>`;
+  // interruttori = legenda
+  const chip=(k,on,clr,lab,dash)=>`<span class="chip ${on?'':'off'}" ${k?`onclick="toggleShow('${k}')" title="${L('show / hide','mostra / nascondi')}"`:''}><span class="sw" style="background:${dash?`repeating-linear-gradient(90deg,${clr} 0 4px,transparent 4px 7px)`:clr}"></span>${lab}</span>`;
+  document.getElementById('toggles').innerHTML = chip('',true,T.price,L('Price','Prezzo'))
+    + (CH.sec?chip('etf',SHOW.etf,T.sec,L(`${CH.sec.t} sector`,`settore ${CH.sec.t}`),true):'')
+    + (CH.spy?chip('spy',SHOW.spy,T.spy,'S&amp;P 500',true):'')
+    + (CH.sec?chip('ma',SHOW.ma,T.ma,L(`${CH.sec.t} 20-day avg and &minus;${-((CH.sec.ind&&CH.sec.ind.z_in)||-2.5)} &sigma;`,`${CH.sec.t} media 20 giorni e &minus;${-((CH.sec.ind&&CH.sec.ind.z_in)||-2.5)} &sigma;`),true):'')
+    + (CH.sec?chip('rsi',SHOW.rsi,T.price,L('Stock RSI 14','RSI 14 del titolo'),true):'');
+  const tipi=[...new Set(shown.map(s=>s.type))];
+  document.getElementById('chnote').innerHTML = tipi.map(t=>`<span class="k"><span class="dot" style="background:${tok(SIGTOK[t])}"></span>${SIGLAB[t]}</span>`).join('')
+    + (CH.sec&&SHOW.etf&&CH.sec.days.size?`<span class="k"><span class="dot" style="background:${T.sec};border-radius:1px;width:3px;height:9px"></span>${L('sector oversold','settore ipervenduto')}</span>`:'')
+    + `<span style="margin-left:auto">${L('Drag across the chart to measure a return','Trascina sul grafico per misurare un rendimento')}</span>`;
+}
+</script>
+<script src="data_status.js?v=20261217b"></script>
+<script src="tips.js?v=20261218b"></script>
+<script src="trend_badge.js?v=20261218c"></script>
+</body>
+</html>

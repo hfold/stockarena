@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — Memory cycle</title>
+<script src="theme.js?v=20261217b"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="paper.css?v=20261218g">
+<style>
+/* CICLI DEI CHIP (24/12/2026, prova in locale): memorie, storage, chip per l'AI, processori, analogici, macchinari.
+   Tema MEMORY CYCLE della pagina MACRO THEMES (themes.html). Dati da src/export/export_theme_memory.py (web/theme_memory.json): bilanci EDGAR trimestrali dal 2009 + prezzi di fine mese. */
+.lede{font-size:15px;line-height:1.65;color:var(--text2);max-width:980px;margin:4px 0 22px}
+.lede b{color:var(--text);font-weight:600}
+.ctl .lab{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-right:2px}
+.gchip{cursor:pointer;user-select:none}
+.gchip.off{opacity:.45} .gchip.off .sw{background:var(--line) !important}
+.gchip .sw{width:16px;height:4px}
+.mdesc{font-size:13.5px;color:var(--text2);line-height:1.6;margin:2px 0 10px;max-width:980px}
+.qc{margin-bottom:6px} .qc .ttl{font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:600;margin:12px 0 2px}
+/* monitor del ciclo */
+.phase{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:4px 0 14px}
+.phase .pb{font-family:var(--f-num);font-size:30px;font-weight:var(--head-weight);line-height:1.1}
+.phase .pd{font-size:13.5px;color:var(--text2);max-width:760px;line-height:1.55}
+.sigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.sg{border:1px solid var(--line2);border-left:4px solid var(--line);border-radius:var(--radius);padding:9px 12px;background:var(--bg)}
+.sg.ok{border-left-color:var(--pos)} .sg.warn{border-left-color:var(--warn)} .sg.alarm{border-left-color:var(--neg)} .sg.neutral{border-left-color:var(--muted)}
+.sg .h{display:flex;justify-content:space-between;gap:8px;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);font-weight:600}
+.sg .h b{font-size:11px;letter-spacing:.8px} .sg.ok .h b{color:var(--pos)} .sg.warn .h b{color:var(--warn)} .sg.alarm .h b{color:var(--neg)}
+.sg .v{font-family:var(--f-num);font-size:22px;margin:3px 0 2px} .sg .t{font-size:12.5px;color:var(--text2);line-height:1.45}
+.strip{display:flex;gap:1px;margin:6px 0 4px} .strip i{flex:1;height:18px;border-radius:2px;cursor:help}
+.strip.lab{gap:0} .strip.lab span{flex:1;font-size:11px;color:var(--muted)}
+@media(max-width:1000px){ .sigs{grid-template-columns:1fr} }
+.tbl.wrap th{white-space:normal;line-height:1.3;vertical-align:bottom}
+.chnote .sw{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:3px}
+.notes{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:10px;max-width:980px}
+.tbl td.c{text-align:center}
+.crumb{font-size:12.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin-bottom:4px} .crumb a{color:var(--accent);text-decoration:none} .crumb a:hover{text-decoration:underline}
+.cell{display:inline-block;min-width:46px;padding:2px 6px;border-radius:3px}
+.cell.best{font-weight:700;color:var(--text);outline:1px solid var(--text)}
+.rng{position:relative;display:inline-block;width:90px;height:6px;background:var(--surface2);border-radius:3px;vertical-align:middle}
+.rng i{position:absolute;top:-3px;width:3px;height:12px;border-radius:1px;background:var(--text)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.kv{font-size:13.5px;color:var(--text2);line-height:1.7}
+.kv b{color:var(--text);font-weight:600}
+.scroll{overflow-x:auto;scrollbar-color:var(--line) transparent}
+@media(max-width:1000px){ .two{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools"><span id="langsw"></span><button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button></div>
+</div></header>
+<main class="pg">
+  <div class="hd"><div class="id"><div class="crumb" id="crumb"></div><h1 id="h1">Memory cycle</h1><div class="tag" id="tag"></div></div></div>
+  <div id="bar"></div>
+  <div id="content"><div class="none">Loading…</div></div>
+  <div class="footer" id="footer"></div>
+</main>
+<div id="chtip"></div>
+<script src="paper.js?v=20261221a"></script>
+<script>
+$('h1').textContent = L('Memory cycle', 'Ciclo della memoria');
+$('crumb').innerHTML = `<a href="themes.html">Macro themes</a> <span>›</span>`;
+$('tag').innerHTML = L('Where Micron and the memory makers are in their boom-and-bust cycle, what drives the price, and how the other chip groups (storage, AI, CPUs, analog, equipment) move with it. Quarterly reports since 2009',
+  'Dove sono Micron e le memorie nel loro ciclo di boom e crisi, cosa muove il prezzo e come si muovono con loro gli altri chip (storage, AI, processori, analogici, macchinari). Bilanci trimestrali dal 2009');
+$('footer').innerHTML = L('Stock Arena &middot; quarterly reports from SEC EDGAR, month-end prices &middot; context, not financial advice',
+  'Stock Arena &middot; bilanci trimestrali da SEC EDGAR, prezzi di fine mese &middot; contesto, non una consulenza finanziaria');
+
+// colori dei gruppi: ordine fisso, un colore per gruppo (giorno, notte) dai toni del tema
+const GCOL = {mem: ['#b1592f', '#e2966b'], ai: ['#2c6b5e', '#7db8a7'], eq: ['#4d6b9a', '#93acd8'], ana: ['#a8781a', '#d8b35d'],
+              sto: ['#8a4f7d', '#c58fb8'], cpu: ['#8a8272', '#857e72']};
+const night = () => document.documentElement.dataset.mode === 'night';
+const gcol = id => GCOL[id][night() ? 1 : 0];
+const gname = g => IT ? g.it : g.en;
+const f1 = v => v == null ? '–' : (+v).toFixed(1);
+const sg = (v, d = 1) => v == null ? '–' : (v > 0 ? '+' : '') + (+v).toFixed(d);
+const qlab = q => q.replace('Q', IT ? ' T' : ' Q');
+
+let D = null, ON = new Set(['mem', 'ai', 'eq', 'ana']), MET = 'gm', FROM = 'all', MUV = 'one', MUS = new Set(['px', 'rev', 'gm']);
+const METS = () => [
+  ['yoy', L('Revenue growth y/y', 'Crescita ricavi a/a'), '%', L('Revenue against the same quarter a year earlier. Memory swings far more than the rest: +100% in the booms, -50% in the busts.',
+     'Ricavi contro lo stesso trimestre dell\'anno prima. Le memorie oscillano molto piu\' degli altri: +100% nei boom, -50% nelle crisi.')],
+  ['gm', L('Gross margin', 'Margine lordo'), '%', L('What is left of revenue after the cost of making the chips. The cleanest cycle gauge: memory goes from negative to 80%+, NVIDIA and analog stay in a narrow band.',
+     'Quello che resta dei ricavi dopo il costo di produrre i chip. Il termometro piu\' pulito del ciclo: le memorie vanno da negativo a oltre l\'80%, NVIDIA e gli analogici restano in una fascia stretta.')],
+  ['om', L('Operating margin', 'Margine operativo'), '%', L('Margin after research, sales and admin costs: with large fixed costs it moves even more than the gross margin.',
+     'Margine dopo ricerca, vendite e amministrazione: con costi fissi alti si muove ancora piu\' del margine lordo.')],
+  ['inv_days', L('Inventory days', 'Giorni di scorte'), L('days', 'gg'), L('Inventory divided by the quarter\'s cost of goods sold, in days. Rising inventory with slowing revenue is the classic warning before a price cut.',
+     'Scorte divise per il costo del venduto del trimestre, in giorni. Scorte che salgono mentre i ricavi rallentano sono il classico allarme prima del taglio dei prezzi.')],
+  ['capex_rev', L('Capex / revenue (12 months)', 'Investimenti / ricavi (12 mesi)'), '%', L('Spending on plants and machines as a share of revenue. Memory makers raise it in the booms: that capacity arrives 2-3 years later, often in the next bust.',
+     'Spesa in fabbriche e macchinari sui ricavi. I produttori di memorie la alzano nei boom: quella capacita\' arriva 2-3 anni dopo, spesso nella crisi successiva.')],
+  ['price', L('Price (index, log scale)', 'Prezzo (indice, scala log)'), '', L('Equal-weighted price index of the group, 100 at the start of the period, log scale (same distance = same % move).',
+     'Indice di prezzo del gruppo a pesi uguali, 100 all\'inizio del periodo, scala logaritmica (stessa distanza = stessa variazione %).')],
+];
+const FROMS = () => [['all', L('Since 2009', 'Dal 2009')], ['2015', L('Since 2015', 'Dal 2015')], ['2020', L('Since 2020', 'Dal 2020')]];
+
+// ───────────── grafico per trimestri ─────────────
+// series: [{name, col, pts: {q: v}, w, bars}]; o: {qs (asse comune), unit, log, clip:[lo,hi], h, sync, marks:[{q, v, col, tip}], fmt}
+const QC = {};
+function niceStep(raw){ const m = 10 ** Math.floor(Math.log10(raw)), f = raw / m; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * m; }
+function qChart(id, series, o){
+  const el = $(id); if(!el) return;
+  const qs = o.qs, n = qs.length, qi = Object.fromEntries(qs.map((q, i) => [q, i]));
+  const T = {grid: tok('--c-grid'), muted: tok('--muted'), text: tok('--text'), font: tok('--f-body'), surf: tok('--surface')};
+  const W = Math.max(320, el.clientWidth || 900), H = o.h || 300, padL = 52, padR = 12, padT = 10, padB = 24;
+  let vals = series.flatMap(s => qs.map(q => s.pts[q]).filter(v => v != null && isFinite(v)));
+  if(o.stack) vals = qs.map(q => series.reduce((t, s) => t + (s.pts[q] || 0), 0));
+  if(o.log) vals = vals.filter(v => v > 0);
+  if(!vals.length){ el.innerHTML = `<div class="chempty">${L('No data', 'Nessun dato')}</div>`; return; }
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if(o.zero || series.some(s => s.bars)){ lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  if(o.clip){ lo = Math.max(lo, o.clip[0]); hi = Math.min(hi, o.clip[1]); }
+  const clipped = o.clip && vals.some(v => v > o.clip[1] || v < o.clip[0]);
+  const tf = o.log ? Math.log10 : (v => v);
+  let a = tf(lo), b = tf(hi); const pd = (b - a) * 0.06 || 1; a -= o.log ? pd : (lo === 0 ? 0 : pd); b += pd;
+  const x = i => padL + (W - padL - padR) * (n === 1 ? .5 : i / (n - 1));
+  const y = v => { const t = tf(Math.min(Math.max(v, o.log ? 1e-9 : -1e12), 1e12)); return H - padB - (H - padT - padB) * (Math.min(Math.max(t, a), b) - a) / (b - a); };
+  const txt = (xx, yy, s, an) => `<text x="${xx}" y="${yy}" fill="${T.muted}" font-size="11.5" text-anchor="${an || 'start'}">${s}</text>`;
+  const fmt = o.fmt || (v => (Math.abs(v) >= 100 ? Math.round(v) : +v.toFixed(Math.abs(v) < 10 && v % 1 ? 1 : 0)) + (o.unit || ''));
+  let g = '';
+  if(o.log){
+    const t0 = Math.floor(a), t1 = Math.ceil(b);
+    for(let e = t0; e <= t1; e++) for(const m of [1, 2, 5]){ const v = m * 10 ** e, t = Math.log10(v); if(t < a || t > b) continue;
+      const yy = y(v).toFixed(1); g += `<line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="${T.grid}"/>` + txt(padL - 8, +yy + 4, v >= 1000 ? (v / 1000) + 'k' : v, 'end'); }
+  } else {
+    const st = niceStep((b - a) / 6);
+    for(let t = Math.ceil(a / st) * st; t <= b + 1e-9; t += st){ const yy = y(t).toFixed(1), tv = Math.abs(t) < 1e-9 ? 0 : t;
+      g += `<line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="${T.grid}"/>` + txt(padL - 8, +yy + 4, fmt(tv), 'end'); }
+    if(a < 0 && b > 0) g += `<line x1="${padL}" y1="${y(0).toFixed(1)}" x2="${W - padR}" y2="${y(0).toFixed(1)}" stroke="${T.muted}" stroke-width="1"/>`;
+  }
+  // anni sull'asse orizzontale: uno ogni 1-3 anni secondo la larghezza
+  const years = qs.filter(q => q.endsWith('Q1')), every = Math.max(1, Math.ceil(years.length / Math.max(4, Math.floor((W - padL) / 70))));
+  years.forEach((q, k) => { if(k % every) return; const xx = x(qi[q]).toFixed(1);
+    g += `<line x1="${xx}" y1="${H - padB}" x2="${xx}" y2="${H - padB + 4}" stroke="${T.muted}"/>` + txt(xx, H - 6, q.slice(0, 4), 'middle'); });
+  let body = '';
+  for(const bd of (o.bands || [])){ if(qi[bd.q0] == null || qi[bd.q1] == null) continue;
+    const step = (W - padL - padR) / Math.max(1, n - 1), x0 = Math.max(padL, x(qi[bd.q0]) - step / 2), x1 = Math.min(W - padR, x(qi[bd.q1]) + step / 2);
+    body += `<rect x="${x0.toFixed(1)}" y="${padT}" width="${(x1 - x0).toFixed(1)}" height="${H - padT - padB}" fill="${bd.col}" opacity="${night() ? .16 : .12}"/>`; }
+  const bw = Math.max(1.5, (W - padL - padR) / n * 0.62), base = {};
+  for(const s of series){
+    if(s.bars && o.stack){
+      for(const q of qs){ const v = s.pts[q]; if(v == null || v <= 0) continue; const b0 = base[q] || 0, y0 = y(b0), y1 = y(b0 + v); base[q] = b0 + v;
+        body += `<rect x="${(x(qi[q]) - bw / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(.5, y0 - y1 - (bw > 4 ? 1 : 0)).toFixed(1)}" fill="${s.col}" opacity=".9"/>`; }
+      continue;
+    }
+    if(s.bars){
+      const y0 = y(Math.max(a, 0));
+      for(const q of qs){ const v = s.pts[q]; if(v == null) continue; const yy = y(v), h = Math.abs(y0 - yy);
+        body += `<rect x="${(x(qi[q]) - bw / 2).toFixed(1)}" y="${Math.min(yy, y0).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(.5, h).toFixed(1)}" rx="${Math.min(2, bw / 3)}" fill="${s.col}" opacity=".85"/>`; }
+      continue;
+    }
+    let d = '', pen = false;
+    for(const q of qs){ const v = s.pts[q]; if(v == null || !isFinite(v) || (o.log && v <= 0)){ pen = false; continue; }
+      d += (pen ? 'L' : 'M') + x(qi[q]).toFixed(1) + ' ' + y(v).toFixed(1) + ' '; pen = true; }
+    body += `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="${s.w || 2}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  const mk = (o.marks || []).filter(m => qi[m.q] != null).map(m =>
+    `<circle cx="${x(qi[m.q]).toFixed(1)}" cy="${y(m.v).toFixed(1)}" r="5" fill="${m.col}" stroke="${T.surf}" stroke-width="2"/>`).join('');
+  QC[id] = {qs, qi, series, x, y, W, H, padL, padR, padT, padB, o, fmt};
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-family="${T.font}">${g}${body}${mk}
+    <line class="cx" x1="0" x2="0" y1="${padT}" y2="${H - padB}" stroke="${T.muted}" stroke-dasharray="3 3" visibility="hidden"/>
+    <g class="dots"></g>
+    <rect x="${padL}" y="0" width="${W - padL - padR}" height="${H}" fill="transparent" style="cursor:crosshair"
+      onmousemove="qMove('${id}',evt)" onmouseleave="qLeave('${id}')"/></svg>`
+    + (clipped ? `<div class="chnote">${L('Values beyond the scale are cut at the edge: the tooltip shows the real figure.', 'I valori oltre la scala sono tagliati al bordo: il tooltip mostra il dato vero.')}</div>` : '');
+}
+function qMove(id, e){
+  const C = QC[id]; if(!C) return;
+  const r = $(id).querySelector('svg').getBoundingClientRect(), xs = (e.clientX - r.left) / r.width * C.W;
+  const i = Math.max(0, Math.min(C.qs.length - 1, Math.round((xs - C.padL) / (C.W - C.padL - C.padR) * (C.qs.length - 1)))), q = C.qs[i];
+  const ids = C.o.sync ? Object.keys(QC).filter(k => QC[k].o.sync === C.o.sync && $(k)) : [id];
+  let html = `<b>${qlab(q)}</b>`;
+  for(const k of ids){
+    const K = QC[k], svg = $(k).querySelector('svg'), cx = svg.querySelector('.cx'), xx = K.x(K.qi[q]);
+    cx.setAttribute('x1', xx); cx.setAttribute('x2', xx); cx.setAttribute('visibility', 'visible');
+    svg.querySelector('.dots').innerHTML = K.series.filter(s => !s.bars).map(s => { const v = s.pts[q];
+      return v == null || (K.o.log && v <= 0) ? '' : `<circle cx="${xx}" cy="${K.y(v)}" r="3.5" fill="${s.col}" stroke="${tok('--surface')}" stroke-width="1.5"/>`; }).join('');
+    const rows = K.series.map(s => ({s, v: s.pts[q]})).filter(z => z.v != null).sort((p, r2) => K.o.keep ? 0 : r2.v - p.v);
+    html += rows.map(z => `<br>${sw(z.s.col)}${esc(z.s.name)} <b>${z.s.raw ? z.s.tf(z.s.raw[q]) : (K.o.tipfmt || K.fmt)(z.v)}</b>`).join('');
+    if(K.o.bandTip){ const bt = K.o.bandTip(q); if(bt) html += `<br><span class="d">${bt}</span>`; }
+    if(K.o.stack && rows.length) html += `<br><span class="d">${L('total', 'totale')}</span> <b>${(K.o.tipfmt || K.fmt)(rows.reduce((t, z) => t + z.v, 0))}</b>`;
+    if(!rows.length && K.o.sync) html += `<br><span class="d">${esc(K.o.title || '')} –</span>`;
+    for(const m of (K.o.marks || []).filter(m => m.q === q)) html += `<br>${sw(m.col)}${m.tip}`;
+  }
+  tipAt(e, html);
+}
+function qLeave(id){
+  const C = QC[id]; if(!C) return;
+  const ids = C.o.sync ? Object.keys(QC).filter(k => QC[k].o.sync === C.o.sync && $(k)) : [id];
+  for(const k of ids){ const s = $(k).querySelector('svg'); if(s){ s.querySelector('.cx').setAttribute('visibility', 'hidden'); s.querySelector('.dots').innerHTML = ''; } }
+  $('chtip').style.display = 'none';
+}
+
+// ───────────── dati ─────────────
+const ptsOf = (o, key) => { const p = {}; (o.q || []).forEach((q, i) => { if(o[key][i] != null) p[q] = o[key][i]; }); return p; };
+function priceIdx(pr, qs){            // indice di prezzo ribasato a 100 al primo trimestre del periodo
+  const p = {}; pr.q.forEach((q, i) => p[q] = pr.v[i]);
+  const first = qs.find(q => p[q] != null); if(!first) return {};
+  const out = {}; for(const q of qs) if(p[q] != null) out[q] = p[q] / p[first] * 100; return out;
+}
+function allQs(){ const s = new Set(); for(const g of D.groups){ g.q.forEach(q => s.add(q)); g.price.q.forEach(q => s.add(q)); } return [...s].sort(); }
+function periodQs(){ const qs = allQs().filter(q => q <= D.asof); return FROM === 'all' ? qs.filter(q => q >= '2009Q1') : qs.filter(q => q >= FROM + 'Q1'); }
+
+// ───────────── sezioni ─────────────
+function renderCycle(){
+  const M = METS().find(m => m[0] === MET), qs = periodQs();
+  const series = D.groups.filter(g => ON.has(g.id)).map(g => ({name: gname(g), col: gcol(g.id), w: g.id === 'mem' ? 2.6 : 2,
+    pts: MET === 'price' ? priceIdx(g.price, qs) : ptsOf(g, MET)}));
+  const o = {qs, unit: M[2] === '%' ? '%' : (M[2] ? ' ' + M[2] : ''), h: 360, log: MET === 'price'};
+  if(MET === 'yoy') o.clip = [-60, 160];
+  if(MET === 'om') o.clip = [-60, 100];
+  if(MET === 'inv_days') o.clip = [0, 250];
+  if(MET === 'price') o.fmt = v => Math.round(v);
+  o.tipfmt = MET === 'price' ? (v => Math.round(v) + ' (' + sg(v - 100, 0) + '%)') : (v => (MET === 'inv_days' ? Math.round(v) + ' ' + L('days', 'gg') : sg(v) + '%'));
+  if(MET === 'gm' || MET === 'capex_rev') o.tipfmt = v => f1(v) + '%';
+  $('cyc-desc').innerHTML = M[3];
+  qChart('cyc', series, o);
+}
+function cycleHtml(){
+  const chips = D.groups.map(g => `<span class="chip gchip${ON.has(g.id) ? '' : ' off'}" onclick="togG('${g.id}')" data-tip="${attr(g.members.join(', '))}"><span class="sw" style="background:${gcol(g.id)}"></span>${esc(gname(g))}</span>`).join('');
+  const mets = METS().map(m => `<span class="${m[0] === MET ? 'on' : ''}" onclick="setMet('${m[0]}')">${m[1]}</span>`).join('');
+  const fr = FROMS().map(f => `<span class="${f[0] === FROM ? 'on' : ''}" onclick="setFrom('${f[0]}')">${f[1]}</span>`).join('');
+  return `<div class="ctl"><div class="seg">${mets}</div></div>
+    <div class="ctl"><span class="lab">${L('Groups', 'Gruppi')}</span>${chips}<span class="tg"><span class="seg">${fr}</span></span></div>
+    <div class="mdesc" id="cyc-desc"></div><div class="chart" id="cyc"></div>
+    <div class="notes">${L('Groups: sum of the revenue and profits of their companies (growth only on companies present in both years), price = equal-weighted average. Fiscal years are put on calendar quarters (NVIDIA closes in January, Micron at the end of August). Western Digital before the 2025 SanDisk spin-off still includes flash, so storage growth around 2024-25 is distorted.',
+      'Gruppi: somma di ricavi e profitti delle loro aziende (crescita solo su quelle presenti in entrambi gli anni), prezzo = media a pesi uguali. Gli esercizi sono riportati ai trimestri di calendario (NVIDIA chiude a gennaio, Micron a fine agosto). Western Digital prima della separazione di SanDisk (2025) include ancora la flash: la crescita dello storage intorno al 2024-25 e\' distorta.')}</div>`;
+}
+function togG(id){ if(ON.has(id)){ if(ON.size > 1) ON.delete(id); } else ON.add(id); render(); }
+function setMet(m){ MET = m; render(); }
+function setFrom(f){ FROM = f; render(); }
+function setMuv(v){ MUV = v; render(); }
+function togMu(k){ if(MUS.has(k)){ if(MUS.size > 1) MUS.delete(k); } else MUS.add(k); renderMem(); }
+
+function memHtml(){
+  const T = D.mu_turns, S = T.summary;
+  const kindL = k => k === 'peak' ? L('Price high', 'Massimo del prezzo') : L('Price low', 'Minimo del prezzo');
+  const arrow = (v, up, dn, d = 0) => v == null ? '' : ` <span class="${v > 0 ? up : v < 0 ? dn : 'muted'}" style="font-size:12px">(${sg(v, d)})</span>`;
+  const rows = T.turns.slice().reverse().map(t => `<tr><td class="l"><span class="act ${t.kind === 'peak' ? 'sell' : 'buy'}" style="margin-right:8px">${t.kind === 'peak' ? 'MAX' : 'MIN'}</span>${t.month}</td>
+    <td class="${sgnc(t.move)}" data-tip="${attr(L(`to the next turn (${t.move_to})`, `fino alla svolta dopo (${t.move_to})`) + (t.open ? L(' · still going', ' · ancora in corso') : ''))}">${sg(t.move, 0)}%${t.open ? '*' : ''}</td>
+    <td class="d">${qlab(t.q)}</td>
+    <td>${f1(t.gm)}%${arrow(t.gm_d1, 'pos', 'neg', 1)}</td>
+    <td>${t.yoy == null ? '–' : sg(t.yoy, 0) + '%'}${arrow(t.yoy_d1, 'pos', 'neg')}</td>
+    <td class="${t.inv_d4 > 0 ? 'neg' : t.inv_d4 < 0 ? 'pos' : ''}">${t.inv_d4 == null ? '–' : sg(t.inv_d4, 0)}</td>
+    <td>${t.hyper == null ? '–' : sg(t.hyper, 0) + '%'}${arrow(t.hyper_acc, 'pos', 'neg')}</td>
+    <td>${t.pe == null ? L('loss', 'perdita') : t.pe.toFixed(1)}</td></tr>`).join('');
+  const fr = (k, key) => { const x = S[k][key]; return `<b>${x.yes}/${x.n}</b>`; };
+  return `<div class="mdesc">${L('Micron is the only pure memory maker in the S&P 500 (DRAM and NAND). The dots on the price mark its highs (red) and lows (green), every move of 35% or more since 2009.',
+      'Micron e\' l\'unico produttore puro di memorie nell\'S&P 500 (DRAM e NAND). I pallini sul prezzo segnano i massimi (rosso) e i minimi (verde), ogni movimento di almeno il 35% dal 2009.')}</div>
+    <div class="ctl"><div class="seg">${[['one', L('Together', 'Insieme')], ['sep', L('Separate', 'Separati')]].map(v => `<span class="${v[0] === MUV ? 'on' : ''}" onclick="setMuv('${v[0]}')">${v[1]}</span>`).join('')}</div></div>
+    ${MUV === 'one' ? `<div class="qc"><div class="ttl">${L('Price, revenue, gross margin and P/E of Micron, each from its low (0) to its high (100) in the period', 'Prezzo, ricavi, margine lordo e P/E di Micron, ciascuno dal suo minimo (0) al suo massimo (100) nel periodo')}</div><div class="chart" id="mu-one"></div>
+      <div class="chnote" id="mu-leg"></div>
+      <div class="notes">${L('One scale for four different measures: each line goes from its own lowest value in the period (0) to its highest (100); price and revenue on a log scale, P/E cut at 40. The tooltip shows the real values; click the legend items to switch lines on or off (P/E is off: it jumps around near losses). The background colour is the phase of the cycle month by month, with the same rule as the monitor.', 'Una sola scala per quattro misure diverse: ogni linea va dal suo valore piu\' basso nel periodo (0) al piu\' alto (100); prezzo e ricavi su scala log, P/E tagliato a 40. Il tooltip mostra i valori veri; clicca sulle voci della legenda per accendere o spegnere le linee (il P/E e\' spento: vicino alle perdite salta molto). Il colore di sfondo e\' la fase del ciclo mese per mese, con la stessa regola del monitor.')}</div></div>`
+    : `<div class="qc"><div class="ttl">${L('Price (log scale, 100 = start)', 'Prezzo (scala log, 100 = inizio)')}</div><div class="chart" id="mu-px"></div></div>
+    <div class="qc"><div class="ttl">${L('Quarterly revenue, $ bn', 'Ricavi del trimestre, mld $')}</div><div class="chart" id="mu-rev"></div></div>
+    <div class="qc"><div class="ttl">${L('Gross margin', 'Margine lordo')}</div><div class="chart" id="mu-gm"></div></div>
+    <div class="qc"><div class="ttl">${L('P/E on the last 12 months (empty = losses)', 'P/E sugli ultimi 12 mesi (vuoto = in perdita)')}</div><div class="chart" id="mu-pe"></div></div>`}
+    <div style="margin-top:18px">
+      <div class="ttl" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px">${L('Price turns and what the reports said at that moment', 'Svolte del prezzo e cosa dicevano i bilanci in quel momento')}</div>
+      <div class="kv" style="max-width:980px;margin-bottom:10px">${L(`At the <b>price lows</b> the reports were getting worse: revenue growth slowing ${fr('trough', 'rev_slow')}, margin falling ${S.trough.gm_up.n - S.trough.gm_up.yes}/${S.trough.gm_up.n}, inventory rising ${fr('trough', 'inv_up')}. At the <b>price highs</b> they were mixed: margin still rising ${fr('peak', 'gm_up')}, revenue slowing ${fr('peak', 'rev_slow')}, hyperscaler capex slowing ${fr('peak', 'hyper_slow')}. The price turns before the reports do: at the bottom it rises on bad reports, at the top it falls while they are still good or mixed.`,
+          `Ai <b>minimi del prezzo</b> i bilanci stavano peggiorando: crescita dei ricavi in rallentamento ${fr('trough', 'rev_slow')}, margine in calo ${S.trough.gm_up.n - S.trough.gm_up.yes}/${S.trough.gm_up.n}, scorte in salita ${fr('trough', 'inv_up')}. Ai <b>massimi</b> erano misti: margine ancora in salita ${fr('peak', 'gm_up')}, ricavi in rallentamento ${fr('peak', 'rev_slow')}, investimenti hyperscaler in rallentamento ${fr('peak', 'hyper_slow')}. Il prezzo gira prima dei bilanci: sul fondo sale coi bilanci brutti, in cima scende mentre sono ancora buoni o misti.`)}</div>
+      <div class="scroll"><table class="tbl nostick wrap"><thead><tr><th class="l">${L('Price turn', 'Svolta del prezzo')}</th><th>${L('Then', 'Poi')}</th><th>${L('Last report', 'Ultimo bilancio')}</th><th>${L('Gross margin (vs q. before)', 'Margine lordo (vs trim. prima)')}</th>
+        <th>${L('Revenue y/y (vs q. before)', 'Ricavi a/a (vs trim. prima)')}</th><th>${L('Inventory, days in 1 y', 'Scorte, giorni in 1 anno')}</th><th>${L('Hyperscaler capex y/y (vs 2 q. before)', 'Invest. hyperscaler a/a (vs 2 trim. prima)')}</th><th>P/E</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="notes">${L('Last report = the latest quarter closed at least two months before the turn, so already published. * = move still going.', 'Ultimo bilancio = l\'ultimo trimestre chiuso almeno due mesi prima della svolta, quindi gia\' pubblicato. * = movimento ancora in corso.')}</div>
+    </div>`;
+}
+function renderMem(){
+  const mu = D.companies.find(c => c.tk === 'MU');
+  const qs = periodQs(), cm = gcol('mem');
+  const px = priceIdx(mu.price, qs), gm = ptsOf(mu, 'gm');
+  const mq = m => { const [y, mm] = m.split('-').map(Number); return `${y}Q${Math.ceil(mm / 3)}`; };
+  const marks = D.mu_turns.turns.map(t => ({q: mq(t.month), t})).filter(z => px[z.q] != null).map(z => ({q: z.q, v: px[z.q], col: z.t.kind === 'peak' ? tok('--neg') : tok('--pos'),
+    tip: (z.t.kind === 'peak' ? L('price high ', 'massimo del prezzo ') : L('price low ', 'minimo del prezzo ')) + z.t.month + ', ' + L('then ', 'poi ') + sg(z.t.move, 0) + '%'}));
+  const pe = {}; D.mu_pe.forEach(r => { if(r.pe != null) pe[r.q] = r.pe; });
+  if(MUV === 'one'){
+    const rev = ptsOf(mu, 'rev');
+    const norm = (pts, log, cap) => { const t = v => log ? Math.log10(v) : Math.min(v, cap || 1e12); const ks = qs.filter(q => pts[q] != null && (!log || pts[q] > 0));
+      if(!ks.length) return {}; const vs = ks.map(q => t(pts[q])), lo = Math.min(...vs), hi = Math.max(...vs);
+      return Object.fromEntries(ks.map(q => [q, hi > lo ? (t(pts[q]) - lo) / (hi - lo) * 100 : 50])); };
+    const ser = [
+      {k: 'px', name: L('Price', 'Prezzo'), col: tok('--text'), w: 2.6, pts: norm(px, true), raw: px, tf: v => Math.round(v) + ' (' + L('100 = start', '100 = inizio') + ')'},
+      {k: 'rev', name: L('Revenue', 'Ricavi'), col: gcol('mem'), pts: norm(rev, true), raw: rev, tf: v => '$' + v.toFixed(2) + (IT ? ' mld' : ' bn')},
+      {k: 'gm', name: L('Gross margin', 'Margine lordo'), col: tok('--c-price'), pts: norm(gm), raw: gm, tf: v => f1(v) + '%'},
+      {k: 'pe', name: 'P/E', col: tok('--c-ma'), w: 1.6, dash: '4 3', pts: norm(pe, false, 40), raw: pe, tf: v => v.toFixed(1)},
+    ];
+    // fase del ciclo per trimestre: quella dell'ultimo mese del trimestre
+    const phq = {}; D.monitor.history.forEach(h => { const [y, mm] = h.m.split('-').map(Number); phq[`${y}Q${Math.ceil(mm / 3)}`] = h.phase; });
+    const bands = []; qs.forEach(q => { const ph = phq[q]; if(!ph || !PH()[ph]) return; const last = bands[bands.length - 1];
+      if(last && last.ph === ph && qs.indexOf(last.q1) === qs.indexOf(q) - 1) last.q1 = q; else bands.push({ph, q0: q, q1: q, col: tok(PH()[ph][1])}); });
+    const pmarks = MUS.has('px') ? marks.map(m => ({...m, v: ser[0].pts[m.q]})).filter(m => m.v != null) : [];
+    qChart('mu-one', ser.filter(x => MUS.has(x.k)), {qs, h: 380, clip: [0, 100], fmt: v => Math.round(v), marks: pmarks, bands, keep: true,
+      bandTip: q => phq[q] && PH()[phq[q]] ? L('phase: ', 'fase: ') + PH()[phq[q]][0] : ''});
+    const sws = c => `<span class="sw" style="background:${c}"></span>`;
+    $('mu-leg').innerHTML = ser.map(x => `<span class="chip gchip${MUS.has(x.k) ? '' : ' off'}" onclick="togMu('${x.k}')" style="cursor:pointer">${sws(x.col)}${x.name}</span>`).join('')
+      + ['bottom', 'mid', 'mature', 'euphoria'].map(k => `<span><span class="sw" style="height:10px;width:10px;background:var(${PH()[k][1]});opacity:.35"></span>${PH()[k][0]}</span>`).join('');
+    return;
+  }
+  qChart('mu-px', [{name: L('Price', 'Prezzo'), col: cm, pts: px}], {qs, log: true, h: 190, sync: 'mu', fmt: v => Math.round(v), tipfmt: v => Math.round(v), marks});
+  qChart('mu-rev', [{name: L('Revenue', 'Ricavi'), col: cm, pts: ptsOf(mu, 'rev'), bars: true}], {qs, h: 150, sync: 'mu', fmt: v => v.toFixed(v < 10 && v % 1 ? 1 : 0), tipfmt: v => '$' + v.toFixed(2) + (IT ? ' mld' : ' bn')});
+  qChart('mu-gm', [{name: L('Gross margin', 'Margine lordo'), col: cm, pts: gm}], {qs, h: 170, sync: 'mu', unit: '%', tipfmt: v => f1(v) + '%'});
+  qChart('mu-pe', [{name: 'P/E', col: cm, pts: pe}], {qs, h: 150, sync: 'mu', clip: [0, 80], tipfmt: v => v.toFixed(1)});
+}
+
+// ───────────── monitor del ciclo delle memorie ─────────────
+const PH = () => ({
+  bottom: [L('Cycle bottom', 'Fondo del ciclo'), '--c-ma', L('Micron gross margin in the lowest 30% of its 10-year range: the reports are bad, and historically this was the best moment to buy, because the price turns before the margins.', 'Margine lordo di Micron nel 30% piu\' basso del suo intervallo dei 10 anni: i bilanci sono brutti, e storicamente e\' stato il momento migliore per comprare, perche\' il prezzo gira prima dei margini.')],
+  mid: [L('Mid-cycle', 'Meta\' ciclo'), '--c-price', L('Gross margin in the middle of its 10-year range, going up or down: the next year was usually positive but in line with the other chips.', 'Margine lordo nella fascia centrale dei suoi 10 anni, in salita o in discesa: l\'anno dopo e\' stato di solito positivo, ma in linea con gli altri chip.')],
+  mature: [L('Top margins', 'Margini al top'), '--warn', L('Gross margin in the top 30% of its 10-year range, but the price rose less than 30% in a year: still positive more often than not, mostly behind the other chips.', 'Margine lordo nel 30% piu\' alto dei suoi 10 anni, ma il prezzo e\' salito meno del 30% in un anno: ancora positivo piu\' spesso che no, quasi sempre dietro agli altri chip.')],
+  euphoria: [L('Euphoria', 'Euforia'), '--neg', L('Gross margin in the top 30% of its 10-year range and the price up more than 30% in a year: investors already know the margins are at a record and have paid for it. In the past months in this phase, Micron was lower a year later in 20 cases out of 31 (2014, 2017-18, 2021); the exception was autumn 2025, when the AI boom pushed it much higher.', 'Margine lordo nel 30% piu\' alto dei suoi 10 anni e prezzo salito di oltre il 30% in un anno: il mercato sa gia\' che i margini sono record e l\'ha gia\' pagato. Nei mesi passati in questa fase, un anno dopo Micron era piu\' bassa in 20 casi su 31 (2014, 2017-18, 2021); l\'eccezione e\' l\'autunno 2025, quando il boom dell\'AI l\'ha spinta molto piu\' in alto.')],
+});
+const STL = s => ({ok: L('OK', 'OK'), warn: L('WATCH', 'ATTENZIONE'), alarm: L('ALARM', 'ALLARME'), neutral: L('NEUTRAL', 'NEUTRO')})[s] || s;
+function monitorHtml(){
+  const M = D.monitor, S = M.signals, ph = PH()[M.phase] || ['–', '--muted', ''];
+  const card = (key, title, val, txt, rule) => { const x = S[key]; if(!x) return '';
+    return `<div class="sg ${x.state}" data-tip="${attr(rule)}"><div class="h">${title}<b>${STL(x.state)}</b></div><div class="v">${val}</div><div class="t">${txt}</div></div>`; };
+  const c = S.capex, m = S.margin, iv = S.inventory, cp = S.capacity, pe = S.pe, pr = S.price;
+  const cards = [
+    c && card('capex', L('1 · Hyperscaler capex', '1 · Investimenti hyperscaler'), `${sg(c.v, 0)}%`,
+      L(`growth over 12 months to ${qlab(c.q)}; ${sg(c.d1)} pt on the quarter before, ${sg(c.d2)} pt the one before that`, `crescita sui 12 mesi al ${qlab(c.q)}; ${sg(c.d1)} punti sul trimestre prima, ${sg(c.d2)} su quello ancora prima`),
+      L('Alarm: growth down two quarters in a row or 15+ points below its 2-year high. Watch: down one quarter.', 'Allarme: crescita in calo due trimestri di fila o 15+ punti sotto il massimo dei 2 anni. Attenzione: in calo un trimestre.')),
+    m && card('margin', L('2 · Micron gross margin', '2 · Margine lordo Micron'), `${f1(m.v)}%`,
+      L(`${sg(m.off_peak)} pt from the 4-quarter high, ${sg(m.d1)} pt on the quarter before`, `${sg(m.off_peak)} punti dal massimo dei 4 trimestri, ${sg(m.d1)} sul trimestre prima`),
+      L('Alarm: 3+ points below the 4-quarter high, or down two quarters in a row. Watch: down on the quarter.', 'Allarme: 3+ punti sotto il massimo dei 4 trimestri, o in calo due trimestri di fila. Attenzione: in calo sul trimestre.')),
+    iv && card('inventory', L('3 · Inventory', '3 · Scorte'), `${iv.v} ${L('days', 'gg')}`,
+      L(`${sg(iv.d4, 0)} days in a year; revenue growth ${iv.slowing ? 'slowing' : 'not slowing'}`, `${sg(iv.d4, 0)} giorni in un anno; crescita dei ricavi ${iv.slowing ? 'in rallentamento' : 'non in rallentamento'}`),
+      L('Alarm: 15+ more days in a year with revenue growth slowing. Watch: one of the two.', 'Allarme: 15+ giorni in piu\' in un anno con la crescita dei ricavi in rallentamento. Attenzione: una delle due.')),
+    cp && card('capacity', L('4 · Future capacity', '4 · Capacita\' futura'), `${f1(cp.v)}%`,
+      L(`Micron capex on revenue (12 months), higher than ${Math.round(cp.pct * 100)}% of its quarters since 2009`, `investimenti di Micron sui ricavi (12 mesi), sopra il ${Math.round(cp.pct * 100)}% dei suoi trimestri dal 2009`),
+      L('Alarm: in the top 20% of its history (supply arriving in 2-3 years). Watch: top 40%.', 'Allarme: nel 20% piu\' alto della sua storia (offerta in arrivo fra 2-3 anni). Attenzione: 40% piu\' alto.')),
+    pe && card('pe', L('5 · P/E in the cycle', '5 · P/E nel ciclo'), pe.v == null ? L('loss', 'perdita') : pe.v.toFixed(1),
+      pe.read === 'late' ? L('low P/E with record margins: late cycle', 'P/E basso con margini record: fine ciclo') : pe.read === 'early' ? L('high or no P/E with low margins: early cycle', 'P/E alto o assente con margini bassi: inizio ciclo')
+        : L(`lower than ${Math.round((1 - pe.pct) * 100)}% of its quarters since 2009`, `sotto il ${Math.round((1 - pe.pct) * 100)}% dei suoi trimestri dal 2009`),
+      L('Alarm: P/E in the bottom 20% of its history with the gross margin in the top 20% of its 10-year range. OK: P/E in the top 20% or losses, with margins low.', 'Allarme: P/E nel 20% piu\' basso della sua storia col margine lordo nel 20% piu\' alto dei 10 anni. OK: P/E nel 20% piu\' alto o in perdita, coi margini bassi.')),
+    pr && card('price', L('6 · Price trend (info)', '6 · Trend del prezzo (info)'), `${sg(pr.dd)}%`,
+      (pr.read === 'pullback' ? L('a pullback: 20%+ off the 12-month high and below the 200-day average. ', 'uno storno: 20%+ sotto il massimo a 12 mesi e sotto la media a 200 sedute. ') : '')
+      + L(`${sg(pr.ma)}% vs the 200-day average${pr.rel3m_smh != null ? `; ${sg(pr.rel3m_smh)}% vs semiconductors (SMH) in 3 months` : ''}`, `${sg(pr.ma)}% dalla media a 200 sedute${pr.rel3m_smh != null ? `; ${sg(pr.rel3m_smh)}% contro i semiconduttori (SMH) in 3 mesi` : ''}`),
+      L('Information only, not an alarm: for chips a 20% pullback below the average was followed by better years, not worse (Micron since 2009: median +39% over the next 12 months, 86% positive, against +34% and 69% for all months).',
+        'Solo informativo, non un allarme: per i chip uno storno del 20% sotto la media e\' stato seguito da anni migliori, non peggiori (Micron dal 2009: mediana +39% nei 12 mesi dopo, 86% positivi, contro +34% e 69% di tutti i mesi).')),
+  ].join('');
+  const H = M.history, order = ['bottom', 'mid', 'mature', 'euphoria'];
+  const strip = H.map(h => { const p = PH()[h.phase]; return `<i style="background:${p ? `var(${p[1]})` : 'var(--surface2)'};opacity:${p ? .8 : .4}" data-tip="${attr(h.m + ': ' + (p ? p[0] : '–') + ' · ' + L('margin at ', 'margine al ') + Math.round((h.pos || 0) * 100) + '% ' + L('of its range, price ', 'del suo intervallo, prezzo ') + sg(h.past12, 0) + '% ' + L('in 12 months', 'in 12 mesi') + (h.fwd != null ? ' · ' + L('the following year ', 'l\'anno dopo ') + sg(h.fwd, 0) + '% (' + sg(h.xs, 0) + ' ' + L('vs chips', 'sui chip') + ')' : ''))}"></i>`; }).join('');
+  const yrs = H.map(h => `<span>${h.m.endsWith('-01') && +h.m.slice(0, 4) % 2 === 0 ? h.m.slice(0, 4) : ''}</span>`).join('');
+  const st = M.phase_stats, all = st.all || {};
+  const rows = order.filter(k => st[k]).map(k => { const x = st[k], p = PH()[k];
+    return `<tr${k === M.phase ? ' style="font-weight:600"' : ''}><td class="l"><span class="sw" style="display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:8px;vertical-align:-1px;background:var(${p[1]});opacity:.8"></span>${p[0]}${k === M.phase ? ' · ' + L('today', 'oggi') : ''}</td><td>${x.n}</td><td>${x.episodes}</td><td class="${sgnc(x.med)}">${sg(x.med, 0)}%</td><td>${x.pos}%</td><td class="${sgnc(x.xs_med)}">${sg(x.xs_med, 0)}</td><td>${x.xs_pos}%</td></tr>`; }).join('')
+    + `<tr class="tot"><td class="l">${L('All months', 'Tutti i mesi')}</td><td>${all.n}</td><td></td><td>${sg(all.med, 0)}%</td><td>${all.pos}%</td><td>${sg(all.xs_med, 0)}</td><td>${all.xs_pos}%</td></tr>`;
+  return `<div class="phase"><div><div class="muted" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase">${L('Memory cycle phase', 'Fase del ciclo della memoria')}</div>
+      <div class="pb" style="color:var(${ph[1]})">${ph[0]}</div></div><div class="pd">${ph[2]}<br>${M.pos != null ? L(`Today: margin at ${Math.round(M.pos * 100)}% of its 10-year range, price ${sg(M.past12, 0)}% in 12 months${S.price ? ` and ${sg(S.price.dd, 0)}% from its 12-month high` : ''}.`, `Oggi: margine al ${Math.round(M.pos * 100)}% del suo intervallo dei 10 anni, prezzo ${sg(M.past12, 0)}% in 12 mesi${S.price ? ` e ${sg(S.price.dd, 0)}% dal massimo dei 12 mesi` : ''}.`) + ' ' : ''}<span class="muted">${L(`Reports up to ${qlab(M.asof_q)} (hyperscalers ${qlab(M.hyper_q)}), price at ${M.asof_price}. The six cards below are context, not part of the phase rule; hover one for its rule.`, `Bilanci fino al ${qlab(M.asof_q)} (hyperscaler ${qlab(M.hyper_q)}), prezzo al ${M.asof_price}. I sei riquadri sotto sono contesto, non entrano nella regola della fase; passa sopra uno per la sua regola.`)}</span></div></div>
+    <div class="sigs">${cards}</div>
+    <div class="two"><div><div class="ttl" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:600">${L('Phase month by month since 2012 (same rule, only reports already out)', 'Fase mese per mese dal 2012 (stessa regola, solo bilanci gia\' usciti)')}</div>
+        <div class="strip">${strip}</div><div class="strip lab">${yrs}</div>
+        <div class="chnote">${order.map(k => `<span><span class="sw" style="height:10px;width:10px;background:var(${PH()[k][1]});opacity:.8"></span>${PH()[k][0]}</span>`).join('')}</div></div>
+      <div><div class="ttl" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:600">${L('Micron over the following 12 months, by phase', 'Micron nei 12 mesi dopo, per fase')}</div>
+        <table class="tbl nostick wrap"><thead><tr><th class="l">${L('Phase', 'Fase')}</th><th>${L('Months', 'Mesi')}</th><th>${L('Episodes', 'Episodi')}</th><th>${L('Median', 'Mediana')}</th><th>${L('Positive', 'Positivi')}</th><th>${L('Vs chips, median pt', 'Sui chip, mediana punti')}</th><th>${L('Beat chips', 'Batte i chip')}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="notes">${L('The phase uses two numbers: where Micron\'s gross margin sits in its range of the last 10 years (only reports already published, about two months after the quarter) and the price change over the last 12 months. Chips = the 21 chip stocks of this page with equal weights: it removes the drift of a sector that went up a lot. The rule was chosen in December 2026 looking at this history, after a first version based on alarms gave positive years in every phase; the order of the phases holds with other thresholds (margin 20-35% / 60-80%, price 0-50%) and on the years up to 2023 alone, but there are only 3-4 episodes per phase. Today\'s case is new: in the past the euphoria phase never came with the price already 20% below its high.',
+      'La fase usa due numeri: dove sta il margine lordo di Micron nel suo intervallo degli ultimi 10 anni (solo bilanci gia\' pubblicati, circa due mesi dopo il trimestre) e la variazione del prezzo negli ultimi 12 mesi. Chip = i 21 titoli di chip di questa pagina a pesi uguali: toglie la deriva di un settore salito molto. La regola e\' stata scelta a dicembre 2026 guardando questa storia, dopo una prima versione basata sugli allarmi che dava anni positivi in ogni fase; l\'ordine delle fasi regge con altre soglie (margine 20-35% / 60-80%, prezzo 0-50%) e sui soli anni fino al 2023, ma gli episodi sono 3-4 per fase. Il caso di oggi e\' nuovo: in passato la fase di euforia non e\' mai arrivata col prezzo gia\' sceso del 20% dal massimo.')}</div>`;
+}
+
+// ───────────── domanda: investimenti degli hyperscaler ─────────────
+const HCOL = {MSFT: ['#4d6b9a', '#93acd8'], GOOGL: ['#2c6b5e', '#7db8a7'], AMZN: ['#a8781a', '#d8b35d'], META: ['#8a4f7d', '#c58fb8'], ORCL: ['#b1592f', '#e2966b']};
+const hcol = tk => HCOL[tk][night() ? 1 : 0];
+function demandHtml(){
+  const h = D.hyper, n = h.q.length - 1, mem = h.lead.find(l => l.id === 'mem');
+  const K = [0, 1, 2, 3, 4], gn = id => gname(D.groups.find(g => g.id === id));
+  const row = (l, key) => `<tr><td class="l"><span class="sw" style="display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:8px;vertical-align:3px;background:${gcol(l.id)}"></span>${esc(gn(l.id))}</td>`
+    + K.map(k => `<td class="c"><span class="cell" style="background:${corrBg(l[key][k])}">${l[key][k] == null ? '–' : l[key][k].toFixed(2)}</span></td>`).join('') + '</tr>';
+  const head = `<tr><th class="l">${L('Group', 'Gruppo')}</th>${K.map(k => `<th style="text-align:center">${k === 0 ? L('same q.', 'stesso trim.') : '+' + k}</th>`).join('')}</tr>`;
+  return `<div class="mdesc">${L('Cash spent on buildings, data centers and machines by the five big buyers of AI chips (Microsoft, Alphabet, Amazon, Meta, Oracle), from their quarterly reports. It is the closest public gauge of demand for GPUs and HBM memory.',
+      'Cassa spesa in edifici, data center e macchine dai cinque grandi compratori di chip per l\'AI (Microsoft, Alphabet, Amazon, Meta, Oracle), dai loro bilanci trimestrali. E\' il termometro pubblico piu\' vicino alla domanda di GPU e di memorie HBM.')}</div>
+    <div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="tile"><div class="muted" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase">${L('Last 12 months', 'Ultimi 12 mesi')}</div><div class="big">$${Math.round(h.ttm[n])}<small>${L('bn', 'mld')}</small></div><div class="ln">${L('up to', 'fino al')} ${qlab(h.q[n])}</div></div>
+      <div class="tile"><div class="muted" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase">${L('Growth y/y', 'Crescita a/a')}</div><div class="big ${sgnc(h.yoy[n])}">${sg(h.yoy[n], 0)}%</div><div class="ln">${L('a year earlier', 'un anno prima')} ${sg(h.yoy[n - 4], 0)}%</div></div>
+      <div class="tile"><div class="muted" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase">${L('On their revenue', 'Sui loro ricavi')}</div><div class="big">${f1(h.capex_rev[n])}%</div><div class="ln">${L('a year earlier', 'un anno prima')} ${f1(h.capex_rev[n - 4])}%, ${L('in 2019', 'nel 2019')} ${f1(h.capex_rev[h.q.indexOf('2019Q4')])}%</div></div>
+    </div>
+    <div class="qc"><div class="ttl">${L('Quarterly capex, $ bn', 'Investimenti del trimestre, mld $')}</div><div class="chart" id="hy-q"></div>
+      <div class="chnote">${Object.keys(h.per).map(tk => `<span>${sw(hcol(tk))}${esc(h.names[tk])}</span>`).join('')}</div></div>
+    <div class="qc"><div class="ttl">${L('Growth y/y: hyperscaler capex (12 months) against chip revenue', 'Crescita a/a: investimenti degli hyperscaler (12 mesi) contro ricavi dei chip')}</div><div class="chart" id="hy-g"></div>
+      <div class="chnote" id="hy-gl"></div></div>
+    <div class="two" style="margin-top:16px">
+      <div><div class="ttl" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px">${L('Capex growth vs chip revenue growth k quarters later', 'Crescita investimenti contro crescita ricavi dei chip k trimestri dopo')}</div>
+        <div class="scroll"><table class="tbl nostick"><thead>${head}</thead><tbody>${h.lead.map(l => row(l, 'rev')).join('')}</tbody></table></div></div>
+      <div><div class="ttl" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px">${L('Capex growth vs chip price over the next 12 months', 'Crescita investimenti contro prezzo dei chip nei 12 mesi dopo')}</div>
+        <div class="scroll"><table class="tbl nostick"><thead>${head}</thead><tbody>${h.lead.map(l => row(l, 'price')).join('')}</tbody></table></div></div>
+    </div>
+    <div class="notes">${L(`Price: the 12-month change ending k+1 quarters after the capex quarter (the reports come out in the following quarter). Memory is the group that follows hyperscaler capex most closely (${mem.rev[0].toFixed(2)} on revenue in the same quarter, ${mem.price[3].toFixed(2)} on the price over the following year). But the link is recent: on the quarters up to 2023 the same price correlation is only ${mem.pre2024.price3 != null ? mem.pre2024.price3.toFixed(2) : '–'}, because memory demand then came mostly from PCs and phones. AI chips and equipment show no link: NVIDIA is driven by its own launches, equipment by the chipmakers' own spending.`,
+      `Prezzo: variazione sui 12 mesi che finisce k+1 trimestri dopo il trimestre degli investimenti (i bilanci escono nel trimestre dopo). Le memorie sono il gruppo che segue piu' da vicino gli investimenti degli hyperscaler (${mem.rev[0].toFixed(2)} sui ricavi nello stesso trimestre, ${mem.price[3].toFixed(2)} sul prezzo dell'anno dopo). Ma il legame e' recente: sui trimestri fino al 2023 la stessa correlazione sul prezzo e' solo ${mem.pre2024.price3 != null ? mem.pre2024.price3.toFixed(2) : '–'}, perche' la domanda di memorie veniva soprattutto da PC e telefoni. Chip per l'AI e macchinari non mostrano legame: NVIDIA segue i suoi lanci, i macchinari la spesa dei produttori di chip.`)}
+      ${L(' What matters for memory is the <b>acceleration</b>: growth that slows (even if still positive) is the first sign that the demand behind HBM is cooling.', ' Per le memorie conta l\'<b>accelerazione</b>: una crescita che rallenta (anche se ancora positiva) e\' il primo segno che la domanda dietro l\'HBM si raffredda.')}</div>`;
+}
+function renderDemand(){
+  const h = D.hyper, qs = periodQs().filter(q => q >= h.q[0] && q <= h.q[h.q.length - 1]);
+  const per = Object.keys(h.per).map(tk => { const p = {}; h.q.forEach((q, i) => { if(h.per[tk][i] != null) p[q] = h.per[tk][i]; }); return {name: h.names[tk], col: hcol(tk), pts: p, bars: true}; });
+  qChart('hy-q', per, {qs, h: 220, stack: true, sync: 'hy', fmt: v => Math.round(v), tipfmt: v => '$' + v.toFixed(1) + (IT ? ' mld' : ' bn')});
+  const cy = {}; h.q.forEach((q, i) => { if(h.yoy[i] != null) cy[q] = h.yoy[i]; });
+  const g = id => D.groups.find(x => x.id === id);
+  qChart('hy-g', [{name: L('Hyperscaler capex', 'Investimenti hyperscaler'), col: tok('--text'), pts: cy, w: 2.6},
+    {name: gname(g('mem')), col: gcol('mem'), pts: ptsOf(g('mem'), 'yoy')}, {name: gname(g('ai')), col: gcol('ai'), pts: ptsOf(g('ai'), 'yoy')}],
+    {qs, h: 260, clip: [-60, 200], sync: 'hy', unit: '%', tipfmt: v => sg(v, 0) + '%'});
+  $('hy-gl').innerHTML = QC['hy-g'].series.map(s => `<span>${sw(s.col)}${esc(s.name)}</span>`).join('');
+}
+
+function leadHtml(){
+  const R = D.drivers, cols = R.cols;
+  const lab = {rev_yoy: L('Revenue growth y/y', 'Crescita ricavi a/a'), rev_acc: L('Revenue acceleration', 'Accelerazione ricavi'), gm_d: L('Gross margin change', 'Variazione margine'),
+    gm_lvl: L('Margin vs 5-y average', 'Margine vs media 5 anni'), inv_d4: L('Inventory change (1 y)', 'Variazione scorte (1 anno)'), cx_d4: L('Capex/revenue change (1 y)', 'Variazione invest./ricavi (1 anno)'),
+    hy_acc: L('Hyperscaler capex acceleration', 'Accelerazione invest. hyperscaler'), past: L('Price over the last 12 months', 'Prezzo ultimi 12 mesi')};
+  const rows = R.groups.map(g => `<tr><td class="l"><span class="sw" style="display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:8px;vertical-align:3px;background:${gcol(g.id)}"></span>${esc(gname(D.groups.find(x => x.id === g.id)))}</td>`
+    + cols.map(c => { const v = g.corr[c], w = g.pre2024[c], strong = v != null && w != null && Math.abs(v) >= .2 && Math.abs(w) >= .15 && Math.sign(v) === Math.sign(w);
+      return `<td class="c" data-tip="${attr(L(`all quarters ${v == null ? '–' : v.toFixed(2)} (n ${g.n}); up to 2023 ${w == null ? '–' : w.toFixed(2)} (n ${g.n_pre})`, `tutti i trimestri ${v == null ? '–' : v.toFixed(2)} (n ${g.n}); fino al 2023 ${w == null ? '–' : w.toFixed(2)} (n ${g.n_pre})`))}"><span class="cell${strong ? ' best' : ''}" style="background:${corrBg(v)}">${v == null ? '–' : v.toFixed(2)}</span></td>`; }).join('') + '</tr>').join('');
+  return `<div class="mdesc">${L('Correlation between what is known when a quarterly report comes out and the group\'s price change over the following 12 months (from the end of the next quarter, when the report is out). Terracotta = the price tended to rise after high values, blue = to fall. Framed = 0.2 or more and the same sign also on the quarters up to 2023, before the AI boom. Hover a cell for both values.',
+      'Correlazione fra quello che si sa quando esce un bilancio trimestrale e la variazione del prezzo del gruppo nei 12 mesi dopo (dalla fine del trimestre successivo, quando il bilancio e\' uscito). Terracotta = dopo valori alti il prezzo tendeva a salire, blu = a scendere. Col bordo = almeno 0.2 e stesso segno anche sui trimestri fino al 2023, prima del boom AI. Passa sopra una cella per i due valori.')}</div>
+    <div class="scroll"><table class="tbl nostick wrap"><thead><tr><th class="l">${L('Group', 'Gruppo')}</th>${cols.map(c => `<th style="text-align:center;white-space:normal;min-width:88px;line-height:1.3">${lab[c]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    ${corrLegend()}
+    <div class="notes">${L('What holds in every group, also before 2023: <b>the price of the last 12 months points the other way</b> (after a strong year a weaker one, after a fall a rebound). For memory and storage the only report-side signal with some weight is the <b>acceleration of hyperscaler capex</b> (0.33 for memory, but 0.16 up to 2023). Revenue, margins and inventory, as they come out, say almost nothing about the price of the following year: the market has priced them already.',
+      'Quello che vale in tutti i gruppi, anche prima del 2023: <b>il prezzo degli ultimi 12 mesi indica la direzione opposta</b> (dopo un anno forte uno piu\' debole, dopo un calo un rimbalzo). Per memorie e storage l\'unico dato con un certo peso e\' l\'<b>accelerazione degli investimenti degli hyperscaler</b> (0.33 per le memorie, ma 0.16 fino al 2023). Ricavi, margini e scorte, quando escono, non dicono quasi niente sul prezzo dell\'anno dopo: il mercato li ha gia\' prezzati.')}</div>`;
+}
+
+function coRows(){
+  return D.companies.map(c => {
+    const n = c.q.length - 1, gmv = c.gm.slice(-40).filter(v => v != null), g = D.groups.find(x => x.id === c.group);
+    const lo = gmv.length ? Math.min(...gmv) : null, hi = gmv.length ? Math.max(...gmv) : null, cur = c.gm[n];
+    const pv = c.price.v, p12 = pv.length > 4 ? (pv[pv.length - 1] / pv[pv.length - 5] - 1) * 100 : null;
+    const inv = c.inv_days.slice(-21, -1).filter(v => v != null).sort((a, b) => a - b), med = inv.length ? inv[Math.floor(inv.length / 2)] : null;
+    return {tk: c.tk, name: c.name, grp: gname(g), gid: c.group, q: c.q[n], rev: c.rev[n], yoy: c.yoy[n], gm: cur, om: c.om[n],
+      pos: lo != null && hi > lo && cur != null ? (cur - lo) / (hi - lo) : null, lo, hi, inv: c.inv_days[n], invmed: med,
+      inv_vs: c.inv_days[n] != null && med ? c.inv_days[n] - med : null, cx: c.capex_rev[n], p12, lead: c.lead_lag.best};
+  });
+}
+function coHtml(){
+  const K = 'co', def = {k: 'yoy', dir: -1};
+  const rows = sortRows(K, coRows(), def).map(r => `<tr><td class="l" data-tip="${attr(r.name + ' · ' + L('last quarter', 'ultimo trimestre') + ' ' + qlab(r.q))}"><span class="sw" style="display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:8px;vertical-align:3px;background:${gcol(r.gid)}"></span><span class="tk">${r.tk}</span></td>
+    <td class="l sec">${esc(r.grp)}</td><td>${r.rev == null ? '–' : r.rev.toFixed(1)}</td>
+    <td class="${sgnc(r.yoy)}">${r.yoy == null ? '–' : sg(r.yoy, 0) + '%'}</td><td>${r.gm == null ? '–' : f1(r.gm) + '%'}</td>
+    <td data-tip="${attr(L(`gross margin over the last 10 years: ${f1(r.lo)}% - ${f1(r.hi)}%`, `margine lordo negli ultimi 10 anni: ${f1(r.lo)}% - ${f1(r.hi)}%`))}">${r.pos == null ? '–' : `<span class="rng"><i style="left:calc(${(r.pos * 100).toFixed(0)}% - 1px)"></i></span>`}</td>
+    <td class="${sgnc(r.om)}">${r.om == null ? '–' : f1(r.om) + '%'}</td>
+    <td data-tip="${attr(L(`median of the previous 5 years: ${r.invmed ?? '–'} days`, `mediana dei 5 anni prima: ${r.invmed ?? '–'} giorni`))}">${r.inv ?? '–'}${r.inv_vs != null ? ` <span class="${r.inv_vs > 15 ? 'neg' : r.inv_vs < -15 ? 'pos' : 'muted'}" style="font-size:12px">(${sg(r.inv_vs, 0)})</span>` : ''}</td>
+    <td>${r.cx == null ? '–' : f1(r.cx) + '%'}</td><td class="${sgnc(r.p12)}">${r.p12 == null ? '–' : sg(r.p12, 0) + '%'}</td></tr>`).join('');
+  return `<div class="scroll"><table class="tbl"><thead><tr>${th(K, 'tk', L('Stock', 'Titolo'), {l: 1, str: 1, def})}${th(K, 'grp', L('Group', 'Gruppo'), {l: 1, str: 1, def})}
+    ${th(K, 'rev', L('Revenue $bn', 'Ricavi mld $'), {def})}${th(K, 'yoy', L('Growth y/y', 'Crescita a/a'), {def})}
+    ${th(K, 'gm', L('Gross m.', 'M. lordo'), {def})}${th(K, 'pos', L('In 10-y range', 'Nei 10 anni'), {def, tip: L('Where the gross margin sits between its 10-year low (left) and high (right)', 'Dove sta il margine lordo fra il minimo (sinistra) e il massimo (destra) dei 10 anni')})}
+    ${th(K, 'om', L('Oper. m.', 'M. operat.'), {def})}${th(K, 'inv', L('Inv. days', 'Gg scorte'), {def, tip: L('Inventory days; in brackets the gap from the median of the previous 5 years (red = more inventory than usual)', 'Giorni di scorte; tra parentesi lo scarto dalla mediana dei 5 anni prima (rosso = piu\' scorte del solito)')})}
+    ${th(K, 'cx', L('Capex/rev.', 'Invest./ricavi'), {def})}${th(K, 'p12', L('Price 12m', 'Prezzo 12m'), {def})}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="notes">${L('Last quarter reported by each company, on calendar quarters. Click a column to sort.', 'Ultimo trimestre depositato da ogni azienda, sui trimestri di calendario. Clicca una colonna per ordinare.')}</div>`;
+}
+
+function render(){
+  const y = window.scrollY;
+  $('content').innerHTML = `
+    <div class="lede">${L('Chips are a cyclical business, but not all in the same way. <b>Memory</b> is almost a commodity: prices and margins swing from losses to records within two years. <b>AI chips</b> set their own prices and keep stable margins; <b>analog</b> follows industry and cars; <b>equipment</b> follows the chipmakers\' spending. Pick a measure and the groups to compare.',
+      'I chip sono un business ciclico, ma non tutti allo stesso modo. Le <b>memorie</b> sono quasi una materia prima: prezzi e margini passano dalle perdite ai record in due anni. I <b>chip per l\'AI</b> fissano i loro prezzi e tengono margini stabili; gli <b>analogici</b> seguono industria e auto; i <b>macchinari</b> seguono la spesa dei produttori. Scegli la misura e i gruppi da confrontare.')}</div>
+    <section class="sx" id="s-mon"><div class="sxh"><h2>${L('Cycle monitor', 'Monitor del ciclo')}</h2><span class="sub">${L('the phase of the memory cycle and six context signals', 'la fase del ciclo della memoria e sei segnali di contesto')}</span></div>${monitorHtml()}</section>
+    <section class="sx" id="s-cyc"><div class="sxh"><h2>${L('The cycle', 'Il ciclo')}</h2><span class="sub">${L('by group, quarter by quarter', 'per gruppo, trimestre per trimestre')}</span></div>${cycleHtml()}</section>
+    <section class="sx" id="s-mem"><div class="sxh"><h2>${L('Memory up close', 'Memorie da vicino')}</h2><span class="sub">Micron (MU)</span></div>${memHtml()}</section>
+    <section class="sx" id="s-dem"><div class="sxh"><h2>${L('Demand: hyperscaler capex', 'La domanda: investimenti degli hyperscaler')}</h2><span class="sub">Microsoft, Alphabet, Amazon, Meta, Oracle</span></div>${demandHtml()}</section>
+    <section class="sx" id="s-lead"><div class="sxh"><h2>${L('What moves the price', 'Cosa muove il prezzo')}</h2><span class="sub">${L('what is known at each report vs the price of the following 12 months', 'quello che si sa a ogni bilancio contro il prezzo dei 12 mesi dopo')}</span></div>${leadHtml()}</section>
+    <section class="sx" id="s-co"><div class="sxh"><h2>${L('Companies', 'Titoli')}</h2><span class="sub">${L('last quarter against their own history', 'ultimo trimestre contro la propria storia')}</span></div>${coHtml()}</section>`;
+  renderCycle(); renderMem(); renderDemand(); stickTop(); window.scrollTo(0, y);
+}
+redraw = () => { render(); };
+fetch('theme_memory.json?v=' + Date.now()).then(r => r.json()).then(j => {
+  D = j;
+  $('bar').innerHTML = secnav([['s-mon', L('Monitor', 'Monitor')], ['s-cyc', L('The cycle', 'Il ciclo')], ['s-mem', L('Memory', 'Memorie')], ['s-dem', L('Demand', 'Domanda')], ['s-lead', L('Price drivers', 'Cosa muove il prezzo')], ['s-co', L('Companies', 'Titoli')]],
+    L('last quarter ', 'ultimo trimestre ') + qlab(D.asof));
+  render(); spy();
+}).catch(e => { $('content').innerHTML = `<div class="none">${L('Data not available', 'Dati non disponibili')}: ${esc(e)}</div>`; });
+</script>
+<script src="tips.js?v=20261218b"></script>
+</body>
+</html>

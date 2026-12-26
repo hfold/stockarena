@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — S&P 500 Ranking</title>
+<script src="theme.js?v=20261217b"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261218b">
+<style>
+/* PAGINA STOCKS, PROVA (16/12): stessi dati e filtri di stocks.html nel tema PAPER (theme.css): carta e inchiostro,
+   una sola tinta per le barre dei fattori (la lunghezza dice il valore, il colore non grida), etichette del BUSINESS
+   CHECK in una colonna LONG TERM e tra i filtri. */
+.pg{max-width:1180px;margin:0 auto;padding:22px 28px 80px}
+.eyebrow{font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:600}
+
+/* testata: titolo e data a sinistra, ricerca e filtri a destra */
+.phd{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:8px 0 16px;
+  border-bottom:2px solid var(--text);margin-bottom:16px}
+.phd h1{font-family:var(--f-head);font-weight:var(--head-weight);font-size:40px;line-height:1.05;letter-spacing:-.5px;margin:6px 0 0}
+.phd .sub{color:var(--muted);font-size:13.5px;margin-top:6px}
+.hctrl{display:flex;align-items:center;gap:8px;width:440px;max-width:100%}
+.hctrl input{flex:1;min-width:0;height:36px;padding:0 12px;font:inherit;font-size:14px;color:var(--text);
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.hctrl input::placeholder{color:var(--muted)}
+.hctrl input:focus{outline:none;border-color:var(--accent)}
+.fbtn{height:36px;padding:0 14px;font:inherit;font-size:13.5px;color:var(--text2);background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.fbtn:hover{color:var(--text)} .fbtn.on{border-color:var(--accent);color:var(--accent)}
+.fbtn.act{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.fbtn .ficon{width:13px;height:13px}
+
+/* tipo di strumento e vista: due comandi a segmenti */
+.modebar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 12px}
+.mchips{display:inline-flex;flex-wrap:wrap;background:var(--surface2);border-radius:999px;padding:3px;gap:2px}
+.mchip{font-size:12.5px;padding:4px 12px;border-radius:999px;color:var(--text2);cursor:pointer;user-select:none;white-space:nowrap}
+.mchip:hover{color:var(--text)}
+.mchip.on{background:var(--text);color:var(--bg)}
+.mchip.dis{opacity:.4;cursor:not-allowed}
+.mchip small{font-size:11px;opacity:.6;margin-left:5px}
+
+/* riquadro dei filtri, a comparsa sotto il pulsante */
+.fwrap{position:relative}
+/* 17/12: due colonne (settore e cursori | pulsanti dei segnali) per entrare nello schermo; altezza massima con
+   scorrimento interno come rete di sicurezza; una colonna sola sotto gli 820px */
+.fpop{position:absolute;top:44px;right:0;width:780px;max-width:94vw;z-index:60;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 36px rgba(0,0,0,.22);padding:14px 18px;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:0 20px;max-height:calc(100vh - 150px);overflow:auto}
+.fpop[hidden]{display:none}
+.filters{margin:0;padding:0 20px 0 0;border-right:1px solid var(--line2)}
+.frow{display:grid;grid-template-columns:1fr;gap:5px}
+.filt{display:flex;align-items:center;gap:12px;min-width:0}
+.filt label{flex:0 0 100px;font-size:13.5px;color:var(--text2);white-space:nowrap;position:relative;cursor:default}
+.filt label[data-tip]{cursor:help}
+.filt .lrow{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+.filt select{flex:1;height:28px;font:inherit;font-size:13.5px;color:var(--text);background:var(--bg);border:1px solid var(--line);
+  border-radius:var(--radius);padding:0 6px}
+.filt input[type=number]{width:40px;flex:0 0 40px;height:25px;text-align:center;font:inherit;font-size:13.5px;color:var(--text);
+  background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);-moz-appearance:textfield}
+.filt input[type=number]::-webkit-inner-spin-button,.filt input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;cursor:pointer;
+  background:var(--surface2);background-image:linear-gradient(var(--accent),var(--accent));background-repeat:no-repeat;background-size:0 100%}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--surface);
+  border:2px solid var(--accent);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);cursor:pointer}
+.togs{display:block}
+.tgrp{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 11px}
+.tgrp::before{content:attr(data-t);flex:0 0 100%;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:2px}
+.tog{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text2);padding:4px 10px;border:1px solid var(--line);
+  border-radius:999px;cursor:pointer;user-select:none;white-space:nowrap;background:var(--bg)}
+.tog:hover{color:var(--text)}
+.tog input{display:none}
+.tog:has(input:checked){border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--bg))}
+.tog.off{opacity:.35;cursor:not-allowed}
+.tog .sym{font-style:normal;font-variant-emoji:text;font-size:12px;width:1em;text-align:center;line-height:1}
+.fpopfoot{grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:8px;padding-top:10px;border-top:1px solid var(--line2)}
+@media(max-width:820px){ .fpop{grid-template-columns:1fr;width:500px}
+  .filters{padding:0 0 12px;margin:0 0 12px;border-right:none;border-bottom:1px solid var(--line2)} }
+.af{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--text2);border:1px solid var(--line);border-radius:999px;
+  padding:2px 10px;cursor:pointer;background:var(--surface)}
+.af:hover{color:var(--neg);border-color:var(--neg)}
+.af[hidden]{display:none}
+.afall{color:var(--neg)} .afall.dis{opacity:.35;pointer-events:none}
+
+/* riga di stato: quanti titoli, filtri attivi */
+.statusrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;min-height:26px}
+.statusrow:not(:has(.af)){display:none}
+.activef{display:contents}
+.count{color:var(--muted);font-size:13px;margin-right:6px}
+.count[hidden]{display:none}
+
+/* tabella */
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+thead th{position:sticky;top:53px;z-index:30;background:var(--bg);font-size:11px;letter-spacing:1.1px;text-transform:uppercase;
+  color:var(--muted);font-weight:600;text-align:right;padding:10px 8px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th.l{text-align:left}
+thead th.sortth{cursor:pointer;user-select:none}
+thead th.sortth:hover,thead th.sortth.active{color:var(--text)}
+thead th .sar{font-size:9px;margin-left:2px}
+thead th[data-tip]:hover::after{content:attr(data-tip);position:absolute;right:0;top:100%;margin-top:6px;width:240px;z-index:100;
+  background:var(--tipbg);color:var(--tiptx);font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none;line-height:1.45;
+  text-align:left;white-space:normal;padding:8px 10px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+thead th.l[data-tip]:hover::after{left:0;right:auto}
+td{padding:10px 8px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap;vertical-align:middle}
+td.l{text-align:left;white-space:normal}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--surface)}
+.rk{color:var(--muted);font-size:13px;width:34px}
+.tk{font-weight:600;color:var(--text);font-size:15px;letter-spacing:.2px}
+.nm{color:var(--muted);font-size:12.5px;display:block;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc{font-family:var(--f-num);font-size:20px;font-weight:var(--head-weight);color:var(--text)}
+/* fattore: barra sottile in una sola tinta + numero */
+.stat{display:inline-flex;align-items:center;gap:7px;justify-content:flex-end}
+.stat .trk{width:34px;height:4px;background:var(--surface2);position:relative;overflow:hidden}
+.stat .bar{position:absolute;left:0;top:0;bottom:0;background:var(--accent);opacity:.75}
+.stat .n{min-width:20px;text-align:right;font-size:13.5px;color:var(--text2)}
+.stat .n.hi{color:var(--text);font-weight:600}
+/* smart money: numero col segno, simboli dei segnali accanto */
+.smval{font-size:13.5px;font-weight:600}
+.smval.pos{color:var(--pos)} .smval.neg{color:var(--neg)} .smval.nil{color:var(--muted);font-weight:400}
+.smbadge{color:var(--muted);font-size:12px;margin-left:5px;font-variant-emoji:text}
+/* segnali accanto al ticker: piccole etichette tranquille */
+.tag{display:inline-block;margin-left:6px;font-size:10.5px;letter-spacing:.6px;font-weight:600;padding:1px 6px;border-radius:999px;
+  border:1px solid var(--line);color:var(--text2);vertical-align:2px;cursor:default}
+.tag.earn.soon{border-color:color-mix(in srgb,var(--accent2) 60%,var(--line));color:var(--accent2)}
+.tag.earn.now{background:var(--accent2);border-color:var(--accent2);color:var(--surface)}
+.tag.rep{color:var(--accent2);border-color:color-mix(in srgb,var(--accent2) 50%,var(--line))}
+.tag.filed{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.mv{font-size:13px;margin-left:5px;font-variant-emoji:text;vertical-align:2px}
+.mv.up{color:var(--pos)} .mv.down{color:var(--neg)}
+.ccls{display:inline-block;margin-left:6px;font-size:10.5px;letter-spacing:.6px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);vertical-align:2px}
+/* LONG TERM: giudizio del BUSINESS CHECK */
+.lt{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--text2);white-space:nowrap}
+.lt::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--line);flex:none}
+.lt.good{color:var(--text)} .lt.good::before{background:var(--pos)}
+.lt.wait::before{background:var(--warn)}
+.lt.trap::before{background:var(--neg)}
+.lt.excl{color:var(--muted)} .lt.excl::before{background:transparent;border:1px solid var(--muted)}
+.lt.na{color:var(--muted)} .lt.na::before{display:none}
+/* vista performance */
+table.vperf td,table.vperf thead th{padding-left:5px;padding-right:5px}
+table.vperf .nm{max-width:190px}
+.pc{font-size:13.5px;color:var(--text2)} .pc.pos{color:var(--pos)} .pc.neg{color:var(--neg)} .pc.na{color:var(--muted)}
+.pc.rsi-lo{color:var(--pos);font-weight:600} .pc.rsi-hi{color:var(--warn)}
+
+/* modalita' portafoglio (?pf=<id>) */
+.pfbox{background:var(--surface);border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:var(--radius);
+  padding:14px 18px;margin-bottom:16px;font-size:14px}
+.pfhdr{display:flex;align-items:flex-end;gap:12px}
+.pfhdr .pfey{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:3px}
+.pfhdr .pfnm{font-family:var(--f-head);font-size:22px;font-weight:var(--head-weight);color:var(--text);line-height:1.2}
+.pfhdr .pfback{margin-left:auto;font-size:13px;color:var(--accent);text-decoration:none}
+.pfhdr .pfback:hover{text-decoration:underline}
+.pfsub{color:var(--text2);margin-top:6px} .pfsub .pfor{color:var(--muted)}
+.pfok{color:var(--pos);margin-top:8px}
+.pfout{margin-top:10px;color:var(--text2)} .pfout b{color:var(--neg);font-weight:600}
+.pfrow{margin:6px 0 0}
+.pfrow .tk{cursor:pointer;margin-right:6px}
+.pfrow .pfrank{color:var(--muted);font-size:13px;margin-right:10px}
+.pfbad{display:inline-block;font-size:12.5px;color:var(--neg);border:1px solid color-mix(in srgb,var(--neg) 40%,var(--line));
+  border-radius:999px;padding:1px 8px;margin:2px 4px 2px 0}
+.pfbad em{color:var(--muted);font-style:normal}
+.cdate{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
+.cdate select{font:inherit;font-size:13px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.cdate .arr{cursor:pointer;padding:1px 8px;border-radius:6px;border:1px solid var(--line);color:var(--text2);user-select:none}
+.cdate .arr.off{opacity:.3;pointer-events:none}
+.cdate .today{cursor:pointer;color:var(--accent)}
+.rgrid{display:grid;grid-template-columns:80px 1fr;gap:6px 14px;margin-top:12px;font-size:13.5px;color:var(--text2);align-items:baseline}
+.rgrid .rk{font-size:11px;letter-spacing:1.2px;color:var(--muted);font-weight:600;width:auto}
+.rchip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 9px;margin:0 6px 4px 0;font-size:12.5px}
+.ztag{display:inline-block;margin-left:6px;font-size:10px;letter-spacing:.8px;font-weight:700;padding:1px 6px;border-radius:999px;
+  border:1px solid;vertical-align:2px}
+.zheld{color:var(--pos);border-color:color-mix(in srgb,var(--pos) 50%,transparent)}
+.zin{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.zkeep{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent)}
+.zout{color:var(--neg);border-color:color-mix(in srgb,var(--neg) 50%,transparent)}
+tr.cgrp td{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);font-weight:600;text-align:left;
+  padding:18px 8px 6px;border-bottom:1px solid var(--line);cursor:default;background:transparent !important}
+
+.footer{text-align:center;color:var(--muted);font-size:12.5px;margin:30px 0 10px}
+
+@media(max-width:900px){ .stat .trk{display:none} }
+@media(max-width:700px){ .pg{padding:14px 14px 60px} .phd h1{font-size:32px} .nm{display:none} td,th{padding-left:5px;padding-right:5px}
+  .tb .in{padding:10px 16px;gap:14px;flex-wrap:wrap} }
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools"><span id="langsw"></span><button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button></div>
+</div></header>
+<main class="pg">
+  <div class="phd">
+    <div><div class="eyebrow">Screener</div><h1 id="htitle">S&amp;P 500 ranking</h1><div class="sub" id="meta"></div></div>
+    <!-- ricerca + FILTERS, che apre il riquadro dei filtri (chiuso di default) -->
+    <div class="hctrl">
+      <input type="text" id="search" placeholder="Search ticker or name" data-ph-it="Cerca ticker o nome">
+      <div class="fwrap">
+      <button type="button" class="fbtn" id="fbtn" aria-expanded="false" title="open / close the filters" data-tip-it="apri / chiudi i filtri"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span data-it="Filtri">Filters</span><span id="fcount"></span></button>
+  <div class="fpop" id="fpanel" hidden>
+  <div class="filters" id="filters" title="minimum value 0-100 for each factor" data-tip-it="valore minimo 0-100 per ogni fattore">
+    <div class="frow" id="filter-row"></div>
+  </div>
+  <div class="togs">
+    <span class="tgrp" data-t="Long term (business check)">
+      <label class="tog" id="tt-ltg"><input type="checkbox" id="lt-good"><i class="sym" style="color:var(--pos)">&#9679;</i><span data-it="Buona azienda, prezzo giusto">Good business, fair price</span></label>
+      <label class="tog" id="tt-ltw"><input type="checkbox" id="lt-wait"><i class="sym" style="color:var(--warn)">&#9679;</i><span data-it="Aspettare il prezzo">Wait for the price</span></label>
+      <label class="tog" id="tt-ltt"><input type="checkbox" id="lt-trap"><i class="sym" style="color:var(--neg)">&#9679;</i><span data-it="Possibile trappola">Possible trap</span></label>
+    </span>
+    <span class="tgrp" data-t="Smart money signals" data-t-it="Segnali smart money">
+      <label class="tog" id="tt-congress"><input type="checkbox" id="sm-congress"><i class="sym">&#9733;</i><span data-it="Politico">Politician</span></label>
+      <label class="tog" id="tt-insider"><input type="checkbox" id="sm-insider"><i class="sym">&#9673;</i>Insider</label>
+      <label class="tog" id="tt-buyback"><input type="checkbox" id="sm-buyback"><i class="sym">&#9636;</i>Buyback</label>
+      <label class="tog" id="tt-short"><input type="checkbox" id="sm-short"><i class="sym">&#9888;&#65038;</i><span data-it="Picco di short">Short spike</span></label>
+    </span>
+    <span class="tgrp" data-t="Score trend" data-t-it="Andamento dello score">
+      <label class="tog" id="tt-up"><input type="checkbox" id="mv-up"><i class="sym" style="color:var(--pos)">&#8599;&#65038;</i><span data-it="In salita">Uptrend</span></label>
+      <label class="tog" id="tt-down"><input type="checkbox" id="mv-down"><i class="sym" style="color:var(--neg)">&#8600;&#65038;</i><span data-it="In discesa">Downtrend</span></label>
+    </span>
+    <span class="tgrp" data-t="Earnings" data-t-it="Risultati trimestrali">
+      <label class="tog" id="tt-soon"><input type="checkbox" id="ea-soon"><span data-it="Risultati a breve">Reporting soon</span></label>
+      <label class="tog" id="tt-done"><input type="checkbox" id="ea-done"><span data-it="Appena annunciati">Just reported</span></label>
+      <label class="tog" id="tt-filed"><input type="checkbox" id="ea-filed"><span data-it="Bilancio depositato">Filed</span></label>
+    </span>
+  </div>
+  <div class="fpopfoot"><span class="af afall" id="reset" title="remove every filter" data-tip-it="togli tutti i filtri"><span data-it="Azzera tutto">Reset all</span> &times;</span></div>
+  </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TIPO DI STRUMENTO (azioni, indici, settori, estero, obbligazioni, materie prime, valute) e VISTA (fattori o
+       performance). Gli ETF hanno solo la vista PERFORMANCE: i fattori sono calcolati sulle societa' -->
+  <div class="modebar"><div class="mchips" id="clsbar"></div><div class="mchips" id="viewbar"></div></div>
+
+  <!-- visibile solo con ?pf=<id>: stato dei titoli in portafoglio rispetto ai filtri -->
+  <div class="pfbox" id="pfbox" hidden></div>
+
+  <!-- PANNELLO FILTRI (si apre con FILTERS nella testata): fattori, poi i segnali. Sotto, sempre visibili,
+       i filtri attivi e RESET ALL (compare solo quando c'e' qualcosa da azzerare) -->
+  <!-- una riga sola: quanti titoli passano + i filtri attivi (click = toglie quel filtro); RESET ALL e' nel riquadro -->
+  <div class="statusrow"><div class="count" id="count" hidden></div><span class="activef" id="activef"></span></div>
+
+  <table>
+    <thead><tr id="thead"></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <div class="footer" data-it="Stock Arena · screener fattoriale dell'S&amp;P 500 · dati EDGAR e di mercato · non è una consulenza finanziaria">Stock Arena &middot; S&amp;P 500 factor screener &middot; EDGAR and market data &middot; not financial advice</div>
+</main>
+
+<script>
+document.getElementById('nav').innerHTML = navHtml('stocks.html');
+document.getElementById('langsw').innerHTML = langHtml();
+// testi fissi dell'HTML in italiano (17/12): data-it = testo, data-tip-it = tooltip, data-ph-it = segnaposto,
+// data-t-it = titolo del gruppo di pulsanti. L'inglese resta nell'HTML
+if(IT){
+  document.querySelectorAll('[data-it]').forEach(e=>{ e.innerHTML = e.dataset.it; });
+  document.querySelectorAll('[data-tip-it]').forEach(e=>{ e.title = e.dataset.tipIt; });
+  document.querySelectorAll('[data-ph-it]').forEach(e=>{ e.placeholder = e.dataset.phIt; });
+  document.querySelectorAll('[data-t-it]').forEach(e=>{ e.dataset.t = e.dataset.tIt; });
+  document.title = 'STOCK ARENA — Classifica S&P 500';
+}
+function renderTools(){
+  const r = document.documentElement.dataset;
+  document.getElementById('modebtn').innerHTML = r.mode==='night' ? '&#9790; '+L('Night','Notte') : '&#9788; '+L('Day','Giorno');
+  document.getElementById('modebtn').title = r.mode==='night' ? L('Switch to day','Passa al giorno') : L('Switch to night','Passa alla notte');
+}
+renderTools();
+addEventListener('themechange', renderTools);
+// STATS = i 6 PROFILI a percentile (0-100) -> hanno lo slider di filtro.
+// SMART MONEY e' escluso: non e' un percentile ma un BONUS diretto (-5..+10), quindi niente
+// slider 0-100 (non avrebbe senso); si filtra con i checkbox POLITICIAN/INSIDER/BUYBACK.
+const STATS = [
+  ["value","VALUE",L("How cheap vs fundamentals (P/E, P/B, P/S) + cheap vs its own history. High = cheap.","Quanto costa poco rispetto ai fondamentali (P/E, P/B, P/S) e alla propria storia. Alto = economico.")],
+  ["quality","QUALITY",L("Profitability & solidity (ROE, ROA, margins, low debt). High = strong company.","Redditività e solidità (ROE, ROA, margini, poco debito). Alto = azienda solida.")],
+  ["momentum","MOMENTUM",L("Price trend over the last 12 months, recent months weigh more (half-life 5 months). High = price rising.","Andamento del prezzo negli ultimi 12 mesi, i mesi recenti pesano di più (dimezzamento in 5 mesi). Alto = prezzo in salita.")],
+  ["lowrisk","LOW-RISK",L("Price stability: low volatility (recent-weighted) + small drawdown. High = calm, stable.","Stabilità del prezzo: volatilità bassa (pesata sul recente) e cali contenuti. Alto = titolo calmo, stabile.")],
+  ["growth","GROWTH",L("Revenue growth, weighted to recent years + consistency. High = growing fast.","Crescita dei ricavi, pesata sugli anni recenti, e sua costanza. Alto = cresce in fretta.")],
+  ["upside","UPSIDE",L("Analyst target price vs current price. High = big potential per analysts.","Prezzo obiettivo degli analisti rispetto al prezzo attuale. Alto = molto potenziale secondo gli analisti.")]
+];
+const KEYS = STATS.map(s=>s[0]);                 // chiavi con slider (i 6 profili)
+const COL_KEYS = [...KEYS, "smartmoney"];         // colonne della tabella (profili + smart money)
+let DATA = [];
+// VISTA PERFORMANCE e TIPO DI STRUMENTO (16/12, web/performance.json da export_performance): PERF = indicatori per
+// ticker, ETFS = righe degli strumenti che non sono azioni del ranking
+let PERF = {}, ETFS = [];
+const QS = new URLSearchParams(location.search);
+let CLS = QS.get('cls') || 'stock', VIEW = QS.get('view') === 'perf' ? 'perf' : 'factors';
+const CLS_LAB = IT ? {stock:'Azioni', index:'Indici', sector:'Settori', international:'Estero', bond:'Obbligazioni',
+                 commodity:'Materie prime', currency:'Valute', all:'Tutti'}
+  : {stock:'Stocks', index:'Indices', sector:'Sectors', international:'International', bond:'Bonds',
+                 commodity:'Commodities', currency:'Currencies', all:'All'};
+const CLS_ONE = IT ? {stock:'azione', index:'indice', sector:'ETF di settore', international:'estero', bond:'obbligazioni',
+                 commodity:'materia prima', currency:'valuta'}
+  : {stock:'stock', index:'index', sector:'sector ETF', international:'international', bond:'bonds',
+                 commodity:'commodity', currency:'currency'};
+const FACT_HEAD = `      <th class="sortth" data-sort="rank" onclick="setSort('rank')">#<span class="sar"></span></th>
+      <th class="l sortth" data-sort="ticker" onclick="setSort('ticker')">${L('Stock','Titolo')}<span class="sar"></span></th>
+      <th class="sortth" data-sort="score" onclick="setSort('score')" data-tip="${L('Overall score 1-100. Percentile of the combined factor score across all stocks.','Punteggio complessivo 1-100: percentile del punteggio dei fattori combinati tra tutti i titoli.')}">Score<span class="sar"></span></th>
+      <th class="sortth" data-sort="value" onclick="setSort('value')" data-tip="VALUE: ${STATS[0][2]}">Value<span class="sar"></span></th>
+      <th class="sortth" data-sort="quality" onclick="setSort('quality')" data-tip="QUALITY: ${STATS[1][2]}">Quality<span class="sar"></span></th>
+      <th class="sortth" data-sort="momentum" onclick="setSort('momentum')" data-tip="MOMENTUM: ${STATS[2][2]}">Momentum<span class="sar"></span></th>
+      <th class="sortth" data-sort="lowrisk" onclick="setSort('lowrisk')" data-tip="LOW-RISK: ${STATS[3][2]}">Low risk<span class="sar"></span></th>
+      <th class="sortth" data-sort="growth" onclick="setSort('growth')" data-tip="GROWTH: ${STATS[4][2]}">Growth<span class="sar"></span></th>
+      <th class="sortth" data-sort="upside" onclick="setSort('upside')" data-tip="UPSIDE: ${STATS[5][2]}">Upside<span class="sar"></span></th>
+      <th class="sortth" data-sort="smartmoney" onclick="setSort('smartmoney')" data-tip="${L("SMART MONEY: a direct bonus/penalty on the score (not a 0-100 percentile). Insider buys + buyback announcements + politician trades push it up (+6 to +10); a short-interest spike pushes it down (-1 to -5). Hover a stock's badge for who/what.","SMART MONEY: un bonus o una penalità diretti sullo score (non un percentile 0-100). Acquisti degli insider, nuovi programmi di riacquisto e acquisti dei politici lo alzano (da +6 a +10); un picco di vendite allo scoperto lo abbassa (da -1 a -5). Passa sul simbolo di un titolo per vedere chi o cosa.")}">Smart<span class="sar"></span></th>
+      <th class="l sortth" data-sort="lt_rank" onclick="setSort('lt_rank')" data-tip="${L('LONG TERM: the business check of the stock page (ten checks on 10 years of SEC filings, not part of the score). Good business, fair price = quality business at a price not above our fair value; Wait = quality but expensive; Trap = cheap-looking but flawed; Exclude = neither.','LONG TERM: il business check della pagina del titolo (dieci controlli su 10 anni di bilanci SEC, fuori dallo score). Buona azienda, prezzo giusto = azienda di qualità a un prezzo non sopra il nostro fair value; Aspettare = di qualità ma cara; Trappola = sembra economica ma ha un difetto; Escludere = né l\'una né l\'altra.')}">Long term<span class="sar"></span></th>`;
+// colonne della vista PERFORMANCE: chiave in performance.json, etichetta, spiegazione
+const PCOLS = [
+  ["r1d",L("1D","1G"),L("Return over the last session","Rendimento dell'ultima seduta")], ["r1w",L("1W","1S"),L("Return over the last 5 sessions","Rendimento delle ultime 5 sedute")],
+  ["r1m","1M",L("Return over the last 21 sessions","Rendimento delle ultime 21 sedute")], ["r3m","3M",L("Return over the last 63 sessions","Rendimento delle ultime 63 sedute")],
+  ["ytd","YTD",L("Return since the last close of the previous year","Rendimento dall'ultima chiusura dell'anno scorso")], ["r1y",L("1Y","1A"),L("Return over the last 252 sessions (1 year)","Rendimento delle ultime 252 sedute (1 anno)")],
+  ["r3y",L("3Y","3A"),L("Total return over 3 years (not annualized)","Rendimento totale in 3 anni (non annualizzato)")], ["vs_spy","VS SPY",L("1-year return minus the 1-year return of SPY (S&P 500 ETF)","Rendimento a 1 anno meno quello di SPY (l'ETF dell'S&P 500)")],
+  ["vol","VOL",L("Annualized volatility of daily returns, last year","Volatilità annualizzata dei rendimenti giornalieri, ultimo anno")], ["mdd","MAX DD",L("Largest fall from a peak, last year","Calo più forte da un massimo, ultimo anno")],
+  ["rv",L("RET/VOL","REND/VOL"),L("1-year return divided by volatility: return per unit of risk","Rendimento a 1 anno diviso la volatilità: rendimento per unità di rischio")],
+  ["from_high",L("FROM HIGH","DAL MASSIMO"),L("Distance from the highest close of the last 52 weeks","Distanza dalla chiusura più alta delle ultime 52 settimane")],
+  ["ma200","TREND",L("Price against its 200-session average: above = uptrend","Prezzo rispetto alla media delle ultime 200 sedute: sopra = in salita")],
+  ["rsi","RSI",L("RSI 14 sessions: below 30 = oversold (the ETF REBOUND signal), above 70 = overbought","RSI a 14 sedute: sotto 30 = ipervenduto (il segnale di ETF REBOUND), sopra 70 = ipercomprato")]];
+const isStockCls = () => CLS === 'stock';
+// ORDINAMENTO tabella: click su un header ordina per quella colonna. Default = rank crescente
+// (l'ordine del ranking). Ri-click sullo stesso campo inverte la direzione.
+let sortKey = "rank", sortDir = 1;   // dir: 1 asc, -1 desc
+function setSort(k){
+  if(sortKey===k){ sortDir = -sortDir; }       // stesso campo: inverte
+  else { sortKey = k; sortDir = (k==='rank'||k==='ticker') ? 1 : -1; }  // numerici: parte dal piu' alto
+  render();
+}
+
+
+// colore condizionale dello SCORE: stessa scala delle barre dei fattori (rosso -> giallo -> verde), ma piu' chiara
+// (luminosita' 60% invece di 45%): e' testo sul fondo scuro, i toni scuri di rosso/arancio non si leggerebbero
+
+function statCell(v){
+  if(v==null) return `<td><div class="stat"><span class="trk"></span><span class="n">-</span></div></td>`;
+  return `<td><div class="stat"><span class="trk"><span class="bar" style="width:${v}%"></span></span><span class="n ${v>=80?'hi':''}">${v}</span></div></td>`;
+}
+// cella SMART MONEY: barra + note (chi/durata) hoverabile se c'e' un segnale
+// colore condizionale del bonus smart money: rosso (malus short) -> giallo (bonus debole) ->
+// verde acceso (bonus forte). Scala [-5,+10] mappata su una tinta.
+// NB il minimo positivo e' +5 (non +6): senza il suo ramo usciva grigio, come 'nessun segnale'.
+// SMART MONEY: BONUS diretto (+5..+10 / -1..-5), NON un percentile. Numero secco colorato per
+// valore (formattazione condizionale) + badge tipologia (chi ha causato il segnale).
+// BIG MOVER: salto di score notevole (>=5 in una seduta, >=7 in cinque). Il badge sta
+// accanto allo score perche' e' quello che si e' mosso; il tooltip dice di quanto, in quale
+// finestra e quale profilo l'ha causato — senza, e' una freccia che non spiega niente.
+// E' sempre riferito all'ULTIMA seduta: un movimento di 1 giorno sparisce il giorno dopo,
+// uno di 5 resta finche' la finestra lo copre. Se un titolo rientra in entrambe le finestre
+// mostro il salto piu' grande (il tooltip dice quale delle due).
+// PROSSIMA TRIMESTRALE: badge solo se e' VICINA (<=14 giorni). Mostrarla sempre riempirebbe
+// la tabella di date irrilevanti — quella fra tre mesi non cambia cosa fai oggi. Quella fra
+// due giorni si': i fondamentali stanno per essere ricalcolati, e value/quality/growth
+// possono cambiare da un giorno all'altro.
+const EARN_DAYS = 14;   // finestra del badge E del filtro: una sola costante, non due
+function earnBadge(d){
+  if(!d.next_earnings) return '';
+  const gg = Math.round((new Date(d.next_earnings) - new Date().setHours(0,0,0,0))/86400000);
+  if(gg < 0 || gg > EARN_DAYS) return '';
+  const cls = gg <= 2 ? 'now' : (gg <= 7 ? 'soon' : '');
+  return `<span class="tag earn ${cls}" title="${L(`Results expected to be announced on ${d.next_earnings}. The fundamentals (value, quality, growth) are recalculated when the financial report is filed: the same day or a few weeks later`,`Annuncio dei risultati previsto il ${d.next_earnings}. I fondamentali (value, quality, growth) si ricalcolano quando arriva il bilancio: lo stesso giorno o qualche settimana dopo`)}">${gg===0?L('TODAY','OGGI'):gg+L('d','g')}</span>`;
+}
+
+function filedBadge(d){
+  if(!d.filed_recently) return '';
+  return `<span class="tag filed" title="${L(`Financial report (10-Q / 10-K) filed on ${d.filed_recently}: value, quality and growth recalculated on the new numbers`,`Bilancio (10-Q / 10-K) depositato il ${d.filed_recently}: value, quality e growth ricalcolati sui numeri nuovi`)}">${L('FILED','BILANCIO')}</span>`;
+}
+
+function reportedBadge(d){
+  if(!d.reported_recently) return '';
+  return `<span class="tag rep" title="${L('Results announced within the last 3 sessions (official 8-K, item 2.02); the full financial report comes with the FILED tag','Risultati annunciati nelle ultime 3 sedute (comunicato 8-K, voce 2.02); il bilancio completo arriva col tag BILANCIO')}">${L('REPORTED','RISULTATI')}</span>`;
+}
+
+function moverBadge(d){
+  if(d.mv_delta == null) return '';
+  const up = d.mv_delta > 0;
+  let tip = `${up?'+':''}${d.mv_delta} score ${L('in','in')} ${d.mv_window==='1d'?L('1 session','1 seduta'):L('5 sessions','5 sedute')}`
+          + (d.mv_driver ? L(` · driven by ${d.mv_driver}`,` · per ${d.mv_driver}`) : '');
+  if(d.mv_earning_driven) tip += L(' · results released in this window',' · risultati annunciati in questo periodo');
+  if(d.mv_filed) tip += L(' · financial report (10-Q/10-K) filed in this window: fundamentals updated',' · bilancio (10-Q/10-K) depositato in questo periodo: fondamentali aggiornati');
+  // niente badge REP testuale qui: l'earning-driven e' gia' nel tooltip della freccia, e il REP
+  // accanto al ticker (reportedBadge) copre gia' "ha riportato di recente" -> evita il doppio REP.
+  return `<span class="mv ${up?'up':'down'}" title="${tip}">${up?'&#8599;&#65038;':'&#8600;&#65038;'}</span>`;
+}
+
+function smartCell(d){
+  const v=d.smartmoney;
+  // "-" = NESSUN segnale. "0" = segnali presenti che si ANNULLANO (es. insider +1 e short -1):
+  // il bonus netto e' 0 ma i badge sotto lo segnalano -> non e' la stessa cosa di "assente".
+  let num;
+  if(v==null)      num = `<span class="smval nil">-</span>`;
+  else if(v===0)   num = d.sm_note
+       ? `<span class="smval" title="${L('signals cancel out (bullish + short)','i segnali si annullano (acquisti + short)')}">0</span>`
+       : `<span class="smval nil">-</span>`;
+  else             num = `<span class="smval ${v>0?'pos':'neg'}">${v>0?'+':''}${v}</span>`;
+  // I badge dicono QUALI segnali sono attivi. La legenda fissa sotto i filtri e' stata
+  // tolta (ripeteva i simboli dei checkbox li' accanto): il significato sta nel title,
+  // che compare passando sopra la cella, dove serve davvero.
+  const which = [d.sm_congress && L('politician','politico'), d.sm_insider && 'insider',
+                 d.sm_buyback && 'buyback', d.sm_short && L('short spike','picco di short')].filter(Boolean);
+  const badge = d.sm_note ? `<span class="smbadge" title="${which.join(' + ')}">`
+      + (d.sm_congress?'&#9733;':'')+(d.sm_insider?'&#9673;':'')+(d.sm_buyback?'&#9636;':'')
+      + (d.sm_short?'&#9888;&#65038;':'') + '</span>' : '';
+  return `<td>${num}${badge}</td>`;
+}
+
+// LONG TERM (16/12): giudizio del BUSINESS CHECK (web/criteria_index.json), con qualita' e prezzo nel tooltip
+const LT = {"closer look":["good",L("Good, fair price","Buona, prezzo giusto"),3], wait:["wait",L("Wait for price","Aspettare il prezzo"),2],
+            "possible trap":["trap",L("Possible trap","Possibile trappola"),1], exclude:["excl",L("Exclude","Da escludere"),0]};
+const LT_Q = IT ? {excellent:"eccellente", good:"buona", fails:"bocciata", "n/a":"non valutata"} : {excellent:"Excellent", good:"Good", fails:"Fails", "n/a":"Not rated"};
+const LT_P = IT ? {cheap:"conveniente", "in line":"in linea", expensive:"caro", "n/a":"non stimato"} : {cheap:"Cheap", "in line":"In line", expensive:"Expensive", "n/a":"Not valued"};
+const LT_PR = IT ? {cyclical:"utili ciclici", steady:"utili stabili", mixed:"utili misti"} : {};
+function ltCell(d){
+  const c = d.lt, l = c && LT[c.v];
+  if(!l) return `<td class="l"><span class="lt na" title="${L('no verdict: quality or fair value not measurable','nessun giudizio: qualità o fair value non misurabili')}">-</span></td>`;
+  const nm = IT ? {good:'Buona azienda, prezzo giusto',wait:'Aspettare il prezzo',trap:'Possibile trappola',excl:'Da escludere'}
+                : {good:'Good business, fair price',wait:'Wait for the price',trap:'Possible trap',excl:'Exclude'};
+  const tip = `${nm[l[0]]}. ${L('Business','Business')} ${LT_Q[c.q]||c.q} · ${L('price','prezzo')} ${LT_P[c.p]||c.p}${c.d!=null?` (${c.d>=0?'+':''}${(c.d*100).toFixed(0)}% ${L('vs fair value','rispetto al fair value')})`:''}${c.pr?` · ${IT?(LT_PR[c.pr]||c.pr):c.pr+' earnings'}`:''}`;
+  return `<td class="l"><span class="lt ${l[0]}" title="${esc(tip)}">${l[1]}</span></td>`;
+}
+
+// celle della vista PERFORMANCE
+function pctCell(v, k){
+  if(v==null) return `<td><span class="pc na">-</span></td>`;
+  if(k==='vol') return `<td><span class="pc">${(v*100).toFixed(0)}%</span></td>`;
+  if(k==='rv') return `<td><span class="pc ${v>0?'pos':v<0?'neg':''}">${v.toFixed(2)}</span></td>`;
+  if(k==='rsi') return `<td><span class="pc ${v<30?'rsi-lo':v>70?'rsi-hi':''}" title="${v<30?L('oversold','ipervenduto'):v>70?L('overbought','ipercomprato'):''}">${v.toFixed(0)}</span></td>`;
+  if(k==='ma200') return `<td><span class="pc ${v>=0?'pos':'neg'}" title="${(v*100).toFixed(1)}% ${L('vs the 200-session average','rispetto alla media delle ultime 200 sedute')}">${v>=0?'&#8599;&#65038;':'&#8600;&#65038;'} ${(v*100).toFixed(0)}%</span></td>`;
+  const x = v*100, d = Math.abs(x) >= 100 ? 0 : 1;
+  return `<td><span class="pc ${x>0?'pos':x<0?'neg':''}">${x>0?'+':''}${x.toFixed(d)}%</span></td>`;
+}
+function ncols(){ return 3 + (VIEW==='perf' ? PCOLS.length - 1 : COL_KEYS.length + 1); }
+function renderHead(){
+  document.querySelector('table').classList.toggle('vperf', VIEW==='perf');
+  const first = `<th class="sortth" data-sort="rank" onclick="setSort('rank')">#<span class="sar"></span></th>
+      <th class="l sortth" data-sort="ticker" onclick="setSort('ticker')">${isStockCls()?L('Stock','Titolo'):L('Instrument','Strumento')}<span class="sar"></span></th>`;
+  document.getElementById("thead").innerHTML = VIEW==='perf'
+    ? first + PCOLS.map(([k,l,t])=>`<th class="sortth" data-sort="${k}" onclick="setSort('${k}')" data-tip="${t}">${l}<span class="sar"></span></th>`).join('')
+    : FACT_HEAD;
+}
+// barre TIPO e VISTA
+function renderModebar(){
+  const n = c => c==='all' ? DATA.length + ETFS.length : c==='stock' ? DATA.length : ETFS.filter(e=>e.cls===c).length;
+  const cb = document.getElementById("clsbar");
+  cb.style.display = PF ? 'none' : '';           // in modalita' portafoglio la lista e' quella del portafoglio
+  cb.innerHTML = Object.keys(CLS_LAB).filter(c=>c==='stock'||c==='all'||n(c)).map(c=>
+    `<span class="mchip ${CLS===c?'on':''}" onclick="setCls('${c}')">${CLS_LAB[c]}<small>${n(c)}</small></span>`).join('');
+  const fOk = CLS==='stock' || CLS==='all';
+  document.getElementById("viewbar").innerHTML =
+    `<span class="mchip ${VIEW==='factors'?'on':''} ${fOk?'':'dis'}" ${fOk?`onclick="setView('factors')"`:''} title="${fOk?L('score and the 6 factors','score e i 6 fattori'):L('factors exist only for stocks','i fattori esistono solo per le azioni')}">${L('Factors','Fattori')}</span>`
+    + `<span class="mchip ${VIEW==='perf'?'on':''}" onclick="setView('perf')" title="${L('returns, risk and trend','rendimenti, rischio e trend')}">Performance</span>`;
+  document.getElementById("fbtn").parentElement.style.visibility = fOk ? '' : 'hidden';   // filtri solo sulle azioni
+  const t = document.getElementById("htitle");
+  t.textContent = CLS==='stock' ? L('S&P 500 ranking','Classifica S&P 500') : CLS==='all' ? L('All instruments','Tutti gli strumenti') : `ETF · ${CLS_LAB[CLS]}`;
+}
+function syncUrl(){
+  const q = new URLSearchParams(location.search);
+  CLS==='stock' ? q.delete('cls') : q.set('cls', CLS);
+  VIEW==='perf' ? q.set('view','perf') : q.delete('view');
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
+}
+function setCls(c){
+  CLS = c;
+  if(c!=='stock') VIEW = 'perf';                 // ETF senza fattori; ALL parte dalla vista comune a tutti
+  if(c==='stock'){ VIEW = 'factors'; sortKey = 'rank'; sortDir = 1; }   // 17/12: tornando alle azioni, la vista e l'ordine di default
+  else if(!PCOLS.some(p=>p[0]===sortKey)){ sortKey='r1y'; sortDir=-1; }
+  renderModebar(); renderHead(); syncUrl(); render();
+}
+function setView(v){
+  VIEW = v;
+  const valid = v==='perf' ? PCOLS.map(p=>p[0]) : [...COL_KEYS, 'score'];
+  if(!['rank','ticker',...valid].includes(sortKey)){ sortKey = isStockCls() ? 'rank' : 'r1y'; sortDir = sortKey==='rank' ? 1 : -1; }
+  renderModebar(); renderHead(); syncUrl(); render();
+}
+
+// ── genera i filtri (slider + input number sincronizzati) ──
+function buildFilters(){
+  const row = document.getElementById("filter-row");
+  // filtro settore
+  row.innerHTML = `<div class="filt"><label>${L('Sector','Settore')}</label>
+    <select id="f-sector"><option value="">${L('All sectors','Tutti i settori')}</option></select></div>` +
+    STATS.map(([k,lbl,tip])=>`
+    <div class="filt"><label title="${tip}">${lbl.charAt(0)+lbl.slice(1).toLowerCase()}</label>
+      <div class="lrow">
+        <input type="range" id="r-${k}" min="0" max="100" step="1" value="0">
+        <input type="number" id="n-${k}" min="0" max="100" value="0">
+      </div></div>`).join('') +
+    // SMART MONEY: slider a SOGLIA (non un percentile 0-100). Default 0 = tutti; avanti (+)
+    // isola i bonus forti (+6..+10). Lo short (malus) ha il suo checkbox dedicato sotto.
+    `<div class="filt"><label title="${L('Smart money bonus on the score (not a percentile). Slide right to keep only stocks with a strong smart-money buy signal (+6..+10). The short-spike penalty has its own button below.','Bonus smart money sullo score (non un percentile). Sposta a destra per tenere solo i titoli con un forte segnale di acquisto (+6..+10). La penalità del picco di short ha il suo pulsante qui sotto.')}">Smart money</label>
+      <div class="lrow">
+        <input type="range" id="r-smart" min="0" max="10" step="1" value="0">
+        <input type="number" id="n-smart" min="0" max="10" value="0">
+      </div></div>`;
+}
+
+function setFill(k){
+  const r = document.getElementById("r-"+k);
+  r.style.backgroundSize = r.value + "% 100%";
+}
+
+// FILTRI ATTIVI dei fattori come etichette: un clic toglie quel filtro
+function clearFilter(k){
+  if(k.startsWith('tog:')){ document.getElementById(k.slice(4)).checked=false; render(); return; }   // segnale acceso
+  if(k==='sector') document.getElementById("f-sector").value="";
+  else if(k==='smart'){ const r=document.getElementById("r-smart"), n=document.getElementById("n-smart"); r.value=0; n.value=0; r.style.backgroundSize="0% 100%"; }
+  else { document.getElementById("r-"+k).value=0; document.getElementById("n-"+k).value=0; setFill(k); }
+  render();
+}
+function renderActive(){
+  const af=[];
+  const sec=document.getElementById("f-sector").value;
+  if(sec) af.push(['sector',`${L('sector','settore')}: ${secName(sec)}`]);
+  STATS.forEach(([k,lbl])=>{ const v=+document.getElementById("n-"+k).value; if(v>0) af.push([k,`${lbl.toLowerCase()} ≥ ${v}`]); });
+  const sm=+document.getElementById("n-smart").value; if(sm>0) af.push(['smart',`smart money ≥ +${sm}`]);
+  // anche i SEGNALI accesi (politician, uptrend, just reported...): etichetta = testo del pulsante
+  document.querySelectorAll('.togs input:checked').forEach(c=>af.push(['tog:'+c.id, c.closest('.tog').textContent.trim().toLowerCase()]));
+  document.getElementById("activef").innerHTML = af.map(([k,t])=>`<span class="af" onclick="clearFilter('${k}')" title="${L('remove this filter','togli questo filtro')}">${t} &times;</span>`).join('');
+  const n=af.length;
+  document.getElementById("fcount").textContent = n ? ` (${n})` : '';
+  document.getElementById("fbtn").classList.toggle('act', n>0);
+}
+// FILTERS: riquadro a comparsa; si chiude cliccando fuori o con Esc
+function closeFilters(){ const p=document.getElementById("fpanel"), b=document.getElementById("fbtn");
+  p.hidden=true; b.classList.remove('on'); b.setAttribute('aria-expanded','false'); }
+document.addEventListener("click", e=>{ if(!e.target.closest('.fwrap')) closeFilters(); });
+document.addEventListener("keydown", e=>{ if(e.key==='Escape') closeFilters(); });
+document.getElementById("fbtn").addEventListener("click", ()=>{
+  const p=document.getElementById("fpanel"), b=document.getElementById("fbtn");
+  p.hidden=!p.hidden; b.classList.toggle('on', !p.hidden); b.setAttribute('aria-expanded', String(!p.hidden));
+});
+// RESET ALL compare solo quando c'e' qualcosa da azzerare: un cursore, il settore, un segnale, la ricerca
+function anyFilter(){
+  if(document.getElementById("f-sector").value) return true;
+  if((document.getElementById("search").value||"").trim()) return true;
+  if(KEYS.some(k=>+document.getElementById("n-"+k).value>0) || +document.getElementById("n-smart").value>0) return true;
+  return ["lt-good","lt-wait","lt-trap","sm-congress","sm-insider","sm-buyback","sm-short","mv-up","mv-down","ea-soon","ea-done","ea-filed"]
+    .some(id=>document.getElementById(id).checked);
+}
+
+// rendering fluido: batch con requestAnimationFrame (evita lag su ogni tick dello slider)
+let pending=false;
+function scheduleRender(){ if(!pending){ pending=true; requestAnimationFrame(()=>{ pending=false; render(); }); } }
+
+// STATO dei filtri letto una volta sola, e il controllo del singolo titolo separato: cosi' si puo'
+// provare la selezione attuale CON un pulsante in piu' (disabilitato se darebbe 0 risultati)
+const TOGS = {"lt-good":"ltg","lt-wait":"ltw","lt-trap":"ltt","sm-congress":"cong","sm-insider":"ins","sm-buyback":"bb","sm-short":"short","mv-up":"up",
+              "mv-down":"down","ea-soon":"earn","ea-done":"reported","ea-filed":"filed"};
+function readState(){
+  const st = {sec: document.getElementById("f-sector").value,
+              q: (document.getElementById("search").value||"").trim().toUpperCase(),
+              mins: {}, minSmart: +document.getElementById("n-smart").value};   // soglia bonus smart money
+  KEYS.forEach(k=> st.mins[k] = +document.getElementById("n-"+k).value);
+  for(const [id,key] of Object.entries(TOGS)) st[key] = document.getElementById(id).checked;
+  return st;
+}
+function passes(d, st){
+  if(st.q && !((d.ticker||"").toUpperCase().includes(st.q) || (d.name||"").toUpperCase().includes(st.q))) return false;
+  if(d.cls && d.cls!=='stock') return true;       // ETF: solo la ricerca (i filtri sono sui fattori delle societa')
+  if(st.sec && d.sector!==st.sec) return false;
+  // LONG TERM: i giudizi accesi valgono in OR (un titolo ha un solo giudizio)
+  if(st.ltg || st.ltw || st.ltt){
+    const v = d.lt && d.lt.v;
+    if(!((st.ltg && v==='closer look') || (st.ltw && v==='wait') || (st.ltt && v==='possible trap'))) return false;
+  }
+  // tipologia smart money: se attivo, il titolo DEVE avere quel segnale
+  if(st.cong && !d.sm_congress) return false;
+  if(st.ins && !d.sm_insider) return false;
+  if(st.bb && !d.sm_buyback) return false;
+  if(st.short && !d.sm_short) return false;
+  // EARNINGS: stessa finestra del badge (14 giorni), cosi' il filtro seleziona esattamente i titoli col badge
+  if(st.earn){
+    if(!d.next_earnings) return false;
+    const gg = Math.round((new Date(d.next_earnings) - new Date().setHours(0,0,0,0))/86400000);
+    if(gg < 0 || gg > EARN_DAYS) return false;
+  }
+  // JUST REPORTED: risultati entro 3 sedute (flag dal backend, che conosce il calendario di borsa)
+  if(st.reported && !d.reported_recently) return false;
+  if(st.filed && !d.filed_recently) return false;
+  // TREND: una sola casella = quella direzione; entrambe = tutti i titoli che si sono mossi
+  if(st.up || st.down){
+    const mv = d.mv_delta;
+    if(mv == null) return false;
+    if(st.up && !st.down && mv <= 0) return false;
+    if(st.down && !st.up && mv >= 0) return false;
+  }
+  // solo col cursore sopra lo zero: a zero il filtro e' spento (MDT ha smart money -5 e spariva senza filtri)
+  if(st.minSmart > 0 && (d.smartmoney ?? 0) < st.minSmart) return false;
+  // in modalita' portafoglio i gruppi in OR non sono rappresentabili dagli slider (AND): li applico qui
+  if(PF && !pfPass(d)) return false;
+  return KEYS.every(k => (d[k]??0) >= st.mins[k]);
+}
+// un pulsante SPENTO che, acceso, lascerebbe 0 titoli viene disabilitato (grigio, non cliccabile)
+function updateToggles(st){
+  for(const [id,key] of Object.entries(TOGS)){
+    const inp = document.getElementById(id), lab = inp.closest("label");
+    if(inp.checked){ inp.disabled=false; lab.classList.remove("off"); continue; }
+    const trial = Object.assign({}, st, {[key]: true});
+    const n = DATA.reduce((c,d)=>c+(passes(d,trial)?1:0), 0);
+    inp.disabled = n===0; lab.classList.toggle("off", n===0);
+    lab.dataset.n = n;
+  }
+}
+
+// SOTTOTITOLO (17/12): dice come e' ordinata la tabella e di quando sono i dati, secondo strumento, vista e colonna
+let UPD = {};
+function renderMeta(){
+  const lab = sortKey==='rank' ? (CPOS ? L('In the portfolio order','Nell\'ordine del portafoglio') : L('Ranked by factor score','Ordinati per score dei fattori'))
+    : sortKey==='ticker' ? L('Sorted by ticker','Ordinati per ticker')
+    : L('Sorted by ','Ordinati per ') + ((PCOLS.find(c=>c[0]===sortKey)||[])[1] || (STATS.find(c=>c[0]===sortKey)||[])[1]
+        || {score:'score', smartmoney:'smart money', lt_rank:'long term'}[sortKey] || sortKey)
+      + (sortDir<0 ? L(', highest first',', dal più alto') : L(', lowest first',', dal più basso'));
+  const when = VIEW==='perf' ? (UPD.perf ? L(`prices of ${UPD.perf}`,`prezzi del ${UPD.perf}`) : '')
+                             : (UPD.rank ? L(`updated ${UPD.rank}`,`aggiornato al ${UPD.rank}`) : '');
+  document.getElementById("meta").textContent = lab + (when ? ' · ' + when : '');
+}
+function render(){
+  const st = readState();
+  renderMeta();
+  const src = PF || CLS==='stock' ? viewData() : CLS==='all' ? [...viewData(), ...ETFS] : ETFS.filter(e=>e.cls===CLS);
+  const rows = src.filter(d=>passes(d, st));
+  updateToggles(st);
+  // ORDINAMENTO: ticker alfabetico, gli altri numerici (null in fondo). score usa `score` (=score_100).
+  rows.sort((a,b)=>{
+    if(CPOS && sortKey==='rank'){        // modalita' candidati: ordine del portafoglio, i posseduti fuori lista in fondo
+      const ka = CPOS[a.ticker] ? CPOS[a.ticker].k : 1e9, kb = CPOS[b.ticker] ? CPOS[b.ticker].k : 1e9;
+      return sortDir * (ka - kb);
+    }
+    if(sortKey==='ticker') return sortDir * (a.ticker||'').localeCompare(b.ticker||'');
+    const va=a[sortKey], vb=b[sortKey];
+    if(va==null && vb==null) return 0;
+    if(va==null) return 1;                 // i mancanti sempre in fondo
+    if(vb==null) return -1;
+    return sortDir * (va - vb);
+  });
+  // aggiorna le frecce negli header
+  document.querySelectorAll("thead th.sortth").forEach(th=>{
+    const s=th.querySelector(".sar");
+    s.textContent = th.dataset.sort===sortKey ? (sortDir>0?' ▲':' ▼') : '';
+    th.classList.toggle("active", th.dataset.sort===sortKey);
+  });
+  renderActive();
+  document.getElementById("reset").classList.toggle("dis", !anyFilter());   // sempre visibile, spento se non serve
+  document.getElementById("count").textContent = `${rows.length} ${isStockCls()||PF?L('stocks','titoli'):L('instruments','strumenti')}`;
+  let lastGrp = null;
+  const grpRow = d => {                  // intestazione di settore (SECTOR MOMENTUM) quando cambia gruppo
+    if(!CPOS || sortKey!=='rank') return '';
+    const g = CPOS[d.ticker] ? (CPOS[d.ticker].grp || '') : '~';
+    if(g === lastGrp || (g === '' && lastGrp === null && !CITEMS.some(i=>i.grp))) { lastGrp = g; return ''; }
+    lastGrp = g;
+    return `<tr class="cgrp"><td colspan="${ncols()}">${g === '~' ? L('HELD, NO LONGER A CANDIDATE','IN PORTAFOGLIO, NON PIÙ CANDIDATO') : (IT ? secName(g) : g).toUpperCase()}</td></tr>`;
+  };
+  const rkCell = d => {
+    if(!CPOS) return `<td class="rk">${d.rank ?? '-'}</td>`;
+    const c = CPOS[d.ticker];
+    return `<td class="rk" title="${L('overall rank','posizione in classifica')} #${d.rank}">${c ? c.pos : '-'}</td>`;
+  };
+  // etichette con la spiegazione nel tooltip (08/11: prima era un paragrafo sopra la tabella)
+  const ch = chPf(), ent = ch ? ch.entry : PF && PF.candidates && PF.candidates.entry, kp = ch ? ch.keep : PF && PF.candidates && PF.candidates.keep;
+  const grouped = CITEMS.some(i=>i.grp), when = isPast() ? L(`on ${CDATE}`,`il ${CDATE}`) : L('now','oggi');
+  const exitRule = ch && ch.rules ? ch.rules.exit : L('sold at the next rebalance','venduto al prossimo ribilancio');
+  const tIn = grouped ? L('IN: chosen in its sector, bought at the next rebalance if not held','IN: scelto nel suo settore, comprato al prossimo ribilancio se non è già in portafoglio')
+    : L(`IN: among the first ${ent}, bought at the next rebalance if not held`,`IN: tra i primi ${ent}, comprato al prossimo ribilancio se non è già in portafoglio`);
+  const tKeep = L(`KEEP: up to #${kp}: a holding here is not sold`,`KEEP: fino al #${kp}: un titolo in portafoglio qui non si vende`);
+  const tHeld = L(`HELD: in the portfolio ${when}. Exit: ${exitRule}`,`HELD: in portafoglio ${when}. Uscita: ${exitRule}`);
+  const tOut = L(`OUT: held ${when} but no longer a candidate. Exit: ${exitRule}`,`OUT: in portafoglio ${when} ma non più candidato. Uscita: ${exitRule}`);
+  const pfTags = d => {
+    if(!CPOS) return '';
+    const c = CPOS[d.ticker], h = pfHeld(d.ticker);
+    return (h ? `<span class="ztag zheld" title="${esc(tHeld)}">HELD</span>` : '')
+      + (c && c.zone==='in' ? `<span class="ztag zin" title="${esc(tIn)}">IN</span>` : '')
+      + (c && c.zone==='keep' ? `<span class="ztag zkeep" title="${esc(tKeep)}">KEEP</span>` : '')
+      + (h && !c ? `<span class="ztag zout" title="${esc(tOut)}">OUT</span>` : '');
+  };
+  document.getElementById("tbody").innerHTML = rows.map(d=>`${grpRow(d)}
+    <tr onclick="location.href='stock.html?t=${d.ticker}'">
+      ${rkCell(d)}
+      <td class="l"><span class="tk">${d.ticker}</span>${d.cls&&d.cls!=='stock'?`<span class="ccls">${CLS_ONE[d.cls]||d.cls}</span>`:''}${pfTags(d)}${earnBadge(d)}${reportedBadge(d)}${filedBadge(d)}<span class="nm">${esc(d.name||'')}${d.sector?' &middot; '+esc(secName(d.sector)):''}</span></td>
+      ${VIEW==='perf' ? PCOLS.map(([k])=>pctCell(d[k], k)).join('') : `<td class="sc">${d.score??'-'}${moverBadge(d)}</td>
+      ${COL_KEYS.map(k=> k==='smartmoney' ? smartCell(d) : statCell(d[k])).join('')}${ltCell(d)}`}
+    </tr>`).join('');
+}
+
+function wireFilters(){
+  KEYS.forEach(k=>{
+    const r=document.getElementById("r-"+k), n=document.getElementById("n-"+k);
+    setFill(k);
+    r.addEventListener("input", ()=>{ n.value=r.value; setFill(k); scheduleRender(); });
+    n.addEventListener("input", ()=>{
+      let v=Math.max(0,Math.min(100, +n.value||0)); r.value=v; setFill(k); scheduleRender();
+    });
+  });
+  // slider SMART bipolare (-5..+10): riempimento mappato sul range, non su 0-100.
+  const rs=document.getElementById("r-smart"), ns=document.getElementById("n-smart");
+  const fillSmart=()=>{ rs.style.backgroundSize = (rs.value/10*100)+"% 100%"; };
+  fillSmart();
+  rs.addEventListener("input", ()=>{ ns.value=rs.value; fillSmart(); scheduleRender(); });
+  ns.addEventListener("input", ()=>{
+    let v=Math.max(0,Math.min(10, Math.round(+ns.value||0))); rs.value=v; fillSmart(); scheduleRender();
+  });
+  document.getElementById("f-sector").addEventListener("change", render);
+  document.getElementById("search").addEventListener("input", scheduleRender);
+  ["lt-good","lt-wait","lt-trap","sm-congress","sm-insider","sm-buyback","sm-short","mv-up","mv-down","ea-soon","ea-done","ea-filed"].forEach(id=>
+    document.getElementById(id).addEventListener("change", render));
+}
+
+document.getElementById("reset").addEventListener("click", ()=>{
+  KEYS.forEach(k=>{ document.getElementById("r-"+k).value=0; document.getElementById("n-"+k).value=0; setFill(k); });
+  // slider SMART torna a 0 (neutro: mostra tutti), non al minimo
+  const rs=document.getElementById("r-smart"), ns=document.getElementById("n-smart");
+  rs.value=0; ns.value=0; rs.style.backgroundSize="0% 100%";
+  document.getElementById("f-sector").value=""; document.getElementById("search").value="";
+  ["lt-good","lt-wait","lt-trap","sm-congress","sm-insider","sm-buyback","sm-short","mv-up","mv-down","ea-soon","ea-done","ea-filed"].forEach(id=>document.getElementById(id).checked=false);
+  render();
+});
+
+buildFilters();
+wireFilters();
+
+// ─── MODALITA' PORTAFOGLIO (stocks.html?pf=<id>) ────────────────────────────────────────
+// Applica ai filtri le soglie del portafoglio e, sopra la tabella, mostra i titoli che il
+// portafoglio HA IN PANCIA ma che oggi NON le passano piu': sono le uscite candidate al
+// prossimo ribilancio, l'informazione operativa che il ranking da solo non da'.
+let PF = null;
+
+// I gruppi in OR (es. "value>=76 OPPURE upside>=76") non sono esprimibili con gli slider,
+// che sono AND: li applico nel filtro e li dichiaro nel pannello, cosi' il conteggio resta
+// corretto anche se gli slider non li mostrano.
+// CANDIDATI DI OGGI (dal motore del portafoglio, portfolios.json -> candidates): ordine, zona, settore.
+// CPOS: ticker -> {k: indice globale per l'ordinamento, pos: posto (dentro il settore se a gruppi), zone, grp}
+let CPOS = null;
+// STORICO DEI CANDIDATI (08/11, web/candidates_hist.json): CH = file, CDATE = data del ranking mostrata (null = l'ultima),
+// CITEMS = candidati di quella data
+let CH = null, CDATE = null, CITEMS = [];
+const chPf = () => CH && PF && CH.pf[PF.id];
+const chDates = () => chPf() ? Object.keys(chPf().dates).sort() : [];
+const isPast = () => CDATE && chDates().length && CDATE !== chDates().slice(-1)[0];
+function buildCpos(){
+  CPOS = null; CITEMS = [];
+  if(!PF || !PF.candidates) return;
+  const h = chPf();
+  CITEMS = h && CDATE && h.dates[CDATE]
+    ? h.dates[CDATE].map(([t, z, g])=>({t, zone: z==='i' ? 'in' : z==='k' ? 'keep' : '', grp: g}))
+    : PF.candidates.items;
+  CPOS = {}; const per = {};
+  CITEMS.forEach((it, k)=>{ const g = it.grp || ''; per[g] = (per[g]||0) + 1;
+    CPOS[it.t] = {k, pos: per[g], zone: it.zone, grp: it.grp}; });
+}
+// posseduti: oggi le posizioni aperte; a una data passata quelle in portafoglio a fine seduta di quel giorno
+function heldSet(){
+  if(!PF) return new Set();
+  if(isPast()){ const r = (PF.live||[]).find(x=>x.date===CDATE); return new Set((r && r.detail || []).map(x=>x.ticker)); }
+  return new Set(PF.holdings.map(h=>h.ticker));
+}
+let HELD = new Set();
+const pfHeld = tk => HELD.has(tk);
+// righe della tabella: a una data passata i PUNTEGGI di quel giorno (non quelli di oggi) e niente badge di oggi
+function viewData(){
+  if(!isPast() || !CH.f[CDATE]) return DATA;
+  const f = CH.f[CDATE], cols = CH.cols, byTk = Object.fromEntries(DATA.map(d=>[d.ticker, d]));
+  const tks = new Set([...Object.keys(CPOS||{}), ...HELD]);
+  return [...tks].map(tk=>{
+    const base = byTk[tk] || {ticker: tk, name: '', sector: ''}, v = f[tk];
+    const row = Object.assign({}, base, {next_earnings: null, reported_recently: false, filed_recently: false, mv_delta: null});
+    if(v) cols.forEach((c, i)=>{ row[c] = v[i]; });
+    return row;
+  });
+}
+function setCDate(v){
+  const ds = chDates(); if(!ds.length) return;
+  const i = typeof v === 'string' ? ds.indexOf(v) : Math.max(0, Math.min(ds.length-1, ds.indexOf(CDATE) + v));
+  CDATE = ds[i < 0 ? ds.length-1 : i];
+  buildCpos(); HELD = heldSet(); renderPfPanel(); render();
+}
+function pfPass(d){
+  if(!PF) return true;
+  // con i candidati: la tabella mostra i candidati di oggi + i titoli in portafoglio (anche se non lo sono piu')
+  if(CPOS) return !!CPOS[d.ticker] || pfHeld(d.ticker);
+  if(!PF.filters) return pfHeld(d.ticker);
+  const f = PF.filters;
+  for(const [k,thr] of Object.entries(f.all||{})) if((d[k] ?? -99) < thr) return false;
+  for(const g of (f.any||[])){
+    if(!Object.entries(g).some(([k,thr]) => (d[k] ?? -99) >= thr)) return false;
+  }
+  return true;
+}
+
+// quali valori di un titolo sono FUORI soglia (per evidenziarli)
+function pfFails(d){
+  if(!PF || !PF.filters) return [];
+  const f = PF.filters, out = [];
+  for(const [k,thr] of Object.entries(f.all||{}))
+    if((d[k] ?? -99) < thr) out.push({k, val:d[k] ?? null, thr});
+  for(const g of (f.any||[])){
+    const ok = Object.entries(g).some(([k,thr]) => (d[k] ?? -99) >= thr);
+    if(!ok) for(const [k,thr] of Object.entries(g)) out.push({k, val:d[k] ?? null, thr, or:true});
+  }
+  return out;
+}
+
+function applyPfToSliders(){
+  if(!PF || !PF.filters || CPOS) return;
+  const all = PF.filters.all || {};
+  KEYS.forEach(k=>{
+    const v = all[k] ?? 0;
+    const r=document.getElementById("r-"+k), n=document.getElementById("n-"+k);
+    if(r && n){ r.value=v; n.value=v; setFill(k); }
+  });
+  const sm = document.getElementById("r-smart"), smn = document.getElementById("n-smart");
+  if(sm && smn){ const v = all.smartmoney ?? 0; sm.value=v; smn.value=v; }
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function renderPfPanel(){
+  const el = document.getElementById("pfbox");
+  if(!PF){ el.hidden = true; return; }
+  el.hidden = false;
+  const held = PF.holdings.map(h=>h.ticker);
+  const byTk = Object.fromEntries(DATA.map(d=>[d.ticker,d]));
+  const head = `<div class="pfhdr"><div><div class="pfey">${CPOS && isPast() ? L('Ranking','Classifica') : L('Current ranking','Classifica attuale')}</div>
+    <div class="pfnm">${PF.name.split('—')[0].trim()}</div></div>
+    <a class="pfback" href="portfolio.html?pf=${PF.id}">${L('Back to the portfolio','Torna al portafoglio')} &rarr;</a></div>`;
+  if(CPOS){
+    // data del ranking (con frecce per andare indietro e avanti) + le regole del portafoglio in ordine
+    const ds = chDates(), cd = CDATE || PF.candidates.date, i = ds.indexOf(cd), last = ds.length-1;
+    const nav = ds.length ? `<div class="cdate"><span class="lb">${L('ranking of','classifica del')}</span>
+        <span class="arr ${i<=0?'off':''}" title="${L('previous session','seduta precedente')}" onclick="setCDate(-1)">&#9664;</span>
+        <select onchange="setCDate(this.value)">${ds.slice().reverse().map(d=>`<option value="${d}" ${d===cd?'selected':''}>${d}${d===ds[last]?L(' (latest)',' (ultima)'):''}</option>`).join('')}</select>
+        <span class="arr ${i>=last?'off':''}" title="${L('next session','seduta successiva')}" onclick="setCDate(1)">&#9654;</span>
+        ${i<last?`<span class="today" onclick="setCDate('${ds[last]}')">${L('back to latest',"torna all'ultima")}</span>`:''}</div>`
+      : `<div class="cdate"><span class="lb">${L('ranking of','classifica del')}</span> ${cd}</div>`;
+    const R = chPf() && chPf().rules;
+    const rules = R ? `<div class="rgrid">
+        <div class="rk">${L('FILTERS','FILTRI')}</div><div>${R.filters.map(x=>`<span class="rchip">${esc(x)}</span>`).join('')}</div>
+        <div class="rk">${L('ORDER','ORDINE')}</div><div>${esc(R.order)}</div>
+        <div class="rk">${L('BUYS','ACQUISTI')}</div><div>${esc(R.buy)}</div>
+        <div class="rk">${L('EXIT','USCITA')}</div><div>${esc(R.exit)}</div></div>` : '';
+    el.innerHTML = head + nav + rules;
+    return;
+  }
+  if(!PF.filters){
+    // nessun filtro da verificare: dove stanno oggi i titoli in portafoglio (rank e score)
+    const inR = held.map(tk=>byTk[tk]).filter(Boolean).sort((a,b)=>a.rank-b.rank);
+    const out = held.filter(tk=>!byTk[tk]);
+    el.innerHTML = head + `<div class="pfsub">${L(`${held.length} holdings · today's rank and score below; the table shows only them`,`${held.length} titoli in portafoglio · posizione e score di oggi qui sotto; la tabella mostra solo loro`)}</div>`
+      + `<div class="pfrow">${inR.map(d=>`<span class="tk" onclick="location.href='stock.html?t=${d.ticker}'">${d.ticker}</span><span class="pfrank">#${d.rank} · ${d.score}</span>`).join(' ')}</div>`
+      + (out.length ? `<div class="pfrow" style="color:var(--dim)">${L("not in today's ranking","non nella classifica di oggi")}: ${out.join(', ')}</div>` : '');
+    return;
+  }
+  const fuori = held.map(tk=>byTk[tk]).filter(d=>d && !pfPass(d));
+  const dentro = held.length - fuori.length;
+  const orNote = (PF.filters.any||[]).map(g=>
+    Object.entries(g).map(([k,t])=>`${k.toUpperCase()}>=${t}`).join(' OR ')).join(' · ');
+
+  let html = head + `
+    <div class="pfsub">${dentro}/${held.length} ${L('holdings still pass the filters','titoli in portafoglio passano ancora i filtri')}`
+    + (orNote ? L(` · plus: ${orNote} <span class="pfor">(not shown on the sliders: they are AND-only)</span>`,` · e inoltre: ${orNote.replace(/ OR /g,' O ')} <span class="pfor">(non visibili sui cursori, che valgono tutti insieme)</span>`) : '')
+    + `</div>`;
+  if(fuori.length){
+    html += `<div class="pfout"><b>&#9888; ${L('NO LONGER MATCHING','NON PASSANO PIÙ I FILTRI')}</b> — ${L('candidates to exit at the next rebalance','candidati a uscire al prossimo ribilancio')}:
+      ${fuori.map(d=>`<div class="pfrow">
+        <span class="tk" onclick="location.href='stock.html?t=${d.ticker}'">${d.ticker}</span>
+        <span class="pfrank">#${d.rank}</span>
+        ${pfFails(d).map(f=>`<span class="pfbad">${f.k.toUpperCase()} ${f.val ?? '-'}
+          <em>&lt; ${f.thr}${f.or?L(' (or)',' (o)'):''}</em></span>`).join('')}
+      </div>`).join('')}</div>`;
+  } else {
+    html += `<div class="pfok">&#10003; ${L('All holdings still match the filters.','Tutti i titoli in portafoglio passano ancora i filtri.')}</div>`;
+  }
+  el.innerHTML = html;
+}
+
+// ICONA REGIME: ora nella barra in alto di tutte le pagine (regime_icon.js)
+
+Promise.all([fetch('ranking.json?v='+Date.now()).then(r=>r.json()),
+             fetch('performance.json?v='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null),
+             fetch('criteria_index.json?v='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([j, pj, ci])=>{
+  DATA = j.stocks;
+  if(ci) DATA.forEach(d=>{ const c = ci.stocks[d.ticker]; if(c){ d.lt = c; d.lt_rank = LT[c.v] ? LT[c.v][2] : null; } });
+  if(pj){
+    pj.rows.forEach(r=>{ PERF[r.ticker] = r; });
+    DATA.forEach(d=>{ const p = PERF[d.ticker]; if(p) PCOLS.forEach(([k])=>{ d[k] = p[k]; }); });
+    ETFS = pj.rows.filter(r=>r.cls!=='stock').map(r=>Object.assign({sector:''}, r));
+  }
+  if(!CLS_LAB[CLS]) CLS = 'stock';
+  if(CLS!=='stock' && CLS!=='all') VIEW = 'perf';
+  if(VIEW==='perf' && !isStockCls()){ sortKey = 'r1y'; sortDir = -1; }
+  renderModebar(); renderHead();
+  UPD = {rank: j.meta.updated, perf: pj && pj.meta ? pj.meta.asof : null};
+  document.getElementById("htitle").title = L(`ranking updated ${j.meta.updated}`,`classifica aggiornata al ${j.meta.updated}`);
+  // quanti titoli riportano a breve: si vede PRIMA di spuntare il filtro
+  const nEarn = DATA.filter(x=>{
+    if(!x.next_earnings) return false;
+    const gg = Math.round((new Date(x.next_earnings) - new Date().setHours(0,0,0,0))/86400000);
+    return gg >= 0 && gg <= EARN_DAYS;
+  }).length;
+  const nRep = DATA.filter(x=>x.reported_recently).length;
+  const nFiled = DATA.filter(x=>x.filed_recently).length;
+  // TOOLTIP di ogni pulsante: cosa vuol dire il segnale e quanti titoli lo hanno oggi
+  const mt = j.meta.mv_thresholds || {'1d':5,'5d':7};
+  const cnt = f => DATA.filter(f).length;
+  const td = n => L(`${n} stocks today`,`${n} titoli oggi`);
+  const tips = IT ? {
+    "tt-ltg": `Buona azienda, prezzo giusto: un'azienda di qualità a un prezzo non sopra il nostro fair value (business check della pagina del titolo). ${td(cnt(x=>x.lt&&x.lt.v==='closer look'))}`,
+    "tt-ltw": `Aspettare il prezzo: un'azienda di qualità, ma con il prezzo sopra il nostro fair value. ${td(cnt(x=>x.lt&&x.lt.v==='wait'))}`,
+    "tt-ltt": `Possibile trappola: il prezzo sembra basso, ma l'azienda ha un difetto. ${td(cnt(x=>x.lt&&x.lt.v==='possible trap'))}`,
+    "tt-congress": `Acquisto di un politico: un membro del Congresso con buoni risultati passati ha comprato il titolo (il segnale dura 1-6 mesi, secondo il politico). ${td(cnt(x=>x.sm_congress))}`,
+    "tt-insider":  `Acquisto degli insider: chi lavora nell'azienda ha comprato almeno $5M netti negli ultimi 3 mesi. ${td(cnt(x=>x.sm_insider))}`,
+    "tt-buyback":  `Buyback: l'azienda ha annunciato un NUOVO programma di riacquisto di azioni negli ultimi 3 mesi. ${td(cnt(x=>x.sm_buyback))}`,
+    "tt-short":    `Picco di short: le vendite allo scoperto sono salite del 200% o più in una rilevazione FINRA (ultimi 3 mesi): una penalità sullo score. ${td(cnt(x=>x.sm_short))}`,
+    "tt-up":       `In salita: score salito di almeno ${mt['1d']} punti nell'ultima seduta o di ${mt['5d']} nelle ultime 5. ${td(cnt(x=>x.mv_delta>0))}`,
+    "tt-down":     `In discesa: score sceso di almeno ${mt['1d']} punti nell'ultima seduta o di ${mt['5d']} nelle ultime 5. ${td(cnt(x=>x.mv_delta<0))}`,
+    "tt-soon":     `Risultati a breve: annuncio dei risultati previsto entro ${EARN_DAYS} giorni. Value, quality e growth si ricalcolano quando arriva il bilancio, lo stesso giorno o qualche settimana dopo. ${td(nEarn)}`,
+    "tt-done":     `Appena annunciati: risultati annunciati nelle ultime 3 sedute (comunicato 8-K, voce 2.02). Il bilancio completo può arrivare lo stesso giorno o settimane dopo: è il filtro Bilancio depositato. ${td(nRep)}`,
+    "tt-filed":    `Bilancio depositato: bilancio (10-Q / 10-K) depositato nelle ultime 3 sedute, i fondamentali sono stati ricalcolati sui numeri nuovi. ${td(nFiled)}`} : {
+    "tt-ltg": `Good business, fair price: a quality business at a price not above our fair value (business check of the stock page). ${td(cnt(x=>x.lt&&x.lt.v==='closer look'))}`,
+    "tt-ltw": `Wait for the price: a quality business, but priced above our fair value. ${td(cnt(x=>x.lt&&x.lt.v==='wait'))}`,
+    "tt-ltt": `Possible trap: the price looks low, but the business has a flaw. ${td(cnt(x=>x.lt&&x.lt.v==='possible trap'))}`,
+    "tt-congress": `Politician buy: a member of Congress with a good track record bought the stock (signal lasts 1-6 months, depending on the politician). ${td(cnt(x=>x.sm_congress))}`,
+    "tt-insider":  `Insider buy: company insiders bought at least $5M net in the last 3 months. ${td(cnt(x=>x.sm_insider))}`,
+    "tt-buyback":  `Buyback: the company announced a NEW buyback program in the last 3 months. ${td(cnt(x=>x.sm_buyback))}`,
+    "tt-short":    `Short spike: short interest jumped 200% or more in a FINRA reading (last 3 months) - a penalty on the score. ${td(cnt(x=>x.sm_short))}`,
+    "tt-up":       `Uptrend: score up by at least ${mt['1d']} points in the last session or ${mt['5d']} in the last 5. ${td(cnt(x=>x.mv_delta>0))}`,
+    "tt-down":     `Downtrend: score down by at least ${mt['1d']} points in the last session or ${mt['5d']} in the last 5. ${td(cnt(x=>x.mv_delta<0))}`,
+    "tt-soon":     `Reporting soon: results expected to be announced within ${EARN_DAYS} days. Value, quality and growth are recalculated when the financial report is filed, the same day or a few weeks later. ${td(nEarn)}`,
+    "tt-done":     `Just reported: results announced in the last 3 sessions (official 8-K, item 2.02). The full financial report can come the same day or weeks later: that is the Filed filter. ${td(nRep)}`,
+    "tt-filed":    `Filed: financial report (10-Q / 10-K) filed in the last 3 sessions - the fundamentals were recalculated on the new numbers. ${td(nFiled)}`};
+  for(const [id,t] of Object.entries(tips)){ const el=document.getElementById(id); if(el) el.title=t; }
+  const secs = [...new Set(DATA.map(d=>d.sector))].sort();
+  const sel = document.getElementById("f-sector");
+  secs.forEach(s=>{ const o=document.createElement("option"); o.value=s; o.textContent=secName(s); sel.appendChild(o); });
+
+  const pfId = new URLSearchParams(location.search).get("pf");
+  if(!pfId){ render(); return; }
+  // in modalita' portafoglio servono anche i suoi filtri e le sue posizioni
+  fetch('portfolios.json?v='+Date.now()).then(r=>r.json()).then(pj=>{
+    PF = (pj.portfolios||[]).find(p=>p.id===pfId) || null;
+    if(PF){ CLS = 'stock'; buildCpos(); HELD = heldSet(); applyPfToSliders(); renderPfPanel(); renderModebar(); renderHead(); }
+    render();
+    // storico dei candidati (solo per i portafogli che hanno una lista): data selezionabile, regole
+    if(PF && PF.candidates) fetch('candidates_hist.json?v='+Date.now()).then(r=>r.ok?r.json():null).then(h=>{
+      if(!h || !h.pf[PF.id]) return;
+      CH = h;
+      const want = new URLSearchParams(location.search).get('day');   // ?pf=<id>&day=<data>: una data precisa
+      setCDate(want && chDates().includes(want) ? want : chDates().slice(-1)[0]);
+    }).catch(()=>{});
+  }).catch(()=>render());
+});
+</script>
+<script src="data_status.js?v=20261217b"></script>
+<script src="tips.js?v=20261218b"></script>
+<script src="trend_badge.js?v=20261218c"></script>
+</body>
+</html>

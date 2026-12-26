@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — Portfolios</title>
+<script src="theme.js?v=20261217b"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="paper.css?v=20261218g">
+<style>
+/* PAGINA PORTAFOGLI nel tema PAPER (18/12): stessi dati e funzioni della versione a colori (portfolios.json, recap.json),
+   riordinati come la pagina del titolo: testata col rendimento, scelta del portafoglio (categorie e portafogli in fila),
+   barra fissa delle sezioni, quattro riquadri, grafico e tabelle a righe sottili. Le viste BLENDED e COMPARE restano. */
+
+/* scelta del portafoglio: categorie (a segmenti) e i portafogli della categoria, col rendimento */
+.pick{display:flex;flex-direction:column;gap:10px;padding:2px 0 14px}
+.pick .r1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pick .tools{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pfrow{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}   /* una riga a scorrimento, sfuma a destra */
+.pfrow.end{-webkit-mask-image:none;mask-image:none}
+.pfrow a{flex:none}
+.pfrow a{font-size:12.5px;letter-spacing:.4px;font-weight:600;color:var(--text2);padding:5px 12px;border-radius:999px;border:1px solid var(--line2);white-space:nowrap;cursor:pointer}
+.pfrow a:hover{text-decoration:none;color:var(--text);border-color:var(--line)}
+.pfrow a.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.pfrow a .r{font-weight:500;margin-left:7px;font-size:12px}
+.pfrow a .r.pos{color:var(--pos)} .pfrow a .r.neg{color:var(--neg)}
+.pfrow a.on .r{color:inherit;opacity:.75}
+/* scelta di categoria e portafoglio nella barra fissa (22/12): restano a portata mentre scorri, col rendimento */
+.secnav .cur select{font:inherit;font-size:12.5px;letter-spacing:.4px;font-weight:600;height:28px;padding:0 6px;max-width:260px;
+  color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:999px;cursor:pointer}
+.secnav .cur select.cat{color:var(--text2);max-width:170px}
+.secnav .cur select option{background:var(--surface);color:var(--text)}   /* l'elenco aperto coi colori del tema (era bianco) */
+/* capsula del portafoglio: si vede "NOME +x% 3M ⌄", il menu vero e' sopra, trasparente (si apre cliccando la capsula) */
+.secnav .cur .pcap{position:relative;display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 10px 0 12px;background:var(--surface);
+  border:1px solid var(--line);border-radius:999px;color:var(--text);cursor:pointer;max-width:340px}
+.secnav .cur .pcap .nm{overflow:hidden;text-overflow:ellipsis}
+.secnav .cur .pcap:hover,.secnav .cur .pcap:focus-within{border-color:var(--text2)}
+.secnav .cur .pcap select{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;cursor:pointer}
+.secnav .cur .pcap .dn{color:var(--muted);font-size:10px}
+.secnav .cur .r{font-family:var(--f-num);font-size:12.5px;font-weight:600;white-space:nowrap}
+.secnav .cur .r.pos{color:var(--pos)} .secnav .cur .r.neg{color:var(--neg)}
+@media(max-width:640px){ .secnav .cur:has(select){display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-left:0;padding-left:0}
+  .secnav .cur select{max-width:none;flex:1;min-width:0} .secnav .cur .pcap{flex:1;min-width:0;max-width:none} }
+
+/* testata */
+/* come funziona: regole d'ingresso e d'uscita, poi il perche' */
+.how{border-top:2px solid var(--text);border-bottom:1px solid var(--line);margin-bottom:8px}
+.how summary{display:flex;align-items:center;gap:12px;padding:11px 2px;cursor:pointer;list-style:none;flex-wrap:wrap}
+.how summary::-webkit-details-marker{display:none}
+.how summary .v{font-family:var(--f-head);font-weight:var(--head-weight);font-size:17px}
+.how summary .t{color:var(--text2);font-size:14px;flex:1;min-width:240px}
+.how summary .pl{color:var(--muted);transition:transform .15s;font-size:18px;line-height:1}
+.how[open] summary .pl{transform:rotate(45deg)}
+.howgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;padding:4px 2px 18px;font-size:13.5px;line-height:1.55;color:var(--text2)}
+.howgrid .eyebrow{display:block;margin-bottom:6px;color:var(--text)}
+.howgrid b{color:var(--text);font-weight:600}
+.howgrid .comp{grid-column:1/-1;border-top:1px solid var(--line2);padding-top:12px}
+
+/* barra fissa delle sezioni */
+#s-hold .sxh h2::before{border-radius:50%}
+#s-sec .sxh h2::before{clip-path:polygon(50% 0,100% 100%,0 100%);width:13px;height:12px}
+#s-corr .sxh h2::before{transform:rotate(45deg) scale(.85)}
+#s-day .sxh h2::before{width:13px;height:5px}
+#s-eval .sxh h2::before{width:12px;height:12px;border-radius:2px}
+/* VALUTAZIONI (SECTOR REBOUND CLAUDE): esito, motivo, controlli della scheda, come e' andato il titolo nel giro */
+.vd{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.5px;padding:1px 7px;border:1px solid currentColor;border-radius:3px;white-space:nowrap}
+.vd.buy{color:var(--pos)} .vd.wait{color:var(--warn)} .vd.skip{color:var(--neg)}
+.evsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 14px}
+.evsum>div{border:1px solid var(--line);background:var(--surface);padding:10px 14px}
+.evsum .k{font-size:12px;color:var(--muted);margin-bottom:4px}
+.evsum .v{font-family:var(--f-num);font-size:20px;font-weight:600}
+.evsum .s{font-size:12.5px;color:var(--text2)}
+table.tbl td.why{text-align:left;white-space:normal;min-width:280px;max-width:520px;font-size:13px;line-height:1.45;color:var(--text2)}
+.ck{display:inline-block;font-size:11px;padding:0 6px;margin:4px 4px 0 0;border-radius:3px;border:1px solid var(--line);color:var(--text2);cursor:help}
+.ck.block{border-color:var(--neg);color:var(--neg)} .ck.warn{border-color:var(--warn);color:var(--warn)} .ck.plus{border-color:var(--pos);color:var(--pos)}
+.evth{margin-top:5px;font-size:12.5px;color:var(--text2)} .evth b{color:var(--text);font-weight:600}
+.evth .todo{color:var(--warn)}
+.late{font-size:11.5px;color:var(--muted);border-bottom:1px dotted var(--muted);cursor:help;white-space:nowrap}
+.evtodo{border:1px solid var(--line);border-left:3px solid var(--warn);padding:10px 14px;margin:0 0 14px;background:var(--surface);font-size:13.5px}
+.evflt{font:inherit;font-size:12.5px;height:28px;padding:0 6px;background:var(--surface);color:var(--text);border:1px solid var(--line)}
+
+/* quattro riquadri */
+
+/* prossima apertura */
+.orders{border:1px solid var(--line);border-left:3px solid var(--accent2);padding:12px 16px;margin:0 0 26px;background:var(--surface)}
+.orders.bad{border-left-color:var(--neg)}
+.orders .oh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.orders .oh h3{font-size:18px}
+.orders .oh .sub{color:var(--muted);font-size:13px}
+.orders .or{display:grid;grid-template-columns:70px 56px 1fr;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line2);font-size:13.5px}
+.orders .or:first-of-type{border-top:none}
+.orders .or .tk{font-weight:600}
+.orders .why{color:var(--text2)}
+.orders .foot{color:var(--muted);font-size:12.5px;margin-top:6px}
+.orders .warnl{color:var(--neg);font-size:13px;margin-top:6px}
+
+/* grafico */
+.ctl.bth{margin-top:22px}
+.ctl.bth b{font-family:var(--f-head);font-size:15px;margin-right:6px}
+.ctl .right{margin-left:auto}
+.perfgrid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:26px;align-items:start}
+/* composizione per settore, accanto al grafico */
+.comp .eyebrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:7px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.comp .seg span{font-size:11.5px;padding:3px 9px;letter-spacing:0;text-transform:none;font-weight:500}
+.comp .cs{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+
+/* tabelle */
+
+/* contributo per settore: barre ai due lati dello zero */
+
+/* correlazioni: celle colorate dal segno (blu negativo, terracotta positivo), nessun colore a zero */
+
+/* giorno per giorno */
+.tbl.daily td,.tbl.daily th{padding-left:6px;padding-right:6px}
+.tbl.daily tr.go td:first-child::before{content:'›';display:inline-block;width:12px;color:var(--muted);transition:transform .15s}
+.tbl.daily tr.go.open td:first-child::before{transform:rotate(90deg)}
+.tbl.daily tr.det>td{padding:4px 0 12px 20px;background:var(--surface)}
+.tbl.inner{font-size:13px} .tbl.inner td{padding:6px 8px}
+
+/* COMPARE */
+.cmpbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 16px;position:relative}
+.cmpbar .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.cchip{font-size:11.5px;letter-spacing:.5px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--text2);cursor:pointer;user-select:none;white-space:nowrap;background:var(--surface)}
+.cchip:hover{color:var(--text)}
+.cchip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.cchip.part{border-style:dashed;color:var(--text)}
+.cchip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}
+.popw{position:static}   /* le tendine si aprono dal bordo sinistro della barra: non escono a destra */
+.pop{position:absolute;top:36px;left:0;z-index:60;width:min(1124px,92vw);background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:0 12px 36px rgba(0,0,0,.22);padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 24px;max-height:82vh;overflow:auto}   /* 4 colonne: tutto in una schermata */
+.pop[hidden]{display:none}
+.tblx{overflow-x:auto}   /* 21/12: con le colonne delle operazioni la tabella puo' superare la pagina anche su schermi larghi */
+.pop.popc{width:290px}
+.pop.popc:not([hidden]){display:block}
+.pop .dot{display:inline-block;width:8px;height:8px;border-radius:50%}
+.pop label .d{margin-left:auto;font-size:12px;color:var(--muted)}
+.pop .g{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:600;margin:6px 0 2px}
+.pop label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);padding:2px 0;cursor:pointer}
+.pop label:hover{color:var(--text)}
+.pop label input{accent-color:var(--accent)}
+.pop .sw{width:14px;height:3px;border-radius:2px}
+.pop .foot{grid-column:1/-1;border-top:1px solid var(--line2);margin-top:8px;padding-top:8px;display:flex;justify-content:flex-end}
+.cmpcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.cmpcard{border-top:3px solid var(--line);padding-top:8px}
+.cmpcard .nm{font-size:12.5px;letter-spacing:.4px;font-weight:600;cursor:pointer}
+.cmpcard .nm:hover{text-decoration:underline}
+.cmpcard .cs{font-size:12.5px;color:var(--muted);margin:2px 0 4px}
+.pfn{font-size:12.5px;letter-spacing:.4px;font-weight:600}
+.pfn .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+
+@media(max-width:1000px){ .perfgrid,.howgrid{grid-template-columns:1fr} }
+.hd .px .vs .mu{color:var(--muted);margin-left:4px}
+.hd .px .asof{margin-top:8px}
+.hd .px .asof b{font-weight:600}
+/* cinque riquadri (rendimento, operazioni, rischio, diversificazione, posizioni) su una riga */
+.tiles.t5{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1000px){ .tiles.t5{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media(max-width:640px){ .tiles.t5{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools"><span id="langsw"></span><button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button></div>
+</div></header>
+<main class="pg">
+  <div class="pick" id="pick"></div>
+  <div id="head"></div>
+  <div id="content"><div class="none">Loading…</div></div>
+  <div class="footer" id="footer"></div>
+</main>
+<div id="chtip"></div>
+<script src="paper.js?v=20261221a"></script>
+<script>
+$('footer').innerHTML = L('Stock Arena &middot; forward tests started on real prices, no look-ahead &middot; not financial advice',
+  'Stock Arena &middot; forward test partiti su prezzi reali, senza sbirciare il futuro &middot; non è una consulenza finanziaria');
+if(IT) document.title = 'STOCK ARENA — Portafogli';
+// nome del portafoglio aperto con le frecce, a destra nella barra fissa
+// a destra nella barra fissa: menu della categoria, menu del portafoglio (con le frecce) e il suo rendimento sul
+// PERIODO scelto nell'Andamento (1M, 3M... Tutto; 3M finche' non si cambia), lo stesso dei riquadri
+function tabRet(t){
+  let W;
+  if(t.blend != null){
+    const s = (RECAP.blends[t.blend].series || []).filter(r => r.meta != null).map(r => ({d: r.date, a: r.meta}));
+    const m = (PERIODS.find(x => x[0] === perWin) || [])[1], last = s.length ? s[s.length - 1].d : '';
+    const ok = !m || (s.length && s[0].d <= monthsBack(last, m)), mm = ok ? m : 0;
+    let i0 = 0; if(mm){ const cut = monthsBack(last, mm); for(let j = 0; j < s.length && s[j].d <= cut; j++) i0 = j; }
+    W = s.slice(i0); const w = ok ? perWin : 'all';
+    return {ret: W.length > 1 ? (W[W.length - 1].a / W[0].a - 1) * 100 : null, win: w};
+  }
+  // Tutto = rendimento del conto dal capitale iniziale (come la testata e il riquadro), non dalla prima chiusura
+  const p = PF[t.idx], PD = perfData(p); W = PD.W;
+  if(PD.win === 'all' && !PD.simEnd && p.perf_live && p.perf_live.real != null) return {ret: p.perf_live.real, win: 'all'};
+  return {ret: W.length > 1 ? W[W.length - 1].a - 100 : null, win: PD.win};
+}
+// blend sul periodo scelto (come tabRet): rendimento, benchmark ed extra dalla prima seduta del periodo; Tutto se la storia e' piu' corta
+function blendWin(serie){
+  const s = (serie || []).filter(r => r.meta != null && r.bench != null);
+  if(s.length < 2) return null;
+  const m = (PERIODS.find(x => x[0] === perWin) || [])[1], last = s[s.length - 1].date;
+  const ok = !m || s[0].date <= monthsBack(last, m), mm = ok ? m : 0;
+  let i0 = 0; if(mm){ const cut = monthsBack(last, mm); for(let j = 0; j < s.length && s[j].date <= cut; j++) i0 = j; }
+  const a = s[i0], z = s[s.length - 1], ret = (z.meta / a.meta - 1) * 100, bret = (z.bench / a.bench - 1) * 100;
+  return {ret, bret, extra: ret - bret, start: a.date, win: ok ? perWin : 'all'};
+}
+const winLab = w => { const x = PERIODS.find(y => y[0] === w) || []; return IT ? x[3] : x[2]; };
+function curHtml(){
+  const ck = catOfView(); if(ck < 0) return '';
+  const c = CATS[ck];
+  const on = t => t.blend != null ? VIEW.kind === 'blend' && VIEW.k === t.blend : VIEW.kind === 'pf' && VIEW.i === t.idx;
+  const nm = t => t.blend != null ? (RECAP.blends[t.blend].short || RECAP.blends[t.blend].name) : short(PF[t.idx]);
+  const cur = c.tabs.find(on) || c.tabs[0];
+  const cats = CATS.map((x, k) => `<option value="${k}" ${k === ck ? 'selected' : ''}>${esc(x.title)}</option>`).join('');
+  const R = c.tabs.map(tabRet), rc = R[c.tabs.indexOf(cur)];
+  const tabs = c.tabs.map((t, j) => `<option value="${j}" ${t === cur ? 'selected' : ''}>${esc(nm(t))}  ${pct(R[j].ret, 1)}</option>`).join('');
+  const tip = L(`Account return over the period chosen in Performance (${winLab(rc.win)})`, `Rendimento del conto nel periodo scelto nell'Andamento (${winLab(rc.win)})`);
+  return `<select class="cat" onchange="pickCat(+this.value)" title="${attr(L('Category', 'Categoria'))}">${cats}</select>
+    <span class="ibtn" onclick="step(-1)" title="${L('Previous portfolio', 'Portafoglio precedente')}">&#8249;</span>
+    <span class="pcap" title="${attr(tip)}"><span class="nm">${esc(nm(cur))}</span><span class="r ${sgnc(rc.ret)}">${pct(rc.ret, 1)} <small style="color:var(--muted);font-weight:500">${winLab(rc.win)}</small></span><span class="dn">&#9660;</span><select onchange="pickTab(${ck}, +this.value)" aria-label="${attr(L('Portfolio', 'Portafoglio'))}">${tabs}</select></span>
+    <span class="ibtn" onclick="step(1)" title="${L('Next portfolio', 'Portafoglio successivo')}">&#8250;</span>`;
+}
+
+// ───────────── stato ─────────────
+let PF = [], RECAP = null, NAMES = {}, CATS = [];
+let VIEW = {kind: 'pf', i: 0};          // {kind:'pf', i} | {kind:'blend', k} | {kind:'cmp'}
+let tableTab = 'active', compMode = 'now', dayAll = false;
+let cmpSel = [], cmpInit = false, cmpPop = null, cmpWin = '3m';   // periodo del confronto (solo test reale, da settembre 2026)
+let cmpHold = 'open';   // TITOLI del confronto (25/12, richiesta dell'utente): posizioni aperte, chiuse o tutte, anche per 'In comune'
+// portafogli LIVE (entrano sull'evento del giorno): niente link al ranking filtrato; ETF: non sono nel ranking
+const LIVE_IDS = ["smartevent","postearning","ainews","aireported","aievents","aimovers","momdrop"];
+const NORANK_IDS = ["sectoretf","etfrebound","sectorrebound","sectorreboundlr","sectorreboundclaude","momentumpullbackclaude","qualityclaude","postearningclaude","regimeclaude","regimedipclaude","aieventsclaude","aggressiveclaude","contrarianclaude","claudeblend","etoroplan","multimom","trendfollow"];
+
+// ───────────── formati ─────────────
+const short = p => p.name.split('—')[0].trim();
+const tagline = p => (IT && p.tagline_it) || (p.name.split('—')[1] || '').trim();
+const descOf = (p, k) => (IT && p.desc_it && p.desc_it[k]) || (p.desc && p.desc[k]) || '';
+const idOf = id => { const i = PF.findIndex(p => p.id === id); return i >= 0 ? i : null; };
+const kOf = id => RECAP && RECAP.per_portfolio ? RECAP.per_portfolio.find(x => x.id === id) : null;
+const stockLink = t => `stock.html?t=${encodeURIComponent(t)}`;
+const secLink = s => s ? `<a class="sec" href="regime.html?sector=${encodeURIComponent(s)}" onclick="event.stopPropagation()" title="${L('Open this sector in Regime','Apri questo settore in Regime')}">${esc(secName(s))}</a>` : '<span class="d">–</span>';
+// conto in dollari (21/12, come Darwinex Zero: $100.000)
+const usd = v => v == null ? '–' : (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString(IT ? 'it-IT' : 'en-US', {useGrouping: 'always'});
+const usdS = v => v == null ? '–' : (v >= 0 ? '+' : '') + usd(v);
+// la regola del conto, per i suggerimenti: meta' del capitale di norma, tutto per i mensili sempre diversificati (perf_live.frac)
+const fracOf = p => ((p && p.perf_live) || {}).frac || 0.5;
+const accRule = p => p && p.id === 'etoroplan' ? L('two accounts of $1,000 with fixed positions and $1 per order', 'due conti da $1.000 con posizioni fisse e $1 per ordine') : fracOf(p) >= 1 ? L('the whole account split among the open positions', 'tutto il conto diviso fra le posizioni aperte')
+  : L('half of the capital split among the open positions', 'metà del capitale divisa fra le posizioni aperte');
+const accTip = p => p && p.id === 'etoroplan'
+  ? L('Account of $2,000 in two accounts of $1,000: MOMENTUM PULLBACK CLAUDE buys the 3 best names of each rebalance at 1/6 of its account, SECTOR REBOUND CLAUDE up to 3 positions at 1/3 of its account. No resizing, $1 per order.',
+      'Conto da $2.000 in due conti da $1.000: MOMENTUM PULLBACK CLAUDE compra i 3 migliori di ogni ribilancio da 1/6 del suo conto, SECTOR REBOUND CLAUDE fino a 3 posizioni da 1/3 del suo conto. Niente ribilanciamenti, $1 per ordine.')
+  : fracOf(p) >= 1
+  ? L('Account of $100,000: at every entry or exit the whole capital is split equally among the open positions (the ones already held are resized at the open). Used for the monthly portfolios, which always hold 5 names or more. No costs.',
+      'Conto da $100.000: a ogni ingresso o uscita tutto il capitale viene diviso in parti uguali fra le posizioni aperte (quelle già in portafoglio vengono riportate alla stessa quota all\'apertura). Vale per i portafogli mensili, che hanno sempre 5 titoli o più. Senza costi.')
+  : L('Account of $100,000: at every entry or exit half of the capital is split equally among the open positions (the ones already held are resized at the open), the other half stays in cash, so that a portfolio with one or two positions does not put everything on them. No costs.',
+      'Conto da $100.000: a ogni ingresso o uscita metà del capitale viene divisa in parti uguali fra le posizioni aperte (quelle già in portafoglio vengono riportate alla stessa quota all\'apertura), l\'altra metà resta in cassa, così un portafoglio con una o due posizioni non mette tutto su quelle. Senza costi.');
+const tkCell = t => `<span class="tk">${esc(t)}</span>${NAMES[t] ? `<span class="nm">${esc(NAMES[t])}</span>` : ''}`;
+
+// ───────────── categorie ─────────────
+const GROUPS = [
+  {cls:'smart', title:'SMART MONEY', ids:['smartmoney','smartdip','smartdef','smartevent'],
+   tip:L('Follow the informed buyers: insiders, company buybacks, politicians with a good track record (the smart-money signal). IN: start of each month for SMART VALUE (strong signal on names that are not expensive and have room to the analysts\' target), SMART DIP (strong signal only, bought on a 1-month pullback) and SMART DEFENSIVE (a milder signal on low-risk names); every session for SMART LIVE (top 5 among strong-signal names on a pullback). OUT: when the name leaves the top-15 or the signal fades.',
+     'Segue chi compra informato: insider, riacquisti di azioni proprie, politici con buoni risultati passati (il segnale smart money). DENTRO: a inizio mese per SMART VALUE (segnale forte su titoli non cari e con margine verso il prezzo obiettivo degli analisti), SMART DIP (solo segnale forte, comprato dopo uno storno di un mese) e SMART DEFENSIVE (segnale più debole su titoli poco rischiosi); ogni seduta per SMART LIVE (i 5 migliori fra i titoli col segnale forte in storno). FUORI: quando il titolo esce dai primi 15 o il segnale si spegne.')},
+  {cls:'balanced', title:'BALANCED', ids:['core','balanced_dip'],
+   tip:L('Names with no weak spot: every one of the 6 factors above a floor. IN: start of each month — BALANCED BEST buys the top 5 by score among them, BALANCED DIP the 5 most discounted among those that pulled back over the last month. OUT: when a name leaves the top-15 or drops under the floor.',
+     'Titoli senza punti deboli: tutti e 6 i fattori sopra una soglia. DENTRO: a inizio mese BALANCED BEST compra i 5 con lo score più alto, BALANCED DIP i 5 più scontati fra quelli scesi nell\'ultimo mese. FUORI: quando un titolo esce dai primi 15 o scende sotto la soglia.')},
+  {cls:'defense', title:'DEFENSIVE', ids:['minvar','quality','contrarian'],
+   tip:L('Low-beta portfolios that buy the same kind of company (stable, cheap or high-quality, little tied to the cycle), so they move together even with different names. IN: start of each month. OUT: below the top-15 (MIN VAR) or at the rebalance 2 months after purchase (QUALITY, CONTRARIAN).',
+     'Portafogli a beta basso che comprano lo stesso tipo di azienda (stabile, economica o di qualità, poco legata al ciclo), quindi si muovono insieme anche con titoli diversi. DENTRO: a inizio mese. FUORI: sotto i primi 15 (MIN VAR) o al ribilancio 2 mesi dopo l\'acquisto (QUALITY, CONTRARIAN).')},
+  {cls:'monthly', title:'MOMENTUM', ids:['contrarian_aggr','aggressive','momdrop'],
+   tip:L('Portfolios that ride the trend (higher beta, little correlated with the DEFENSIVE ones). IN: start of each month — high-momentum names that just pulled back (MOMENTUM PULLBACK), the hottest names (STRONG MOMENTUM); any session for MOMENTUM DROP — a name that just lost its momentum, bought once its sector ETF is oversold. OUT: at the rebalance 2 months after purchase (PULLBACK), below the top-15 (STRONG), when the sector ETF\'s RSI14 is back above 50 or after 21 sessions (DROP).',
+     'Portafogli che cavalcano il trend (beta più alto, poco correlati con i DEFENSIVE). DENTRO: a inizio mese i titoli con momentum alto appena scesi (MOMENTUM PULLBACK), i titoli più forti (STRONG MOMENTUM); in qualsiasi seduta MOMENTUM DROP — un titolo che ha appena perso il momentum, comprato quando l\'ETF del suo settore è in ipervenduto. FUORI: al ribilancio 2 mesi dopo l\'acquisto (PULLBACK), sotto i primi 15 (STRONG), quando l\'RSI14 dell\'ETF del settore torna sopra 50 o dopo 21 sedute (DROP).')},
+  {cls:'etf', title:'SECTOR', ids:['regime','regime_dip','sectoretf','etfrebound','sectorrebound','sectorreboundlr'],
+   tip:L('Portfolios driven by the sectors. Trend: SECTOR MOMENTUM buys inside the 3 sectors with the strongest 12-1 momentum, ETF MOMENTUM buys those sector ETFs on a pullback. Bounce: ETF REBOUND buys a sector ETF the session after heavy selling; SECTOR REBOUND UPSIDE buys the 3 highest-upside stocks of that sector, SECTOR REBOUND DEF its 3 calmest. OUT: at month-end when no longer selected (trend); RSI14 of the ETF back above 50 or after 21 sessions (bounce).',
+     'Portafogli guidati dai settori. Trend: SECTOR MOMENTUM compra dentro i 3 settori col momentum 12-1 più forte, ETF MOMENTUM compra gli ETF di quei settori in storno. Rimbalzo: ETF REBOUND compra l\'ETF di un settore la seduta dopo vendite pesanti; SECTOR REBOUND UPSIDE compra i 3 titoli di quel settore con più upside, SECTOR REBOUND DEF i 3 più calmi. FUORI: a fine mese se non più scelti (trend); RSI14 dell\'ETF di nuovo sopra 50 o dopo 21 sedute (rimbalzo).')},
+  {cls:'long', title:'LONG TERM', ids:['longterm','longterm_all'],
+   tip:L('Quality businesses bought below their estimated value and kept for years. The signal is the BUSINESS CHECK of the stock page (checks on 10 years of annual reports and a value from the cash the company generates), not the score. IN: at the first session of each month — SOLID AND FAIR 10 buys the 10 names rated GOOD BUSINESS, FAIR PRICE with QUALITY of at least 70, most discounted first; SOLID AND FAIR ALL buys every one of them. OUT: at the monthly rebalance, when a name is no longer GOOD BUSINESS, FAIR PRICE.',
+     'Aziende di qualità comprate sotto il loro valore stimato e tenute per anni. Il segnale è il BUSINESS CHECK della pagina del titolo (controlli su 10 anni di bilanci e un valore dalla cassa che l\'azienda genera), non lo score. DENTRO: alla prima seduta di ogni mese SOLID AND FAIR 10 compra i 10 titoli giudicati GOOD BUSINESS, FAIR PRICE con QUALITY almeno 70, i più scontati per primi; SOLID AND FAIR ALL li compra tutti. FUORI: al ribilancio mensile, quando un titolo non è più GOOD BUSINESS, FAIR PRICE.')},
+  {cls:'event', title:'LIVE EVENTS AI', ids:['postearning','ainews','aireported','aievents','aimovers'],
+   tip:L('IN: the very session the event fires, any day of the month. SMART POST EARNING: a fresh smart-money signal right after the results, unless the 8-K shows a negative. AI portfolios: an LLM reads each company\'s official filing (SEC 8-K) and the code rates it aspect by aspect; they buy when the filing has no negative aspect. OUT: SMART POST EARNING when the signal fades, AI POST EARNING after 20 sessions, the other AI ones after 10.',
+     'DENTRO: la seduta stessa in cui scatta l\'evento, qualsiasi giorno del mese. SMART POST EARNING: un nuovo segnale smart money subito dopo i risultati, salvo un aspetto negativo nell\'8-K. Portafogli AI: un modello linguistico legge il documento ufficiale della società (8-K della SEC) e il codice lo valuta aspetto per aspetto; comprano quando non c\'è nessun aspetto negativo. FUORI: SMART POST EARNING quando il segnale si spegne, AI POST EARNING dopo 20 sedute, gli altri AI dopo 10.')},
+  {cls:'claude', title:'CLAUDE', ids:['sectorreboundclaude','momentumpullbackclaude','qualityclaude','postearningclaude','regimeclaude','regimedipclaude','aieventsclaude','aggressiveclaude','contrarianclaude'],
+   tip:L('The same signals as other portfolios, with Claude checking each stock before buying: the rule proposes, Claude reads the card (factors, annual reports, analysts, results due, macro theme, news) and says BUY, WAIT or SKIP. Only BUY written before the open is bought; every decision stays on the page with how the stock did, skipped ones included. Each one checks the portfolio with the same name (SECTOR REBOUND UPSIDE, MOMENTUM PULLBACK, QUALITY, SMART POST EARNING, SECTOR MOMENTUM VALUE, SECTOR MOMENTUM DIP, AI SHAREHOLDER, STRONG MOMENTUM, CONTRARIAN) with a checklist that follows that portfolio\'s idea; same exits as the originals. The CLAUDE blend, under BLENDED, holds the first four in one account.',
+     'Gli stessi segnali di altri portafogli, con Claude che controlla ogni titolo prima di comprare: la regola propone, Claude legge la scheda (fattori, bilanci, analisti, risultati in arrivo, macrotema, notizie) e dice COMPRA, ATTENDI o SCARTA. Si compra solo la COMPRA scritta prima dell\'apertura; ogni decisione resta sulla pagina con come è andato il titolo, anche gli scartati. Ognuno controlla il portafoglio con lo stesso nome (SECTOR REBOUND UPSIDE, MOMENTUM PULLBACK, QUALITY, SMART POST EARNING, SECTOR MOMENTUM VALUE, SECTOR MOMENTUM DIP, AI SHAREHOLDER, STRONG MOMENTUM, CONTRARIAN) con una checklist che segue l\'idea di quel portafoglio; uscite uguali agli originali. Il blend CLAUDE, fra i BLENDED, tiene i primi quattro in un conto solo.')},
+];
+// 25/12: i CLAUDE restano fuori dai blend e dalle correlazioni degli altri portafogli; CLAUDE (un conto vero) sta fra i BLENDED
+const CLAUDE_IDS = ['sectorreboundclaude','momentumpullbackclaude','qualityclaude','postearningclaude','regimeclaude','regimedipclaude','aieventsclaude','aggressiveclaude','contrarianclaude','claudeblend'], BLEND_PF_IDS = ['claudeblend','best4','etoroplan'];
+const BLEND_TIP = L('A blend treats its portfolios as one equal-weight portfolio, rebalanced monthly: combined return and risk, and whether the strategies diversify each other. The CLAUDE portfolios stay out of them: the CLAUDE blend holds the four in one real account ($100,000 split among the open positions), BEST 4 does the same with the four portfolios they check, without Claude.',
+  'Un blend tratta i suoi portafogli come un unico portafoglio a pesi uguali, ribilanciato ogni mese: rendimento e rischio combinati, e se le strategie si diversificano a vicenda. I portafogli CLAUDE ne restano fuori: il blend CLAUDE li tiene tutti e quattro in un conto vero ($100.000 divisi fra le posizioni aperte), BEST 4 fa lo stesso coi quattro portafogli che controllano, senza Claude.');
+const isAllTab = t => t.blend != null && RECAP.blends[t.blend].id === 'all';
+// colore di categoria nel confronto: tinta per categoria, il migliore della categoria il piu' marcato
+const CAT_HUE = {smart:45, balanced:172, defense:268, monthly:212, etf:14, long:130, event:322, claude:95};
+function pfColor(id){
+  const night = document.documentElement.dataset.mode === 'night';
+  for(const c of CATS){ if(c.cls === 'blend') continue; const k = c.tabs.findIndex(t => PF[t.idx].id === id); if(k < 0) continue;
+    const n = c.tabs.length, f = n < 2 ? 0 : k / (n - 1);
+    const l = night ? 72 - f * 22 : 30 + f * 24;
+    return `hsl(${CAT_HUE[c.cls] || 0},${night ? 60 : 58}%,${Math.round(l)}%)`; }
+  return tok('--muted');
+}
+
+// ───────────── dati ─────────────
+// ultima seduta valutata (19/12, testata: 'al ...'): l'ultimo punto della serie, altrimenti la data dell'export
+let UPD = null;
+const lastDay = (...ss) => { for(const x of ss) if(x && x.length && x[x.length - 1].date) return x[x.length - 1].date; return UPD; };
+Promise.all([
+  fetch('portfolios.json?v=' + Date.now()).then(r => r.json()),
+  fetch('recap.json?v=' + Date.now()).then(r => r.json()).catch(() => null),
+  fetch('ranking.json?v=' + Date.now()).then(r => r.json()).catch(() => null),
+]).then(([pj, rj, rk]) => {
+  PF = pj.portfolios; RECAP = rj; UPD = pj.updated;
+  for(const s of (rk && rk.stocks) || []) NAMES[s.ticker] = s.name;
+  // ordine automatico per rendimento del CONTO degli ultimi 3 mesi (test reale; chi ha meno storia: dall'inizio):
+  // nella categoria dal migliore al peggiore, le categorie dal loro migliore
+  const ret3m = rows => { rows = (rows || []).filter(r => r.v != null); if(!rows.length) return -1e9;
+    const last = rows[rows.length - 1], cut = monthsBack(last.d, 3); let b = null;
+    for(const r of rows){ if(r.d <= cut) b = r; else break; }
+    return b ? (last.v / b.v - 1) * 100 : last.v - 100; };
+  const retOf = i => { const p = PF[i]; return p ? ret3m((p.live || []).map(r => ({d: r.date, v: r.port}))) : -1e9; };
+  // gli id delle categorie vengono dall'export (recap.json "categories", stessa lista del blend BEST); qui restano titoli e spiegazioni
+  const CID = (RECAP && RECAP.categories) || {};
+  CATS = GROUPS.map(g => ({...g, ids: CID[g.cls] || g.ids})).map(g => ({...g, tabs: g.ids.map(id => idOf(id)).filter(i => i != null).map(i => ({idx: i, ret: retOf(i)}))
+      .sort((a, b) => b.ret - a.ret)})).filter(c => c.tabs.length).sort((a, b) => b.tabs[0].ret - a.tabs[0].ret);
+  if(RECAP && RECAP.blends && RECAP.blends.length)
+    CATS.push({cls: 'blend', title: 'BLENDED', tip: BLEND_TIP, tabs: RECAP.blends.map((b, k) => ({blend: k, ret: ret3m((b.series || []).map(r => ({d: r.date, v: r.meta})))}))
+      .concat(BLEND_PF_IDS.map(id => idOf(id)).filter(i => i != null).map(i => ({idx: i, ret: retOf(i)})))   // portafogli veri fra i blend (CLAUDE)
+      .sort((a, b) => isAllTab(b) - isAllTab(a) || (b.ret ?? -1e9) - (a.ret ?? -1e9))});   // ALL per primo
+  const q = new URLSearchParams(location.search);
+  if(q.get('comp') === 'hist') compMode = 'hist';
+  const bk = q.get('blend') && RECAP && RECAP.blends ? RECAP.blends.findIndex(x => x.id === q.get('blend')) : -1;
+  if(bk >= 0) VIEW = {kind: 'blend', k: bk};
+  else if(q.get('view') === 'compare') VIEW = {kind: 'cmp'};
+  else { const wi = q.get('pf') ? idOf(q.get('pf')) : null; VIEW = {kind: 'pf', i: wi != null ? wi : CATS[0].tabs[0].idx}; }
+  render(true);
+}).catch(e => { $('content').innerHTML = `<div class="none">${L('Data not available.', 'Dati non disponibili.')} ${esc(e.message)}</div>`; });
+
+// ───────────── navigazione ─────────────
+function catOfView(){
+  if(VIEW.kind === 'blend') return CATS.findIndex(c => c.cls === 'blend');
+  if(VIEW.kind === 'pf') return CATS.findIndex(c => c.tabs.some(t => t.idx === VIEW.i));
+  return -1;
+}
+function go(v, top){ VIEW = v; cmpPop = null; render(top); }
+function pickCat(k){ pickTab(k, 0); }
+function pickTab(k, j){ const t = CATS[k].tabs[j]; if(t) go(t.blend != null ? {kind: 'blend', k: t.blend} : {kind: 'pf', i: t.idx}); }
+function allTabs(){ return CATS.flatMap(c => c.tabs); }
+function step(d){
+  const a = allTabs(); if(!a.length) return;
+  const i = a.findIndex(t => VIEW.kind === 'blend' ? t.blend === VIEW.k : (VIEW.kind === 'pf' && t.idx === VIEW.i));
+  const t = a[i < 0 ? (d > 0 ? 0 : a.length - 1) : (i + d + a.length) % a.length];
+  go(t.blend != null ? {kind: 'blend', k: t.blend} : {kind: 'pf', i: t.idx});
+}
+function syncUrl(){
+  const u = new URL(location.href); ['pf', 'blend', 'view'].forEach(k => u.searchParams.delete(k));
+  if(VIEW.kind === 'pf') u.searchParams.set('pf', PF[VIEW.i].id);
+  else if(VIEW.kind === 'blend') u.searchParams.set('blend', RECAP.blends[VIEW.k].id);
+  else u.searchParams.set('view', 'compare');
+  history.replaceState(null, '', u.toString());
+}
+function render(top){
+  renderPick();
+  if(VIEW.kind === 'pf') renderPF(PF[VIEW.i]);
+  else if(VIEW.kind === 'blend') renderBlend(VIEW.k);
+  else renderCompare();
+  syncUrl();
+  if(top) scrollTo(0, 0);
+  spy();
+}
+function tgLink(){
+  const p = VIEW.kind === 'pf' ? PF[VIEW.i] : null;
+  return `<a class="ibtn" href="https://t.me/stockarena_bot${p ? '?start=' + p.id : ''}" target="_blank" rel="noopener" aria-label="Telegram"
+    title="${attr(L(`Telegram alerts: ${p ? 'this portfolio\'s' : 'the portfolios\''} next-open orders and daily return, every trading morning before the US open (bot @stockarena_bot: tap Start)`,
+      `Avvisi su Telegram: ordini della prossima apertura e rendimento del giorno ${p ? 'di questo portafoglio' : 'dei portafogli'}, ogni mattina di borsa prima dell'apertura USA (bot @stockarena_bot: tocca Avvia)`))}">
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M2.6 11.3l17.3-6.7c.8-.3 1.5.2 1.2 1.4l-2.9 13.9c-.2 1-.8 1.2-1.6.7l-4.5-3.3-2.2 2.1c-.2.2-.4.4-.9.4l.3-4.6 8.4-7.6c.4-.3-.1-.5-.6-.2L6.8 14 2.3 12.6c-1-.3-1-1 .3-1.3z"/></svg>Telegram</a>`;
+}
+function renderPick(){
+  const ck = catOfView();
+  const cats = CATS.map((c, k) => `<span class="mchip ${k === ck ? 'on' : ''}" onclick="pickCat(${k})" title="${attr(c.tip)}">${c.title}</span>`).join('');
+  let row = '';
+  if(ck >= 0){
+    const c = CATS[ck];
+    row = `<div class="pfrow">` + c.tabs.map(t => {
+      if(t.blend != null){ const b = RECAP.blends[t.blend], on = VIEW.kind === 'blend' && VIEW.k === t.blend;
+        return `<a class="${on ? 'on' : ''}" onclick="go({kind:'blend',k:${t.blend}})" title="${attr(b.components.join(' + '))}">${esc(b.short || b.name)}<span class="r ${sgnc(t.ret)}" title="${attr(L('Return over the last 3 months (the order follows it)', 'Rendimento degli ultimi 3 mesi (l\'ordine segue questo)'))}">${pct(t.ret, 1)}</span></a>`; }
+      const p = PF[t.idx], on = VIEW.kind === 'pf' && VIEW.i === t.idx;
+      return `<a class="${on ? 'on' : ''}" onclick="go({kind:'pf',i:${t.idx}})" title="${attr(tagline(p))}">${esc(short(p))}<span class="r ${sgnc(t.ret)}" title="${attr(L('Account return over the last 3 months (the order follows it)', 'Rendimento del conto degli ultimi 3 mesi (l\'ordine segue questo)'))}">${t.ret > -1e8 ? pct(t.ret, 1) : ''}</span></a>`;
+    }).join('') + `</div>`;
+  }
+  $('pick').innerHTML = `<div class="r1"><div class="mchips">${cats}</div>
+    <div class="tools">${tgLink()}<span class="ibtn ${VIEW.kind === 'cmp' ? 'on' : ''}" onclick="go({kind:'cmp'})" title="${attr(L('Overlay the curves of several portfolios', 'Sovrapponi le curve di più portafogli'))}">${L('Compare', 'Confronta')}</span></div></div>${row}`;
+  // riga a scorrimento: porta in vista il portafoglio aperto (solo in orizzontale) e toglie la sfumatura in fondo
+  const fr = document.querySelector('.pfrow');
+  if(fr){
+    const on = fr.querySelector('a.on'), fade = () => fr.classList.toggle('end', fr.scrollLeft + fr.clientWidth >= fr.scrollWidth - 2);
+    if(on && (on.offsetLeft + on.offsetWidth > fr.scrollLeft + fr.clientWidth || on.offsetLeft < fr.scrollLeft)) fr.scrollLeft = on.offsetLeft - fr.offsetLeft - 24;
+    fr.addEventListener('scroll', fade, {passive: true}); fade();
+  }
+}
+// barra fissa: sezioni della vista + nome del portafoglio aperto con le frecce
+
+// ───────────── testata ─────────────
+function headHtml(o){
+  return `<div class="hd"><div class="id"><div class="eyebrow">${o.eyebrow}</div><h1>${esc(o.title)}</h1>${o.tag ? `<div class="tag">${esc(o.tag)}</div>` : o.tagHtml ? `<div class="tag">${o.tagHtml}</div>` : ''}</div>
+    ${o.ret !== undefined ? `<div class="px"><div class="p ${sgnc(o.ret)}" data-tip="${attr(o.retTip || '')}">${pct(o.ret, 1)}<small>${o.retLab}</small></div>
+      <div class="vs">${L('extra', 'extra')} <b class="${sgnc(o.extra)}">${pt(o.extra)}</b> <span class="mu">${L('vs', 'su')} ${o.bench} ${pct(o.bret, 1)}</span></div>
+      <div class="asof" data-tip="${attr(lastSession() ? L('Last session: ', 'Ultima seduta: ') + fdate(lastSession()) : '')}">${[o.day ? `${L('today', 'oggi')} <b class="${sgnc(o.day.p)}">${pct(o.day.p, 2)}</b> (${o.bench} ${pct(o.day.b, 2)})` : '', o.asof].filter(Boolean).join(' &middot; ')}</div></div>` : ''}</div>`;
+}
+// rendimento della giornata: ultime due sedute di una serie (indice base 100), portafoglio e benchmark
+function dayOf(rows, kp, kb){
+  const r = (rows || []).filter(x => x[kp] != null && x[kb] != null).slice(-2);
+  return r.length < 2 ? null : {d: r[1].date, p: (r[1][kp] / r[0][kp] - 1) * 100, b: (r[1][kb] / r[0][kb] - 1) * 100};
+}
+// data breve: 2026-09-01 -> 1 Sep 2026 / 1 set 2026
+function fdate(d){ const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); if(!m) return d || '';
+  const M = IT ? ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'] : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${+m[3]} ${M[+m[2] - 1]} ${m[1]}`; }
+const lastSession = () => (window.DATA_STATUS && window.DATA_STATUS.last_session) || '';
+function howHtml(get, extra){
+  const k = [['entry', L('Entry', 'Ingresso')], ['exit', L('Exit', 'Uscita')], ['philosophy', L('Why it works', 'Perché funziona')]].filter(([x]) => get(x));
+  if(!k.length && !extra) return '';
+  return `<details class="how"><summary><span class="v">${L('How it works', 'Come funziona')}</span>
+      <span class="t">${L('When it buys, when it sells and the idea behind it', 'Quando compra, quando vende e l\'idea che c\'è dietro')}</span><span class="pl">+</span></summary>
+    <div class="howgrid">${k.map(([x, t]) => `<div><span class="eyebrow">${t}</span>${get(x)}</div>`).join('')}${extra || ''}</div></details>`;
+}
+
+
+
+// ───────────── vista PORTAFOGLIO ─────────────
+function dsHoles(pid){
+  const DS = window.DATA_STATUS; if(!DS || DS.status === 'stale' || !DS.holes) return [];
+  return DS.holes.filter(h => (h.held_by || []).includes(pid) || (h.orders || []).some(o => o[0] === pid));
+}
+addEventListener('datastatus', () => { if(PF.length && VIEW.kind === 'pf') renderPF(PF[VIEW.i]); });
+function holesBanner(p){
+  const H = dsHoles(p.id); if(!H.length) return '';
+  const d = window.DATA_STATUS.last_session;
+  const what = H.map(h => { const o = (h.orders || []).filter(x => x[0] === p.id).map(x => x[1] === 'buy' ? L('buy', 'acquisto') : L('sell', 'vendita'));
+    return `<b style="color:var(--text);font-size:13px;letter-spacing:0">${h.ticker}</b> (${o.length ? o.join(', ') + ' ' + L('at the next open', 'alla prossima apertura') : L('held', 'in portafoglio')})`; }).join(', ');
+  return `<div class="dsban inl"><b>${L('MISSING PRICE', 'PREZZO MANCANTE')}</b><div>${L(`No price for the ${d} session on ${what}: value and signals use the previous close. Check before trading.`,
+    `Nessun prezzo per la seduta del ${d} su ${what}: valore e segnali usano la chiusura precedente. Controlla prima di operare.`)}</div></div>`;
+}
+function ordersHtml(p){
+  const pend = p.pending, B = (pend && pend.buy) || [], S = (pend && pend.sell) || [];
+  if(!B.length && !S.length) return '';
+  const DS = window.DATA_STATUS, asof = pend.asof;
+  const stale = !!(DS && asof && DS.expected_session && asof < DS.expected_session);
+  const dates = [...new Set([...B, ...S].map(x => x.date || pend.date))], multi = dates.length > 1;
+  const row = (x, a) => `<div class="or"><a class="tk" href="${stockLink(x.ticker)}">${x.ticker}</a><span class="act ${a}">${a === 'buy' ? L('BUY', 'COMPRA') : L('SELL', 'VENDI')}</span>
+    <span class="why">${multi ? `<span class="d">${x.date}</span> ` : ''}${x.noprice ? `<span class="act np" title="${attr(L(`No price for the ${asof} session: the signal uses the previous close.`, `Nessun prezzo per la seduta del ${asof}: il segnale usa la chiusura precedente.`))}">${L('NO PRICE', 'SENZA PREZZO')}</span> ` : ''}${x.why || ''}</span></div>`;
+  const cnt = [B.length ? L(`${B.length} to buy`, `${B.length} da comprare`) : '', S.length ? L(`${S.length} to sell`, `${S.length} da vendere`) : ''].filter(Boolean).join(', ');
+  return `<div class="orders${stale ? ' bad' : ''}"><div class="oh"><h3>${L('Next open', 'Prossima apertura')}</h3><span class="sub">${dates.join(', ')} &middot; ${cnt}</span></div>
+    ${B.map(x => row(x, 'buy')).join('')}${S.map(x => row(x, 'sell')).join('')}
+    ${stale ? `<div class="warnl">${L(`NOT VALID: computed on the close of ${asof}, but the session of ${DS.expected_session} is missing.`, `NON VALIDO: calcolato sulla chiusura del ${asof}, ma manca la seduta del ${DS.expected_session}.`)}</div>` : ''}
+    <div class="foot">${L(`From the signals known at the close of ${asof || 'the last session'}; executed at the open.`, `Dai segnali noti alla chiusura del ${asof || 'l\'ultima seduta'}; eseguiti all'apertura.`)}</div></div>`;
+}
+function corrLabel(v){ return v < 0.3 ? L('low: the holdings move independently', 'bassa: i titoli si muovono per conto loro') : v > 0.6 ? L('high: the holdings move together', 'alta: i titoli si muovono insieme') : L('medium: they partly move together', 'media: in parte si muovono insieme'); }
+function tilesHtml(o){
+  // o: {ret, retTip, bench, bret, extra, start, k (rischio), trades (media delle operazioni), corr, corrN, corrTip, hold}
+  const k = o.k, r = (i, v, tip, c) => `<div class="r"${tip ? ` data-tip="${attr(tip)}"` : ''}><i>${i}</i><b class="${c || ''}">${v}</b></div>`;
+  const wTxt = L('On the account, cash included. ', 'Sul conto, cassa compresa. ');
+  const t1 = `<div class="tile"><div class="eyebrow">${L('Return', 'Rendimento')} &middot; ${L('account', 'conto')}${o.win ? ' &middot; ' + o.win : ''}</div>
+    <div class="big ${sgnc(o.ret)}" data-tip="${attr(o.retTip)}">${pct(o.ret, 1)}</div>
+    ${r(o.bench, pct(o.bret, 1), L(`Total return of ${o.bench} over the same window.`, `Rendimento totale di ${o.bench} nello stesso periodo.`), sgnc(o.bret))}
+    ${r('Extra', pt(o.extra), L(`Return minus ${o.bench}: what the strategy added (or lost) against simply holding the index.`, `Rendimento meno ${o.bench}: quanto la strategia ha aggiunto (o perso) rispetto a tenere semplicemente l'indice.`), sgnc(o.extra))}
+    ${o.ann ? r(L('Per year', 'All\'anno'), `${pct(o.ann[0], 1)} <span style="color:var(--muted);font-weight:400">${o.bench} ${pct(o.ann[1], 1)}</span>`, L('Compound yearly rate over the period, against the benchmark.', 'Tasso composto annuo nel periodo, contro il benchmark.'), sgnc(o.ann[0])) : ''}
+    ${o.ahead ? r(o.ahead.unit === 'y' ? L(`Years above ${o.bench}`, `Anni sopra ${o.bench}`) : L(`Months above ${o.bench}`, `Mesi sopra ${o.bench}`), `${o.ahead.n} ${L('of', 'su')} ${o.ahead.of}`,
+        L(`Complete ${o.ahead.unit === 'y' ? 'years' : 'months'} of the period in which the portfolio did better than ${o.bench} (partial ones excluded). Follows the Month / Year choice of the bars below.`, `${o.ahead.unit === 'y' ? 'Anni completi' : 'Mesi completi'} del periodo in cui il portafoglio ha fatto meglio di ${o.bench} (esclusi i parziali). Segue la scelta Mese / Anno delle barre sotto.`))
+      : r(L('Since', 'Dal'), o.start)}</div>`;
+  const t2 = k ? `<div class="tile"><div class="eyebrow">${L('Risk', 'Rischio')} &middot; ${L('against', 'contro')} ${o.bench}</div>
+    <div class="big" data-tip="${attr(wTxt + L(`Beta: how it moves with ${o.bench} (above 1 amplifies, below 1 cushions). Indicative while the test is short.`, `Beta: quanto si muove con ${o.bench} (sopra 1 amplifica, sotto 1 attutisce). Indicativo finché il test è breve.`))}">${k.beta == null ? '–' : k.beta.toFixed(2)}<small>beta</small></div>
+    ${r(L('Volatility', 'Volatilità'), k.vol == null ? '–' : k.vol.toFixed(1) + '%', wTxt + L('Annualized swing of the daily returns.', 'Oscillazione annualizzata dei rendimenti giornalieri.'))}
+    ${r(L('Max drop', 'Calo massimo'), pct(k.dd, 1), wTxt + L('Worst fall from a peak over the window.', 'Il calo peggiore da un massimo nel periodo.'), 'neg')}
+    ${r(L('Max drop vs', 'Calo max vs') + ' ' + o.bench, pct(k.rdd, 1), L(`Worst drop of the ratio portfolio / ${o.bench} from its own peak: the most ground lost against the index after the best lead. It ignores the market's own moves.`, `Il calo peggiore del rapporto portafoglio / ${o.bench} dal suo massimo: il terreno più ampio perso contro l'indice dopo il vantaggio migliore. Non conta i movimenti del mercato.`), 'neg')}</div>` : '';
+  const t3 = o.corr != null ? `<div class="tile"><div class="eyebrow">${L('Diversification', 'Diversificazione')}</div>
+    <div class="big" data-tip="${attr(o.corrTip)}">${o.corr.toFixed(2)}<small style="white-space:nowrap">${L('avg corr.', 'corr. media')}</small></div>
+    <div class="ln" style="color:var(--muted)">${corrLabel(o.corr)}</div></div>` : '';
+  // MEDIA DELLE OPERAZIONI: ogni giro conta uguale, contro il benchmark comprato e venduto negli stessi giorni
+  const tr = o.trades, t4 = tr ? `<div class="tile"><div class="eyebrow">${o.noCount ? (tr.n === 1 ? L('1 trade', '1 operazione') : L(`${tr.n} trades`, `${tr.n} operazioni`)) : L('Trades', 'Operazioni')} &middot; ${L('average', 'media')}</div>
+    <div class="big ${sgnc(tr.avg)}" data-tip="${attr(L('Average return of the trades, from the entry to the exit (the open ones at the last close), each counted the same whatever the capital on it.', 'Rendimento medio delle operazioni, dall\'ingresso all\'uscita (le aperte all\'ultima chiusura), ognuna conta uguale qualunque sia il capitale messo.') + (o.noCount ? ' ' + L('Trades entered in the period chosen above.', 'Operazioni entrate nel periodo scelto sopra.') : ''))}">${pct(tr.avg, 2)}</div>
+    ${o.noCount ? '' : r(L('Trades · open', 'Operazioni · aperte'), `${tr.n} &middot; ${tr.open}`, L('All the trades since the start, and how many of them are still open (counted at the last close).', 'Tutte le operazioni dall\'inizio, e quante sono ancora aperte (contate all\'ultima chiusura).'))}
+    ${r(`${o.bench} ${L('same days', 'stessi giorni')}`, pct(tr.bench, 2), L(`${o.bench} bought and sold on the same days as each trade, on average.`, `${o.bench} comprato e venduto negli stessi giorni di ogni operazione, in media.`), sgnc(tr.bench))}
+    ${r('Extra', pt(tr.extra, 2), L(`Average of each trade's return minus ${o.bench} over the same days: the edge of the picks, apart from how much capital was on them and from the cash.`, `Media del rendimento di ogni operazione meno ${o.bench} negli stessi giorni: il vantaggio delle scelte, a parte il capitale messo e la cassa.`), sgnc(tr.extra))}
+    ${r(L('In profit', 'In utile'), tr.win == null ? '–' : `${tr.win}%`, L('Share of the trades that made money.', 'Quota delle operazioni in utile.'))}
+    ${r(L(`Above ${o.bench}`, `Sopra ${o.bench}`), tr.beat == null ? '–' : tr.beat + '%', L(`Share of the trades that did better than ${o.bench} over the same days.`, `Quota delle operazioni andate meglio di ${o.bench} negli stessi giorni.`))}</div>` : '';
+  const n = [t1, t4, t2, t3, o.hold].filter(Boolean).length;
+  return `<div class="tiles${n > 4 ? ' t5' : ''}">${t1}${t4}${t2}${t3}${o.hold || ''}</div>`;
+}
+// MEDIA DELLE OPERAZIONI SUL PERIODO (23/12): quelle entrate dal primo giorno della finestra scelta (1M, 3M... Tutto),
+// le aperte all'ultima chiusura; con SOLID AND FAIR e Tutto anche quelle della simulazione dal 2013
+function tradesFrom(p, start){
+  const all = [...(p.holdings || []).map(h => ({d: h.buy_date, r: h.ret_live, b: h.bret, open: 1})),
+    ...(p.exited || []).map(e => ({d: e.buy_date, r: e.ret, b: e.bret})), ...simExited(p).map(e => ({d: e.buy_date, r: e.ret, b: e.bret}))]
+    .filter(t => t.r != null && (!start || (t.d && t.d >= start)));
+  if(!all.length) return {n: 0, open: 0, avg: null, bench: null, extra: null, win: null, beat: null};
+  const n = all.length, wb = all.filter(t => t.b != null), avg = all.reduce((s, t) => s + t.r, 0) / n;
+  const bench = wb.length ? wb.reduce((s, t) => s + t.b, 0) / wb.length : null;
+  return {n, open: all.filter(t => t.open).length, avg, bench, extra: bench == null ? null : avg - bench,
+    win: Math.round(all.filter(t => t.r > 0).length / n * 100), beat: wb.length ? Math.round(wb.filter(t => t.r > t.b).length / wb.length * 100) : null};
+}
+function holdTile(p){
+  const L0 = (p.live || []).slice(-1)[0] || {}, B = (p.pending && p.pending.buy || []).length, S = (p.pending && p.pending.sell || []).length;
+  // capitale iniziale: $100.000 dal primo giorno della simulazione (SOLID AND FAIR) o dal primo acquisto
+  const F = accF(p), cap = (p.perf_live || {}).capital || p.capital || 100000, sim = F !== 1 && BT && BT.dates;
+  const buys = [...(p.holdings || []), ...(p.exited || [])].map(h => h.buy_date).filter(Boolean).sort();
+  const d0 = sim ? BT.dates[0] : (buys[0] || p.start), nEx = (p.exited || []).length + simExited(p).length;
+  const r = (lab, val, tip) => `<div class="r"${tip ? ` data-tip="${attr(tip)}"` : ''}><i>${lab}</i><b style="white-space:nowrap;margin-left:auto">${val}</b></div>`;
+  return `<div class="tile"><div class="eyebrow">${L('Positions', 'Posizioni')}</div>
+    <div class="big">${p.holdings.length}<small style="white-space:nowrap">${L('held', 'in portafoglio')}</small></div>
+    ${r(L('Exited', 'Uscite'), nEx)}
+    ${r(L('Initial capital', 'Capitale iniziale'), usd(cap), L(`Account opened with ${usd(cap)} on ${fdate(d0)}${sim ? ' (simulation with today\'s rules until the real test)' : ''}.`, `Conto aperto con ${usd(cap)} il ${fdate(d0)}${sim ? ' (simulazione con le regole di oggi fino al test reale)' : ''}.`))}
+    ${r(L('Account', 'Conto'), L0.value != null ? usd(L0.value * F) : usd(cap), accTip(p) + ' ' + L('Value: open positions at the last close plus cash.', 'Valore: posizioni aperte all\'ultima chiusura più la cassa.'))}
+    ${r(L('Invested', 'Investito') + (L0.value ? ` ${Math.round(L0.invested / L0.value * 100)}%` : ''), L0.invested != null ? usd(L0.invested * F) : '–', L('Market value of the open positions; the rest of the account is cash.', 'Valore di mercato delle posizioni aperte; il resto del conto è cassa.'))}
+    ${r(L('Orders', 'Ordini'), B || S ? [B ? L(`${B} buy`, `${B} acquisti`) : '', S ? L(`${S} sell`, `${S} vendite`) : ''].filter(Boolean).join(', ') : L('none', 'nessuno'), L('Orders for the next open', 'Ordini per la prossima apertura'))}</div>`;
+}
+function renderPF(p){
+  const L0 = p.perf_live || {}, k = kOf(p.id);
+  const cat = CATS.find(c => c.tabs.some(t => t.idx === VIEW.i));
+  const ret = L0.real, extra = L0.extra;
+  const retTip = accTip(p) + ' ' + L('Return of the whole account since the first buy.', 'Rendimento di tutto il conto dal primo acquisto.');
+  if(BT_IDS.includes(p.id) && !BT) loadBt();
+  if(BT_IDS.includes(p.id) && !BTT) loadBtt();
+  const FA = perfData(p, 'all');
+  const buys = [...(p.holdings || []), ...(p.exited || [])].map(h => h.buy_date).filter(Boolean).sort();
+  const firstOp = FA.simEnd ? (BT.dates[1] || BT.dates[0]) : (buys[0] || (p.live && p.live.length ? p.live[0].date : p.start));
+  const ic = p.internal_corr, kk = k ? {beta: k.beta, vol: k.vol_ann, dd: k.max_dd, rdd: k.max_rel_dd} : null;
+  const PD = perfData(p), WS = PD.win === 'all' && !PD.simEnd ? null : winStats(PD);
+  // TESTATA (23/12): rendimento, extra e benchmark sul PERIODO scelto nell'Andamento (lo stesso della capsula e dei riquadri)
+  const from = WS ? WS.start : firstOp, wl = winLab(PD.win);
+  $('head').innerHTML = headHtml({eyebrow: `${L('Portfolio', 'Portafoglio')} &middot; ${cat ? cat.title : ''}${lastDay(p.live, p.sim) ? ` &middot; ${L('as of', 'al')} ${fdate(lastDay(p.live, p.sim))}` : ''}`, title: short(p), tag: tagline(p),
+    ret: WS ? WS.ret : ret, retLab: wl,
+    retTip: accTip(p) + ' ' + L(`Account return over the period chosen in Performance (${wl}), from ${fdate(from)}.`, `Rendimento del conto nel periodo scelto nell'Andamento (${wl}), dal ${fdate(from)}.`)
+      + (PD.simEnd ? ' ' + L(`Simulation with today's rules until ${fdate(p.start)}, real forward test after.`, `Simulazione con le regole di oggi fino al ${fdate(p.start)}, forward test reale dopo.`) : ''),
+    bench: p.benchmark, bret: WS ? WS.bret : L0.bench, extra: WS ? WS.extra : extra, day: dayOf(p.live, 'port', 'bench'),
+    asof: ''})
+    + howHtml(x => descOf(p, x));
+  const GF = perfGroups(PD.W, PD.grp).filter(x => !x.part);
+  const tiles = tilesHtml({ret: WS ? WS.ret : ret, retTip, bench: p.benchmark, bret: WS ? WS.bret : L0.bench, extra: WS ? WS.extra : extra, start: WS ? WS.start : p.start, k: WS ? WS.k : kk, trades: tradesFrom(p, PD.W.length ? PD.W[0].d : null),
+    ann: PD.yrs >= 1.5 && WS ? WS.ann : null, ahead: GF.length ? {n: GF.filter(x => x.a > x.b).length, of: GF.length, unit: PD.grp} : null,
+    corr: ic && ic.avg != null ? ic.avg : null, corrN: ic && ic.labels ? L(`between the ${ic.labels.length} holdings, daily returns`, `fra i ${ic.labels.length} titoli, rendimenti giornalieri`) : '',
+    corrTip: L('Average correlation of the daily returns between every pair of holdings. Below 0.3 they move independently and the portfolio diversifies itself; above 0.6 they are redundant.', 'Correlazione media dei rendimenti giornalieri fra ogni coppia di titoli. Sotto 0.3 si muovono per conto loro e il portafoglio si diversifica da solo; sopra 0.6 sono ridondanti.'),
+    hold: holdTile(p), noCount: true, win: winLab(PD.win)});
+  const rankLink = !LIVE_IDS.includes(p.id) && !NORANK_IDS.includes(p.id)
+    ? `<a class="lnk" href="stocks.html?pf=${p.id}" title="${attr(p.filters ? L("Today's ranking with this portfolio's filters: which holdings still pass them", 'La classifica di oggi coi filtri di questo portafoglio: quali titoli li passano ancora') : L("Where this portfolio's holdings stand in today's ranking", 'Dove sono i titoli di questo portafoglio nella classifica di oggi'))}">${L("Today's ranking", 'Classifica di oggi')} &rarr;</a>` : '';
+  const T = {price: tok('--c-price'), spy: tok('--c-spy')};
+  const ov = holesBanner(p) + ordersHtml(p);
+  $('content').innerHTML = secnav([...(ov ? [['s-ov', L('Overview', 'Sintesi')]] : []), ['s-perf', L('Performance', 'Andamento')], ['s-hold', L('Holdings', 'Titoli')],
+      ['s-sec', L('Sectors', 'Settori')], ['s-corr', L('Correlation', 'Correlazione')], ['s-day', L('Day by day', 'Giorno per giorno')],
+      ...(p.evaluations ? [['s-eval', L('Evaluations', 'Valutazioni')]] : [])], curHtml())
+    + `${ov ? `<section class="sx" id="s-ov">${ov}</section>` : ''}
+    <section class="sx" id="s-perf"><div class="sxh"><h2>${L('Performance', 'Andamento')}</h2><span class="sub">${L(`both lines start at 0% on ${fdate(PD.pf[0].d)}`, `le due linee partono da 0% il ${fdate(PD.pf[0].d)}`)}</span></div>
+      ${tiles}
+      <div class="perfgrid"><div>${perfHtml(p, PD)}</div>
+        <div>${compHtml(p)}</div></div></section>
+    <section class="sx" id="s-hold">${holdingsHtml(p, rankLink)}</section>
+    <section class="sx" id="s-sec">${sectorHtml(sectorData(p), false, accF(p))}</section>
+    <section class="sx" id="s-corr">${corrPfHtml(p)}</section>
+    <section class="sx" id="s-day">${dailyHtml(p)}</section>
+    ${p.evaluations ? `<section class="sx" id="s-eval">${evalHtml(p)}</section>` : ''}`;
+  EVAL_P = p;
+  redraw = () => perfDraw(p, PD);
+  redraw();
+}
+// ANDAMENTO: un solo grafico. Per SOLID AND FAIR prima della partenza c'e' il backtest (regole di oggi, giornaliero),
+// poi il test reale agganciato all'ultimo valore simulato. Periodo (1M..Tutto) e barre per mese o per anno contro il benchmark.
+const BT_IDS = ['longterm', 'longterm_all'];
+let perView = 'd';   // grafico dell'Andamento (23/12): 'd' linea giorno per giorno, 'm' / 'y' barre per mese / anno
+let BT = null, btLoading = false, perWin = '3m', perGrp = null;   // periodo di partenza 3 mesi (se non c'e', Tutto)    // perGrp null = automatico (mese fino a 2 anni, poi anno)
+function loadBt(){
+  if(btLoading) return; btLoading = true;
+  fetch('backtest_longterm.json').then(r => r.json()).then(d => { BT = d; render(); }).catch(() => {});
+}
+// OPERAZIONI DELLA SIMULAZIONE (23/12, solo SOLID AND FAIR): ogni titolo comprato e venduto dalla simulazione 2013-26,
+// chiusura su chiusura (prezzi rettificati), fino all'inizio del test reale; vanno negli Usciti e nel Giorno per giorno,
+// prima delle operazioni reali, come la curva dell'Andamento
+let BTT = null, bttLoading = false;
+function loadBtt(){
+  if(bttLoading) return; bttLoading = true;
+  fetch('backtest_longterm_trades.json').then(r => r.json()).then(d => { BTT = d; render(); }).catch(() => {});
+}
+// CONTO DA $100.000 DAL PRIMO GIORNO (23/12, SOLID AND FAIR): l'export ha il conto reale a $100.000 al 1/9/2026; con la
+// simulazione davanti, tutti i dollari della pagina si moltiplicano per la crescita della simulazione (stesso conto dal 2013)
+function accF(p){
+  if(!BT_IDS.includes(p.id) || !BT || !BT.nav[p.id] || !p.start) return 1;
+  const N = BT.nav[p.id], fr = (p.perf_live || {}).frac || 1;
+  let k = -1; for(let i = 0; i < BT.dates.length && BT.dates[i] < p.start; i++) k = i;
+  if(k < 1) return 1;
+  let a = 1; for(let i = 1; i <= k; i++) a *= 1 + fr * (N[i] / N[i - 1] - 1);
+  return a;
+}
+// operazioni della simulazione nel formato di p.exited (prezzi rettificati, utile in dollari del conto agganciato)
+function simExited(p){
+  if(!BTT || !BTT[p.id]) return [];
+  return BTT[p.id].map(r => ({ticker: r[0], sector: r[1], buy_date: r[2], exit_date: r[3], sessions: r[4], ret: r[5], bret: r[6], cut: !!r[7],
+    profit: r[8], buy_price: r[9], exit_price: r[10], sim: true}));
+}
+const PERIODS = [['1m', 1, '1M', '1M'], ['3m', 3, '3M', '3M'], ['6m', 6, '6M', '6M'], ['1y', 12, '1Y', '1A'], ['3y', 36, '3Y', '3A'], ['5y', 60, '5Y', '5A'], ['all', 0, 'Max', 'Tutto']];
+function setPer(w){ perWin = w; render(); }
+function setGrp(g){ perGrp = g; render(); }
+function setView(v){ perView = v; if(v !== 'd') perGrp = v; render(); }
+const monthsBack = (d, m) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() - m); return t.toISOString().slice(0, 10); };
+function perfData(p, wsel, liveOnly){
+  const pk = 'port', live = (p.live || []).filter(r => r[pk] != null && r.bench != null);
+  let pf = live.map(r => ({d: r.date, v: r[pk]})), bm = live.map(r => ({d: r.date, v: r.bench}));
+  if(p.start && (!live.length || p.start < live[0].date)){ pf.unshift({d: p.start, v: 100}); bm.unshift({d: p.start, v: 100}); }
+  let simEnd = null;
+  if(!liveOnly && BT && BT.nav[p.id] && pf.length){
+    let k = -1; for(let i = 0; i < BT.dates.length && BT.dates[i] < pf[0].d; i++) k = i;
+    if(k > 0){
+      // il backtest e' a pesi uguali tutto investito: lo porto alla regola del conto (solo una quota del capitale nei titoli)
+      const fr = (p.perf_live || {}).frac || 0.5, B0 = BT.nav[p.id], A = B0.map((v, i) => v);
+      for(let i = 1; i < A.length; i++) A[i] = A[i - 1] * (1 + fr * (B0[i] / B0[i - 1] - 1));
+      const S = BT.nav.SPY, ka = A[k] / pf[0].v, kb = S[k] / bm[0].v;
+      pf = BT.dates.slice(0, k + 1).map((d, i) => ({d, v: A[i]})).concat(pf.slice(1).map(q => ({d: q.d, v: q.v * ka})));
+      bm = BT.dates.slice(0, k + 1).map((d, i) => ({d, v: S[i]})).concat(bm.slice(1).map(q => ({d: q.d, v: q.v * kb})));
+      simEnd = p.start;
+    }
+  }
+  // periodi disponibili e finestra scelta: base = ultimo punto non oltre il taglio, ribasata a 100
+  const last = pf.length ? pf[pf.length - 1].d : '', avail = PERIODS.filter(([k, m]) => !m || (pf.length && pf[0].d <= monthsBack(last, m)));
+  const want = wsel || perWin, win = avail.some(x => x[0] === want) ? want : 'all', m = (PERIODS.find(x => x[0] === win) || [])[1];
+  let i0 = 0; if(m){ const cut = monthsBack(last, m); for(let j = 0; j < pf.length && pf[j].d <= cut; j++) i0 = j; }
+  const bmap = Object.fromEntries(bm.map(q => [q.d, q.v])), pts = pf.slice(i0).filter(q => bmap[q.d] != null).map(q => ({d: q.d, a: q.v, b: bmap[q.d]}));
+  const b0 = pts[0] || {a: 100, b: 100};
+  const W = pts.map(q => ({d: q.d, a: q.a / b0.a * 100, b: q.b / b0.b * 100}));
+  const yrs = W.length > 1 ? (Date.parse(W[W.length - 1].d) - Date.parse(W[0].d)) / 31557600000 : 0;
+  const grp = perGrp || (yrs > 2 ? 'y' : 'm');
+  return {pf: W.map(q => ({d: q.d, v: q.a})), bm: W.map(q => ({d: q.d, v: q.b})), W, avail, win, grp, yrs, simEnd: simEnd && W.length && simEnd > W[0].d ? simEnd : null};
+}
+// rendimento per mese o per anno dentro la finestra: dall'ultimo punto del periodo prima all'ultimo del periodo
+function perfGroups(W, g){
+  const key = d => g === 'y' ? d.slice(0, 4) : d.slice(0, 7), out = [];
+  if(W.length < 2) return out;
+  let base = W[0];
+  for(let i = 1; i < W.length; i++){
+    if(i < W.length - 1 && key(W[i + 1].d) === key(W[i].d)) continue;
+    const k = key(W[i].d), first = key(base.d) === k && (g === 'y' ? base.d.slice(5) > '01-05' : base.d.slice(8) > '03');
+    const lastP = i === W.length - 1 && (g === 'y' ? W[i].d.slice(5) < '12-24' : W[i].d.slice(8) < '26');
+    out.push({k, from: base.d, to: W[i].d, a: (W[i].a / base.a - 1) * 100, b: (W[i].b / base.b - 1) * 100, part: first || lastP});
+    base = W[i];
+  }
+  return out;
+}
+const MON = () => IT ? ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'] : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const grpLabel = (k, g) => g === 'y' ? k : `${MON()[+k.slice(5) - 1]} ${k.slice(2, 4)}`;
+const segHtml = (opts, cur, fn) => `<span class="seg">${opts.map(([k, lab]) => `<span class="${k === cur ? 'on' : ''}" onclick="${fn}('${k}')">${lab}</span>`).join('')}</span>`;
+const perSeg = PD => PD.avail.length > 1 ? segHtml(PD.avail.map(x => [x[0], IT ? x[3] : x[2]]), PD.win, 'setPer') : '';
+// rendimento e rischio sulla finestra scelta (rendimenti giornalieri della curva mostrata)
+function winStats(PD){
+  const W = PD.W; if(W.length < 3) return null;
+  const ra = [], rb = []; for(let i = 1; i < W.length; i++){ ra.push(W[i].a / W[i - 1].a - 1); rb.push(W[i].b / W[i - 1].b - 1); }
+  const mean = x => x.reduce((s, v) => s + v, 0) / x.length, ma = mean(ra), mb = mean(rb);
+  let cv = 0, vb = 0, va = 0; for(let i = 0; i < ra.length; i++){ cv += (ra[i] - ma) * (rb[i] - mb); vb += (rb[i] - mb) ** 2; va += (ra[i] - ma) ** 2; }
+  const dd = f => { let pk = -Infinity, m = 0; for(const q of W){ const v = f(q); pk = Math.max(pk, v); m = Math.min(m, v / pk - 1); } return m * 100; };
+  const L1 = W[W.length - 1], ret = L1.a - 100, bret = L1.b - 100, an = v => (Math.pow(1 + v / 100, 1 / PD.yrs) - 1) * 100;
+  return {ret, bret, extra: ret - bret, start: W[0].d, ann: [an(ret), an(bret)],
+    k: {beta: vb ? cv / vb : null, vol: Math.sqrt(va / (ra.length - 1)) * Math.sqrt(252) * 100, dd: dd(q => q.a), rdd: dd(q => q.a / q.b)}};
+}
+function perfHtml(p, PD){
+  const T = {price: tok('--c-price'), spy: tok('--c-spy')}, W = PD.W, bn = p.benchmark;
+  const gs = perfGroups(W, PD.grp);
+  const chips = (dash) => `<span class="chip"><span class="sw" style="background:${T.price}"></span>${L('Account', 'Conto')}</span>
+      <span class="chip"><span class="sw" style="background:${dash ? `repeating-linear-gradient(90deg,${T.spy} 0 4px,transparent 4px 7px)` : T.spy}"></span>${bn}</span>`;
+  const note = PD.simEnd ? L(`Before ${fdate(PD.simEnd)}: simulation with today's rules (verdicts rebuilt at each month end from the filings and S&P 500 members of the time, half of the capital at equal weights with the same share of capital as the account, no costs; companies later acquired or delisted are partly missing, which flatters it a little). From ${fdate(PD.simEnd)}: real forward test.`,
+      `Prima del ${fdate(PD.simEnd)}: simulazione con le regole di oggi (giudizi ricostruiti a ogni fine mese dai bilanci e dai membri dell'S&P 500 di allora, pesi uguali con la stessa quota di capitale del conto, senza costi; mancano in parte le società poi acquisite o uscite dal listino, il che la abbellisce un po'). Dal ${fdate(PD.simEnd)}: forward test reale.`)
+    : L(`Account of $100,000, ${accRule(p)}`, `Conto da $100.000, ${accRule(p)}`);
+  // un solo grafico: linea giorno per giorno, oppure barre per mese / anno contro il benchmark
+  const v = perView === 'd' || !gs.length ? 'd' : PD.grp;
+  const seg = gs.length ? segHtml([['d', L('Day', 'Giorno')], ['m', L('Month', 'Mese')], ['y', L('Year', 'Anno')]], v, 'setView') : '';
+  // sopra il grafico: periodo (vale anche per i riquadri) e vista; la legenda sotto
+  return `<div class="ctl">${perSeg(PD)}<span class="right">${seg}</span></div>
+    ${v === 'd' ? `<div class="chart" id="ch-pf"></div>` : `<div class="chart" id="ch-bars"></div>`}
+    <div class="ctl" style="margin-top:6px">${chips(v === 'd')}${v === 'd' ? `<span class="right chnote" style="margin:0">${L('Drag across the chart to measure a period', 'Trascina sul grafico per misurare un periodo')}</span>` : ''}</div>
+    <div class="chnote"><span>${v !== 'd' && gs.length > 24 ? L(`Bars: the portfolio; line across each bar: ${bn}. `, `Barre: il portafoglio; trattino su ogni barra: ${bn}. `) : ''}${note}</span></div>`;
+}
+function perfDraw(p, PD){
+  if($('ch-pf')) lineChart('ch-pf', [{name: p.benchmark, col: tok('--c-spy'), w: 1.5, dash: '4 4', pts: PD.bm},
+    {name: short(p), col: tok('--c-price'), w: 2.2, fill: tok('--c-fill'), pts: PD.pf}],
+    {day: true, end: true});
+  perfBars(p, PD);
+}
+function perfBars(p, PD){
+  const el = $('ch-bars'); if(!el) return;
+  const gs = perfGroups(PD.W, PD.grp), n = gs.length; if(!n) return;
+  const C = {a: tok('--c-price'), b: tok('--c-spy'), text: tok('--text'), grid: tok('--c-grid'), muted: tok('--muted'), pos: tok('--pos'), neg: tok('--neg'), font: tok('--f-body')};
+  const W = Math.max(320, el.clientWidth || 860), many = n > 24, H = many ? 230 : 260, padL = 46, padR = 10, padT = 12, padB = many ? 24 : 40;
+  const all = gs.flatMap(x => [x.a, x.b]); let lo = Math.min(0, ...all), hi = Math.max(0, ...all);
+  const span = hi - lo, st = span > 120 ? 40 : span > 60 ? 20 : span > 24 ? 10 : span > 10 ? 5 : span > 4 ? 2 : 1;
+  lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st; if(hi === lo) hi = lo + st;
+  const y = q => padT + (H - padT - padB) * (hi - q) / (hi - lo), gw = (W - padL - padR) / n;
+  const bw = Math.max(1, Math.min(22, (gw - (many ? 2 : 14)) / 2)), gap = many ? 1 : 2;
+  let g = '';
+  for(let t = lo; t <= hi + 1e-9; t += st) g += `<line x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W - padR}" y2="${y(t).toFixed(1)}" stroke="${t === 0 ? C.muted : C.grid}"${t === 0 ? ' opacity=".7"' : ''}/>`
+    + `<text x="${padL - 8}" y="${(y(t) + 4).toFixed(1)}" fill="${C.muted}" font-size="11.5" text-anchor="end">${t > 0 ? '+' : ''}${t}%</text>`;
+  // barra con l'estremo dei dati arrotondato e la base piatta sullo zero
+  const bar = (x0, val, col) => { const y0 = y(0), y1 = y(val), h = Math.abs(y1 - y0), r = Math.min(many ? 1.5 : 4, h, bw / 2), sg = val >= 0 ? 1 : -1;
+    if(h < 0.5) return '';
+    return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} V${(y1 + sg * r).toFixed(1)} Q${x0.toFixed(1)} ${y1.toFixed(1)} ${(x0 + r).toFixed(1)} ${y1.toFixed(1)} H${(x0 + bw - r).toFixed(1)} Q${(x0 + bw).toFixed(1)} ${y1.toFixed(1)} ${(x0 + bw).toFixed(1)} ${(y1 + sg * r).toFixed(1)} V${y0.toFixed(1)} Z" fill="${col}"/>`; };
+  // etichette: tutte se poche; con molti mesi solo gennaio (anno), altrimenti una ogni k
+  const room = Math.floor((W - padL - padR) / 44), every = Math.max(1, Math.ceil(n / room));
+  gs.forEach((x, i) => { const cx = padL + gw * i + gw / 2, d = x.a - x.b;
+    const showLab = PD.grp === 'm' && many ? x.k.endsWith('-01') && (n / 12 <= room || +x.k.slice(0, 4) % Math.ceil(n / 12 / room) === 0) : i % every === 0;
+    // con molti mesi: barra del portafoglio larga e il benchmark come trattino sopra (due barre da 1px non si leggono)
+    if(many){ const w0 = Math.max(1.5, gw - 1.5), yb = y(x.b).toFixed(1);
+      g += `<rect x="${(cx - w0 / 2).toFixed(1)}" y="${Math.min(y(0), y(x.a)).toFixed(1)}" width="${w0.toFixed(1)}" height="${Math.max(0.5, Math.abs(y(x.a) - y(0))).toFixed(1)}" fill="${C.a}" opacity=".85"/>`
+        + `<line x1="${(cx - w0 / 2 - 0.5).toFixed(1)}" x2="${(cx + w0 / 2 + 0.5).toFixed(1)}" y1="${yb}" y2="${yb}" stroke="${C.text}" stroke-width="1.6"/>`; }
+    else g += bar(cx - bw - gap / 2, x.a, C.a) + bar(cx + gap / 2, x.b, C.b);
+    if(showLab) g += `<text x="${cx.toFixed(1)}" y="${H - padB + 16}" fill="${C.muted}" font-size="11.5" text-anchor="middle">${PD.grp === 'm' && many ? x.k.slice(0, 4) : grpLabel(x.k, PD.grp)}${x.part ? '*' : ''}</text>`;
+    if(!many) g += `<text x="${cx.toFixed(1)}" y="${H - padB + 31}" fill="${d >= 0 ? C.pos : C.neg}" font-size="11" font-weight="600" text-anchor="middle">${d >= 0 ? '+' : ''}${d.toFixed(1)}</text>`;
+    g += `<rect x="${(padL + gw * i).toFixed(1)}" y="0" width="${gw.toFixed(1)}" height="${H}" fill="transparent" onmousemove="perfTip(event,${i})" onmouseleave="$('chtip').style.display='none'"/>`; });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-family="${C.font}">${g}</svg>`;
+  perfTip.ctx = {p, gs, PD};
+}
+function perfTip(e, i){
+  const {p, gs, PD} = perfTip.ctx, x = gs[i];
+  const kind = PD.simEnd ? (x.to < PD.simEnd ? L('simulation', 'simulazione') : x.from >= PD.simEnd ? L('live', 'test reale') : L('simulation + live', 'simulazione + test reale')) : '';
+  tipAt(e, `<b>${grpLabel(x.k, PD.grp)}</b> <span class="d">${x.part ? `${fdate(x.from)} &rarr; ${fdate(x.to)}` : ''}${x.part && kind ? ' · ' : ''}${kind}</span>`
+    + `<br><span class="sw" style="background:${tok('--c-price')}"></span>${esc(short(p))} <b>${pct(x.a, 1)}</b>`
+    + `<br><span class="sw" style="background:${tok('--c-spy')}"></span>${esc(p.benchmark)} <b>${pct(x.b, 1)}</b><br><span class="d">${L('difference', 'differenza')} ${pt(x.a - x.b)}</span>`);
+}
+// COMPOSIZIONE per settore accanto al grafico: oggi (posizioni aperte) o media dall'inizio (uscite comprese)
+function setComp(m){ compMode = m; render(); }
+function compHtml(p){
+  const secOf = {}; for(const h of [...(p.holdings || []), ...(p.exited || [])]) if(h.ticker && h.sector) secOf[h.ticker] = h.sector;
+  const by = {}, add = (s, tk, x) => { by[s] = by[s] || {w: 0, tks: {}}; by[s].w += x; by[s].tks[tk] = (by[s].tks[tk] || 0) + x; };
+  let label = '';
+  if(compMode === 'hist'){
+    const days = (p.live || []).map(r => (r.detail || []).filter(d => d.ticker && d.ticker !== 'CASH')).filter(d => d.length);
+    // SOLID AND FAIR: anche le sedute della simulazione, titoli a pesi uguali (gli stessi delle operazioni negli Usciti)
+    const sx = simExited(p), sd = sx.length && BT ? BT.dates.filter(d => d < p.start) : [];
+    const ix = {}; sd.forEach((d, i) => ix[d] = i);
+    const cnt = new Array(sd.length + 1).fill(0);
+    for(const t of sx){ const a = ix[t.buy_date], b = ix[t.exit_date]; if(a == null || b == null) continue; cnt[a]++; cnt[b]--; }
+    for(let i = 1; i < cnt.length; i++) cnt[i] += cnt[i - 1];
+    const simDaysN = cnt.slice(0, sd.length).filter(c => c > 0).length, nDays = days.length + simDaysN, tks = new Set();
+    if(nDays){
+      for(const t of sx){ const a = ix[t.buy_date], b = ix[t.exit_date]; if(a == null || b == null) continue;
+        let w = 0; for(let i = a; i < b; i++) if(cnt[i]) w += 1 / cnt[i];
+        if(w){ add(t.sector || secOf[t.ticker] || 'Other', t.ticker, w * 100 / nDays); tks.add(t.ticker); } }
+      for(const det of days){ const w = d => d.value || 0, tot = det.reduce((a, d) => a + w(d), 0); if(!tot) continue;
+        for(const d of det){ add(secOf[d.ticker] || 'Other', d.ticker, w(d) / tot * 100 / nDays); tks.add(d.ticker); } }
+    }
+    const from = sd.length ? sd[0] : p.start;
+    label = L(`${tks.size} stocks since ${from}`, `${tks.size} titoli dal ${from}`);
+  } else {
+    const hs = (p.holdings || []).filter(h => h.ticker), w = h => h.value || 0, tot = hs.reduce((a, h) => a + w(h), 0);
+    if(tot) for(const h of hs) add(h.sector || secOf[h.ticker] || 'Other', h.ticker, w(h) / tot * 100);
+    label = L(`${hs.length} stocks, by market value (cash excluded)`, `${hs.length} titoli, sul valore di mercato (cassa esclusa)`);
+  }
+  const rows = Object.entries(by).sort((a, b) => b[1].w - a[1].w), mx = Math.max(...rows.map(([, v]) => v.w), 0.01);
+  return `<div class="comp"><div class="eyebrow"><span>${L('Composition', 'Composizione')}</span><span class="seg"><span class="${compMode === 'now' ? 'on' : ''}" onclick="setComp('now')">${L('Today', 'Oggi')}</span><span class="${compMode === 'hist' ? 'on' : ''}" onclick="setComp('hist')" title="${attr(L('Average weight of each sector over every session since the start, exited stocks included', 'Peso medio di ogni settore su tutte le sedute dall\'inizio, titoli usciti compresi'))}">${L('Average', 'Media')}</span></span></div>
+    <div class="cs">${label}</div>
+    ${rows.length ? rows.map(([s, v]) => `<div class="bar3" data-tip="${attr(secName(s) + ': ' + v.w.toFixed(1) + '% · ' + Object.entries(v.tks).sort((a, b) => b[1] - a[1]).map(([t, x]) => t + ' ' + x.toFixed(1) + '%').join(', '))}">
+      <span class="n">${esc(secName(s))}</span><span class="t"><i style="width:${(v.w / mx * 100).toFixed(1)}%"></i></span><span class="v">${v.w.toFixed(0)}%</span></div>`).join('') : `<div class="none">${L('No open positions.', 'Nessuna posizione aperta.')}</div>`}</div>`;
+}
+function setTab(t){ tableTab = t; render(); }
+function holdingsHtml(p, rankLink){
+  const sx = simExited(p), ex = [...(p.exited || []), ...sx], noPx = new Set(dsHoles(p.id).map(h => h.ticker));
+  const seg = `<span class="seg"><span class="${tableTab === 'active' ? 'on' : ''}" onclick="setTab('active')">${L('Held', 'In portafoglio')} (${p.holdings.length})</span><span class="${tableTab === 'exited' ? 'on' : ''}" onclick="setTab('exited')">${L('Exited', 'Usciti')} (${ex.length})</span></span>`;
+  let tbl;
+  if(tableTab === 'active'){
+    const key = 'hold', def = {k: 'ret_live', dir: -1};
+    const rows = sortRows(key, p.holdings.map(h => ({...h, name: h.ticker, ex: h.ret_live != null && h.bret != null ? h.ret_live - h.bret : null})), def);
+    tbl = rows.length ? `<div class="scroll"><table class="tbl"><thead><tr>${th(key, 'name', L('Stock', 'Titolo'), {l: 1, str: 1, def})}${th(key, 'sector', L('Sector', 'Settore'), {l: 1, str: 1, def})}${th(key, 'buy_date', L('Entered', 'Entrato'), {def, str: 1})}
+      ${th(key, 'weight', L('Weight', 'Peso'), {def, tip: L('Share of the account on this stock at the last close (the rest of the account is the other stocks and cash).', 'Quota del conto su questo titolo all\'ultima chiusura (il resto del conto sono gli altri titoli e la cassa).')})}${th(key, 'price', L('Price', 'Prezzo'), {def})}${th(key, 'ret_live', L('Since entry', 'Dall\'ingresso'), {def})}
+      ${th(key, 'bret', p.benchmark, {def, tip: L(`${p.benchmark} over the same days: bought at the open of the entry day, valued at the last close.`, `${p.benchmark} negli stessi giorni: comprato all'apertura del giorno d'ingresso, valutato all'ultima chiusura.`)})}${th(key, 'ex', 'Extra', {def, tip: L(`Since entry minus ${p.benchmark} over the same days.`, `Dall'ingresso meno ${p.benchmark} negli stessi giorni.`)})}${th(key, 'ret_12m', L('12 months', '12 mesi'), {def, tip: L('Return of the stock over the last 12 months, for context.', 'Rendimento del titolo negli ultimi 12 mesi, per contesto.')})}</tr></thead><tbody>`
+      + rows.map(h => `<tr class="go" onclick="location.href='${stockLink(h.ticker)}'"><td class="l">${tkCell(h.ticker)}${noPx.has(h.ticker) ? ` <span class="act np">${L('NO PRICE', 'SENZA PREZZO')}</span>` : ''}</td>
+        <td class="l">${secLink(h.sector)}</td><td class="d">${h.buy_date || '–'}</td><td class="d" title="${attr(usd(h.value * accF(p)))}">${h.weight == null ? '–' : h.weight.toFixed(1) + '%'}</td><td>$${h.price}</td>
+        <td class="${sgnc(h.ret_live)}"><b>${pct(h.ret_live)}</b></td><td class="d">${pct(h.bret)}</td><td class="${sgnc(h.ex)}">${pt(h.ex, 2)}</td><td class="d">${pct(h.ret_12m, 1)}</td></tr>`).join('') + `</tbody></table></div>`
+      : `<div class="none">${L('No open positions right now.', 'Nessuna posizione aperta in questo momento.')}</div>`;
+  } else {
+    const key = 'exit', def = {k: 'exit_date', dir: -1};
+    const rows = sortRows(key, ex.map(e => ({...e, name: e.ticker, ex: e.ret != null && e.bret != null ? e.ret - e.bret : null})), def);
+    tbl = rows.length ? `<div class="scroll"><table class="tbl"><thead><tr>${th(key, 'name', L('Stock', 'Titolo'), {l: 1, str: 1, def})}${th(key, 'sector', L('Sector', 'Settore'), {l: 1, str: 1, def})}${th(key, 'ret', L('Return', 'Rendimento'), {def})}
+      ${th(key, 'bret', p.benchmark, {def, tip: L(`${p.benchmark} bought and sold at the open on the same days as the trade.`, `${p.benchmark} comprato e venduto all'apertura negli stessi giorni dell'operazione.`)})}${th(key, 'ex', 'Extra', {def, tip: L(`Return minus ${p.benchmark} over the same days.`, `Rendimento meno ${p.benchmark} negli stessi giorni.`)})}${th(key, 'profit', L('Profit', 'Utile'), {def, tip: L('Dollars earned or lost by the account on this trade, resizings included.', 'Dollari guadagnati o persi dal conto su questa operazione, ribilanci compresi.')})}
+      <th>${L('Buy → exit price', 'Prezzo ingresso → uscita')}</th>${th(key, 'buy_date', L('Bought', 'Comprato'), {def, str: 1})}${th(key, 'exit_date', L('Sold', 'Venduto'), {def, str: 1})}${th(key, 'sessions', L('Sessions', 'Sedute'), {def})}</tr></thead><tbody>`
+      + rows.map(e => `<tr class="go" onclick="location.href='${stockLink(e.ticker)}'"><td class="l">${tkCell(e.ticker)}</td><td class="l">${secLink(e.sector)}</td>
+        <td class="${sgnc(e.ret)}"><b>${pct(e.ret)}</b></td><td class="d">${pct(e.bret)}</td><td class="${sgnc(e.ex)}">${pt(e.ex, 2)}</td><td class="${sgnc(e.profit)}">${usdS(e.profit == null ? null : e.profit * accF(p))}</td><td class="d"${e.sim ? ` title="${attr(L('Adjusted prices (dividends and splits)', 'Prezzi rettificati (dividendi e frazionamenti)'))}"` : ''}>$${e.buy_price} &rarr; $${e.exit_price}</td><td class="d">${e.buy_date}</td>
+        <td class="d">${e.cut ? `<span title="${attr(L('Still held when the real forward test started: closed here, the real test bought again from the next sessions.', 'Ancora in portafoglio quando è partito il forward test reale: chiusa qui, il test reale ha ricomprato nelle sedute dopo.'))}" style="text-decoration:underline dotted">${e.exit_date}</span>` : e.exit_date}</td><td class="d">${e.sessions}</td></tr>`).join('') + `</tbody></table></div>`
+      + (sx.length ? `<div class="note">${L(`Before ${fdate(p.start)}: simulation with today's rules, as in the Performance chart (bought and sold at the close of the session after the month end, adjusted prices, no costs; profit in dollars of the same account, started with $100,000 on ${fdate(BT.dates[0])}). From ${fdate(p.start)}: real forward test.`,
+        `Prima del ${fdate(p.start)}: simulazione con le regole di oggi, come nel grafico dell'Andamento (acquisti e vendite alla chiusura della seduta dopo la fine del mese, prezzi rettificati, senza costi; utile in dollari dello stesso conto, partito con $100.000 il ${fdate(BT.dates[0])}). Dal ${fdate(p.start)}: forward test reale.`)}</div>` : '')
+      : `<div class="none">${L('No stock has exited yet: the portfolio has not rotated.', 'Nessun titolo è ancora uscito: il portafoglio non ha ancora ruotato.')}</div>`;
+  }
+  return `<div class="sxh"><h2>${L('Holdings', 'Titoli')}</h2><span class="right">${rankLink}${seg}</span></div>${tbl}
+    <div class="note">${L('Click a column to sort, a row to open the stock.', 'Clicca una colonna per ordinare, una riga per aprire il titolo.')}</div>`;
+}
+// VALUTAZIONI (24/12, SECTOR REBOUND CLAUDE): ogni candidato di SECTOR REBOUND UPSIDE valutato da Claude, comprato o
+// no, col motivo, i controlli della scheda e come e' andato il titolo nel giro del motore (anche gli scartati: si vede se
+// lo scarto era giusto). Filtro per titolo = storico delle valutazioni di quel titolo.
+let EVAL_P = null, evalTk = '';
+const VD = {COMPRA: ['buy', 'BUY', 'COMPRA'], ATTENDI: ['wait', 'WAIT', 'ATTENDI'], SCARTA: ['skip', 'SKIP', 'SCARTA']};
+function ckLab(c){
+  const m = {B: ['Detached from its sector', 'Slegato dal settore'], D: ['Analysts cutting targets', 'Analisti tagliano i target'],
+    E: ['Bottom of the ranking', 'In fondo alla classifica'], G: ['Results inside the round', 'Risultati dentro il giro'],
+    H: ['Macro theme', 'Macrotema'], I: ['Smart money', 'Smart money'],
+    P: ['No real dip', 'Nessuno storno vero'], T: ['Trend down over 12 months', 'Trend a 12 mesi negativo'],
+    Q: ['Negative equity', 'Patrimonio negativo'], V: ['Expensive', 'Prezzo caro'], K: ['Market sold the results', 'Conti venduti dal mercato'],
+    R: ['Fall on its results', 'Calo sui conti'], A: ['Filing to verify', 'Comunicato da capire'], L: ['Same bet', 'Stessa scommessa'],
+    X: ['Vertical run', 'Corsa verticale'], U: ['Above the target', 'Sopra il target'], Z: ['Discount', 'Sconto']};
+  if(c.item === 'M') return c.level === 'warn' ? L('Trend breaking', 'Trend in rottura') : L('Trend', 'Trend');
+  if(c.item === 'Y') return /crescita/.test(c.text || '') ? L('Low growth', 'Crescita bassa') : L('Value trap', 'Trappola del valore');
+  if(c.item === 'K' && /prezzo/.test(c.text || '')) return L('Already priced in', 'Già nel prezzo');
+  if(c.item === 'P' && c.level === 'info') return L('Dip', 'Storno');
+  if(c.item === 'A' && c.level === 'info') return L('Filing', 'Comunicato');
+  if(c.item === 'W') return /crescita/.test(c.text || '') ? L('Low growth', 'Crescita bassa') : L('Price falling', 'Prezzo in caduta');
+  if(c.item === 'S') return c.level === 'plus' ? L('Executives buying', 'Dirigenti che comprano') : /nessun/.test(c.text || '') ? L('Unknown source', 'Fonte da capire') : L('Buyback to verify', 'Buyback da verificare');
+  if(c.item === 'C') return c.level === 'warn' || /calo proprio/.test(c.text || '') ? L('Its own fall', 'Calo tutto suo') : L('No recent news', 'Notizie ferme');
+  if(c.item === 'E' && /qualit/.test(c.text || '')) return L('Very low quality', 'Qualità bassissima');   // dal 25/12 avviso, non blocco
+  if(c.item === 'F') return /riemess|4\.02/.test(c.text || '') ? L('Restated accounts', 'Conti riemessi') : /revisore/.test(c.text || '') ? L('Auditor change', 'Cambio di revisore') : c.level === 'warn' ? L('Dilution', 'Diluizione') : L('Business check', 'Controllo bilanci');
+  return m[c.item] ? L(...m[c.item]) : c.item;
+}
+// REGOLE DEL CONTROLLO (25/12, richiesta dell'utente): tooltip accanto a "Valutazioni" con la checklist della scheda
+// (src/research/signal_card.py, PROFILES e checks) per il portafoglio controllato. Tenere allineato con la scheda.
+const EVAL_RULES = {
+  sectorreboundclaude: [['The bet: the whole sector bounces after being oversold, so the stock must move with its sector.',
+      "La scommessa: rimbalza tutto il settore dopo l'ipervenduto, quindi il titolo deve muoversi col settore."],
+    [['B, warning: correlation with the sector ETF below 0.4 (it does not follow the sector).', "B, avviso: correlazione con l'ETF del settore sotto 0,4 (non segue il settore)."],
+     ["C, warning: its own fall of 10 points or more in a month beyond the sector's (look for the cause in the news).", 'C, avviso: calo tutto suo di 10 punti o più nel mese oltre il settore (cercare la causa nelle notizie).'],
+     ['G, warning: results due within the round.', 'G, avviso: risultati in arrivo dentro il giro.']]],
+  momentumpullbackclaude: [['The bet: a stock in a strong trend resumes after a dip; the sector does not matter.',
+      'La scommessa: un titolo in trend forte riparte dopo uno storno; il settore non conta.'],
+    [['P, warning: no real dip (less than 8% from the high and no fall in the month).', "P, avviso: nessuno storno vero (meno dell'8% dal massimo e niente calo nel mese)."],
+     ['T, warning: 12-month trend negative.', 'T, avviso: trend a 12 mesi negativo.'],
+     ['R, info: a fall on its own results is the typical case, what matters is that the company stays sound.', "R, info: il calo sui propri conti è il caso tipico, conta che l'azienda resti sana."],
+     ['G, info: results due within the 2 months.', 'G, info: risultati in arrivo nei 2 mesi.']]],
+  qualityclaude: [['The bet: the most solid businesses, held 2 months; the quality must be real and the business not slipping.',
+      "La scommessa: le aziende più solide, tenute 2 mesi; la qualità deve essere vera e l'azienda non deve peggiorare."],
+    [['Q, warning: negative equity (returns inflated by buybacks funded with debt).', 'Q, avviso: patrimonio netto negativo (rendimenti gonfiati dai riacquisti a debito).'],
+     ['W, warning: price -15% or worse in 3 months, or growth in the worst 10%.', 'W, avviso: prezzo -15% o peggio in 3 mesi, oppure crescita nel 10% peggiore.'],
+     ['V, warning: value in the worst 10% (quality paid too much).', 'V, avviso: valore nel 10% peggiore (qualità pagata cara).'],
+     ['R and G, info: recent results and results due.', 'R e G, info: risultati recenti e in arrivo.']]],
+  postearningclaude: [['The bet: those who know (executives, the company with a buyback) buy right after the results; the purchase must be real and large.',
+      "La scommessa: chi sa (dirigenti, la società col buyback) compra subito dopo i conti; l'acquisto deve essere vero e grande."],
+    [['S, warning: buyback below 1% of market value, or no source of the signal found.', 'S, avviso: buyback sotto l\'1% della capitalizzazione, o nessuna fonte del segnale.'],
+     ['S, in favour: executives buying at least $1M in 30 days.', 'S, a favore: dirigenti che comprano almeno 1 milione in 30 giorni.'],
+     ['K, warning: the stock fell 5 points or more against SPY from the results (the market sold them).', 'K, avviso: titolo 5 punti o più sotto SPY dai conti (il mercato li ha venduti).'],
+     ['G, info: held while the signal lasts.', 'G, info: si tiene finché dura il segnale.']]],
+  regimeclaude: [['The bet: the strongest sectors by 12-1 momentum, bought through their cheapest names; cheap for a passing reason, not a value trap.',
+      'La scommessa: i settori più forti per momentum 12-1, comprati coi titoli più economici; economici per un motivo passeggero, non una trappola.'],
+    [['B, warning: correlation with the sector ETF below 0.4.', "B, avviso: correlazione con l'ETF del settore sotto 0,4."],
+     ["C, info: its own fall of 10 points or more in a month beyond the sector's; it counts only if the news gives a cause that changes the company, without a cause it is noise.", "C, info: calo tutto suo di 10 punti o più nel mese oltre il settore; conta solo se le notizie danno una causa che cambia l'azienda, senza una causa è rumore."],
+     ['Y, warning: value trap, price -15% or worse in 3 months, or growth in the worst 10%.', 'Y, avviso: trappola del valore, prezzo -15% o peggio in 3 mesi, oppure crescita nel 10% peggiore.'],
+     ['G, info: results due.', 'G, info: risultati in arrivo.']]],
+  regimedipclaude: [['The bet: a solid stock that dipped over the month inside a top sector catches up with it; the dip must be passing.',
+      'La scommessa: un titolo solido sceso nel mese dentro un settore forte lo riprende; lo storno deve essere passeggero.'],
+    [['B, warning: correlation with the sector ETF below 0.4.', "B, avviso: correlazione con l'ETF del settore sotto 0,4."],
+     ["C, info: its own fall of 10 points or more in a month beyond the sector's; it counts only if the news gives a cause that changes the company, without a cause it is noise.", "C, info: calo tutto suo di 10 punti o più nel mese oltre il settore; conta solo se le notizie danno una causa che cambia l'azienda, senza una causa è rumore."],
+     ['Q, warning: negative equity.', 'Q, avviso: patrimonio netto negativo.'],
+     ['P, R and G, info: size of the dip, fall on its own results (read the news), results due.', 'P, R e G, info: entità dello storno, calo sui propri conti (leggere le notizie), risultati in arrivo.']]],
+  aggressiveclaude: [['The bet: fast growers in a strong trend keep running; the trend must be alive, the growth real and the run not already all in the price.',
+      'La scommessa: i titoli in crescita veloce dentro un trend forte continuano a correre; il trend deve essere vivo, la crescita vera e la corsa non già tutta nel prezzo.'],
+    [['M, warning: 20% or more below the high, or down 15% or more in the month (the trend is breaking).', 'M, avviso: 20% o più sotto il massimo, o 15% o più di calo nel mese (il trend si sta rompendo).'],
+     ['X, warning: up 60% or more in 3 months, or 30% or more in the month (a vertical run, mostly priced in).', 'X, avviso: +60% o più in 3 mesi, o +30% o più nel mese (corsa verticale, in buona parte già nel prezzo).'],
+     ["U, warning: price above the analysts' average target.", 'U, avviso: prezzo sopra il target medio degli analisti.'],
+     ['R and G, info: a fall on its recent results (read whether growth holds) and results due.', 'R e G, info: calo sui conti recenti (leggere se la crescita regge) e risultati in arrivo.']]],
+  contrarianclaude: [['The bet: cheap, stable, still-growing companies punished over 3 months rebound; the fall must be passing, not a value trap. The sector does not matter.',
+      'La scommessa: aziende economiche, stabili e ancora in crescita punite negli ultimi 3 mesi rimbalzano; il calo deve essere passeggero, non una trappola del valore. Il settore non conta.'],
+    [["C, info: its own fall beyond the sector's; it counts only if the news gives a cause that changes the company (guidance cut, shrinking demand, probe).", "C, info: calo tutto suo oltre il settore; conta solo se le notizie danno una causa che cambia l'azienda (guidance tagliata, domanda in calo, indagine)."],
+     ['Q, warning: negative equity (low risk and value measured badly, the discount may be debt).', "Q, avviso: patrimonio netto negativo (basso rischio e valore misurati male, lo sconto può essere debito)."],
+     ['Z, R and G, info: size of the discount, a fall on its recent results (guidance cut = trap, weak quarter with intact outlook = opportunity), results due.', 'Z, R e G, info: entità dello sconto, calo sui conti recenti (guidance tagliata = trappola, trimestre debole con prospettive intatte = occasione), risultati in arrivo.'],
+     ['Few thresholds on purpose: on this portfolio every extra filter tested made returns worse, so the trap is judged from the news.', "Poche soglie apposta: su questo portafoglio ogni filtro in più provato peggiorava il rendimento, quindi la trappola si giudica dalle notizie."]]],
+  aieventsclaude: [['The bet: a filing outside the results hands money back to shareholders or raises guidance; it must be new and large, not routine or already priced.',
+      'La scommessa: un comunicato fuori dai conti restituisce soldi agli azionisti o alza la guidance; deve essere nuovo e grande, non routine né già nel prezzo.'],
+    [['A, info: what the 8-K says, to check that it is a new program and not a renewal or the yearly dividend raise (warning if no filing is found).', "A, info: cosa dice l'8-K, per verificare che sia un programma nuovo e non un rinnovo o l'aumento di dividendo di ogni anno (avviso se manca)."],
+     ['S, warning: buyback below 1% of market value.', "S, avviso: buyback sotto l'1% della capitalizzazione."],
+     ['K, warning: the stock already gained 8 points or more on SPY since the filing.', 'K, avviso: titolo già salito di 8 punti o più su SPY dal comunicato.'],
+     ['G, warning: results due within the 10 sessions.', 'G, avviso: risultati in arrivo nelle 10 sedute.'],
+     ['P, info: a crash before the announcement is not a defect, the company buys its own shares at a discount.', "P, info: un crollo prima dell'annuncio non è un difetto, la società compra le proprie azioni a sconto."]]],
+};
+function evalRulesTip(pid){
+  const r = EVAL_RULES[pid]; if(!r) return '';
+  const common = [pid === 'qualityclaude' ? ['E, block: score or quality in the worst 10% of the S&P 500.', "E, blocco: punteggio o qualità nel 10% peggiore dell'S&P 500."]
+      : ['E, warning: score or quality in the worst 10% of the S&P 500 (a block only in QUALITY CLAUDE).', "E, avviso: punteggio o qualità nel 10% peggiore dell'S&P 500 (blocco solo in QUALITY CLAUDE)."],
+    ['L, warning: two candidates of the same round with correlation 0.7 or more are the same bet; only one is bought (if both are rated BUY, the one with the higher score). Stocks already held do not count.', 'L, avviso: due candidati dello stesso giro con correlazione 0,7 o più sono la stessa scommessa; se ne compra uno solo (se sono entrambi COMPRA, quello col punteggio più alto). I titoli già in portafoglio non contano.'],
+    ['F, warning: past accounts restated (8-K 4.02) in the 12 months before the signal; older ones and auditor changes (8-K 4.01, usually routine) are info. Dilution above 5% a year: warning.', 'F, avviso: conti passati riemessi (8-K 4.02) nei 12 mesi prima del segnale; quelli più vecchi e i cambi di revisore (8-K 4.01, di solito routine) sono info. Diluizione oltre il 5% l\'anno: avviso.'],
+    ["D, warning: analysts' target cut by more than 5% in 20 sessions.", 'D, avviso: target degli analisti tagliato di oltre il 5% in 20 sedute.'],
+    ['I, in favour: positive smart money.', 'I, a favore: smart money positivo.'],
+    ['H, info: macro theme, its analysis at the signal date or a search in the news archive.', "H, info: macrotema, la sua analisi alla data del segnale o una ricerca nell'archivio notizie."]];
+  const how = [['A block always means SKIP; warnings are weighed with the news and the idea of the portfolio; info is context only.', "Un blocco fa sempre SCARTA; gli avvisi si pesano con le notizie e l'idea del portafoglio; le info sono solo contesto."],
+    ['No score: the verdict is a judgment, BUY or SKIP, with only the data known at the signal date.', 'Nessun punteggio: il verdetto è un giudizio, COMPRA o SCARTA, coi soli dati noti alla data del segnale.']];
+  if(pid === 'contrarianclaude' || pid === 'momentumpullbackclaude') how.push(['A stock already held that the rule proposes again is rated like a new purchase made at that moment, with the same rules: SKIP sells it at the open of that rebalance.',
+    'Un titolo già in portafoglio che la regola ripropone si valuta come un acquisto nuovo fatto in quel momento, con le stesse regole: SCARTA lo vende all\'apertura di quel ribilancio.']);
+  const ln = a => a.map(x => L(...x)).join('\n');
+  return [L(...r[0]), L('Checks of this portfolio:', 'Controlli di questo portafoglio:') + '\n' + ln(r[1]),
+    L('Checks for every portfolio:', 'Controlli per tutti i portafogli:') + '\n' + ln(common), L('How the verdict is made:', 'Come si decide:') + '\n' + ln(how)].join('\n\n');
+}
+function setEvalTk(v){ evalTk = v; const s = $('s-eval'); if(s && EVAL_P) s.innerHTML = evalHtml(EVAL_P); }
+function evalHtml(p){
+  const all = p.evaluations || [], b = p.benchmark || 'SPY';
+  const bn = {momentumpullbackclaude: 'MOMENTUM PULLBACK', qualityclaude: 'QUALITY', postearningclaude: 'SMART POST EARNING', regimeclaude: 'SECTOR MOMENTUM VALUE', aggressiveclaude: 'STRONG MOMENTUM', contrarianclaude: 'CONTRARIAN',
+    regimedipclaude: 'SECTOR MOMENTUM DIP', aieventsclaude: 'AI SHAREHOLDER'}[p.id] || 'SECTOR REBOUND UPSIDE';   // il portafoglio controllato
+  const tks = [...new Set(all.map(e => e.ticker))].sort();
+  const rows = evalTk ? all.filter(e => e.ticker === evalTk) : all;
+  const ex = e => e.ret != null && e.bret != null ? e.ret - e.bret : null;
+  const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+  const grp = ok => { const g = all.filter(e => (e.verdict === 'COMPRA') === ok && e.ret != null); return {n: g.length, ret: avg(g.map(e => e.ret)), ex: avg(g.map(ex).filter(x => x != null))}; };
+  const yes = grp(true), no = grp(false);
+  const tile = (k, g, tip) => `<div title="${attr(tip)}"><div class="k">${k}</div><div class="v ${sgnc(g.ret)}">${g.n ? pct(g.ret, 1) : '–'}</div>
+    <div class="s">${g.n ? L(`${g.n} stocks · ${pt(g.ex, 1)} vs ${b} on the same days`, `${g.n} titoli · ${pt(g.ex, 1)} contro ${b} negli stessi giorni`) : ''}</div></div>`;
+  const sum = `<div class="evsum">${tile(L('Rated BUY: average in the round', 'Valutati COMPRA: media nel giro'), yes, L(`Average return of the stocks rated BUY over the round of ${bn} (open ones at the last close).`, `Rendimento medio dei titoli valutati COMPRA nel giro di ${bn} (quelli ancora aperti all'ultima chiusura).`))}
+    ${tile(L('Rated WAIT or SKIP: average in the round', 'Valutati ATTENDI o SCARTA: media nel giro'), no, L('How the stocks left out did anyway, in the same rounds: if they did better than the ones bought, the judgment cost money.', 'Come sono andati comunque i titoli lasciati fuori, negli stessi giri: se fanno meglio dei comprati, il giudizio è costato.'))}</div>`;
+  const todo = (p.to_evaluate || []).length ? `<div class="evtodo"><b>${L('To evaluate', 'Da valutare')}</b> &middot; ${p.to_evaluate.map(t => `<a href="${stockLink(t.ticker)}">${t.ticker}</a> ${L('signal', 'segnale')} ${fdate(t.signal_date)}, ${L('entry', 'ingresso')} ${t.entry ? fdate(t.entry) : '–'}`).join(' &middot; ')}
+    <div class="note" style="margin:4px 0 0">${L('Only a BUY written before the open of the entry session makes the portfolio buy.', 'Solo una COMPRA scritta prima dell\'apertura della seduta d\'ingresso fa comprare il portafoglio.')}</div></div>` : '';
+  const flt = `<select class="evflt" onchange="setEvalTk(this.value)"><option value="">${L('All stocks', 'Tutti i titoli')} (${all.length})</option>${tks.map(t => `<option value="${t}"${t === evalTk ? ' selected' : ''}>${t} (${all.filter(e => e.ticker === t).length})</option>`).join('')}</select>`;
+  const when = e => {
+    const at = e.evaluated_at ? e.evaluated_at.slice(0, 16).replace('T', ' ') + ' UTC' : '';
+    if(e.timely) return `<span class="late" title="${attr(L(`Written ${at}, before the open of the entry session.`, `Scritta ${at}, prima dell'apertura della seduta d'ingresso.`))}">${L('on time', 'in tempo')}</span>`;
+    if(e.backfill) return `<span class="late" title="${attr(L(`Written ${at}, after the round had started: added to the portfolio on request, to start the track record with the December rounds. Not a real-time decision.`, `Scritta ${at}, a giro già avviato: messa nel portafoglio su richiesta, per partire coi giri di dicembre. Non è una decisione presa in tempo reale.`))}">${L('afterwards', 'a posteriori')}</span>`;
+    return `<span class="late" title="${attr(L(`Written ${at}, after the open: kept for the record, the portfolio did not trade on it.`, `Scritta ${at}, dopo l'apertura: resta nello storico, il portafoglio non l'ha usata.`))}">${L('late', 'in ritardo')}</span>`;
+  };
+  const body = rows.map(e => {
+    const v = VD[e.verdict] || ['', e.verdict, e.verdict], x = ex(e), f = e.facts || {};
+    // MACROTEMA (24/12): non un'etichetta ma cosa dice il tema: la fase se il tema e' analizzato sul sito, altrimenti la
+    // ricerca fatta per la valutazione (theme_it / theme_en)
+    const PHL = {bottom: ['bottom', 'fondo'], mid: ['mid-cycle', "a metà"], mature: ['high margins', 'margini alti'], euphoria: ['euphoria', 'euforia']};
+    const ths = (f.themes || []).map(t => {
+      const st = t.state, note = L(e.theme_en || '', e.theme_it || '');
+      const ph = st ? ` &middot; ${L('phase', 'fase')} ${L(...(PHL[st.phase] || [st.phase, st.phase]))} (${L('a year later', 'un anno dopo')} ${pct(st.med, 0)}, ${L('positive', 'positivo')} ${st.pos}%)` : '';
+      return `<div class="evth"><b>${L('Macro theme', 'Macrotema')} &middot; ${esc(L(...t.title))}</b>${ph}${note ? ': ' + esc(note) : st ? '' : ` &middot; <span class="todo">${L('to be researched', 'da ricercare')}</span>`}</div>`;
+    }).join('');
+    const cks = (e.checks || []).filter(c => c.level !== 'info' && c.level !== 'todo' && c.item !== 'H').map(c => `<span class="ck ${c.level}" title="${attr(c.text)}">${c.level === 'block' ? '&#9632; ' : ''}${esc(ckLab(c))}</span>`).join('');
+    const fx = [f.rank != null ? `rank ${f.rank}` : '', f.quality != null ? `${L('quality', 'qualità')} ${Math.round(f.quality)}` : '', f.from_high != null ? `${L('from high', 'dal massimo')} ${pct(f.from_high, 0)}` : '', f.corr != null ? `corr ${f.corr.toFixed(2)}` : ''].filter(Boolean).join(' · ');
+    const st = e.ret == null ? '–' : e.open ? L('open', 'aperto') : (e.exit ? fdate(e.exit) : '');
+    const sb = e.sold ? `<div class="d" style="font-size:11px;margin-top:2px">${L(`already held: sold at the open of ${e.entry}`, `già in portafoglio: venduto all'apertura del ${e.entry}`)}</div>` : e.held ? `<div class="d" style="font-size:11px;margin-top:2px">${L('already held: kept', 'già in portafoglio: tenuto')}</div>` : e.same_bet_of ? `<div class="d" style="font-size:11px;margin-top:2px">${L(`not bought: same bet as ${e.same_bet_of}`, `non comprato: stessa scommessa di ${e.same_bet_of}`)}</div>` : '';
+    return `<tr><td class="d">${fdate(e.signal_date)}</td><td class="l"><a href="${stockLink(e.ticker)}">${tkCell(e.ticker)}</a></td><td class="l"><span class="vd ${v[0]}">${L(v[1], v[2])}</span>${sb}</td>
+      <td class="why">${esc(L(e.reason_en || e.reason_it || '', e.reason_it || e.reason_en || ''))}${cks ? `<div>${cks}</div>` : ''}${ths}${fx ? `<div class="d" style="font-size:11.5px;margin-top:3px">${fx}</div>` : ''}</td>
+      <td class="${sgnc(e.ret)}"><b>${e.ret == null ? '–' : pct(e.ret, 1)}</b></td><td class="d">${e.bret == null ? '–' : pct(e.bret, 1)}</td><td class="${sgnc(x)}">${x == null ? '–' : pt(x, 1)}</td>
+      <td class="d">${st}</td><td class="d">${when(e)}</td></tr>`;
+  }).join('');
+  const rt = evalRulesTip(p.id);
+  return `<div class="sxh"><h2>${L('Evaluations', 'Valutazioni')}</h2><span class="sub">${L('every candidate of the rule, bought or not, and how it did in the round', 'ogni candidato della regola, comprato o no, e come è andato nel giro')}${rt ? ` &middot; <span class="late" data-tip="${attr(rt)}">${L('Check rules', 'Regole del controllo')}</span>` : ''}</span><span class="right">${flt}</span></div>
+    ${todo}${sum}
+    <div class="scroll"><table class="tbl"><thead><tr><th>${L('Signal', 'Segnale')}</th><th class="l">${L('Stock', 'Titolo')}</th><th class="l">${L('Verdict', 'Esito')}</th><th class="l">${L('Why', 'Perché')}</th>
+      <th title="${attr(L(`Return of the stock in the round of ${bn}, bought at the open after the signal: to the exit, or to the last close if still open. Shown for skipped stocks too.`, `Rendimento del titolo nel giro di ${bn}, comprato all'apertura dopo il segnale: fino all'uscita, o all'ultima chiusura se ancora aperto. C'è anche per gli scartati.`))}">${L('In the round', 'Nel giro')}</th><th>${b}</th><th>Extra</th><th>${L('Exit', 'Uscita')}</th><th>${L('Rated', 'Valutata')}</th></tr></thead>
+      <tbody>${body || `<tr><td colspan="9" class="none">${L('No evaluations yet.', 'Ancora nessuna valutazione.')}</td></tr>`}</tbody></table></div>
+    <div class="note">${L('Hover a check to read it in full (in Italian). Pick a stock above to see all its evaluations.', 'Passa sopra un controllo per leggerlo per intero. Scegli un titolo in alto per vedere tutte le sue valutazioni.')}</div>`;
+}
+// CONTRIBUTO PER SETTORE: punti del rendimento del conto guadagnati o persi da ogni settore (utile in dollari di ogni
+// operazione, ribilanci compresi, diviso il capitale; dall'export)
+function sectorData(p){
+  const se = p.sector; if(!se) return null;
+  return {now: se.now, all: se.all, total: se.total};
+}
+function sectorHtml(d, blend, F = 1){
+  const hd = `<div class="sxh"><h2>${L('Sectors', 'Settori')}</h2><span class="sub">${blend ? L('average contribution over the portfolios of the blend, in points of return', 'contributo medio sui portafogli del blend, in punti di rendimento') : L('points of the account return earned or lost by each sector', 'punti del rendimento del conto guadagnati o persi da ogni settore')}</span></div>`;
+  if(!d) return hd + `<div class="none">${L('No positions yet.', 'Ancora nessuna posizione.')}</div>`;
+  const mx = Math.max(...[...Object.values(d.now), ...Object.values(d.all)].map(v => Math.abs(v.pt)), 0.01);
+  const col = (title, o, tip) => { const rows = Object.entries(o).sort((a, b) => b[1].pt - a[1].pt), tot = rows.reduce((a, [, v]) => a + v.pt, 0);
+    return `<div><span class="eyebrow" data-tip="${attr(tip)}">${title}</span>` + (rows.length ? rows.map(([s, v]) => { const w = (Math.abs(v.pt) / mx * 100).toFixed(1);
+      return `<div class="scr" data-tip="${attr(secName(s) + ': ' + (v.usd != null ? usdS(v.usd * F) + ' · ' : '') + pt(v.pt, 2) + ' · ' + v.tks.join(', '))}">
+        <span class="n">${esc(secName(s))}</span><span class="b"><span>${v.pt < 0 ? `<i style="width:${w}%"></i>` : ''}</span><span>${v.pt >= 0 ? `<i style="width:${w}%"></i>` : ''}</span></span><span class="v ${sgnc(v.pt)}">${pt(v.pt, 2)}</span></div>`; }).join('')
+      + `<div class="scr tot"><span class="n">${L('Total', 'Totale')}</span><span></span><span class="v ${sgnc(tot)}">${pt(tot, 2)}</span></div>` : `<div class="none">${L('No positions.', 'Nessuna posizione.')}</div>`) + `</div>`; };
+  return hd + `<div class="scgrid">${col(L('Now · open positions', 'Oggi · posizioni aperte'), d.now, L('Gain or loss so far of the trades still open, by sector.', 'Guadagno o perdita finora delle operazioni ancora aperte, per settore.'))}
+    ${col(L('Since the start · closed and open', 'Dall\'inizio · chiuse e aperte'), d.all, L('Gains of the closed trades plus those of the open ones, by sector: the bars add up to the account return.', 'Guadagni delle operazioni chiuse più quelli delle aperte, per settore: le barre sommate danno il rendimento del conto.'))}</div>`;
+}
+// CORRELAZIONI: colore dal segno, intensita' dal valore
+function corrTable(c, goIds){
+  if(!c || !c.labels || c.labels.length < 2) return '';
+  const lab = c.labels, hh = Math.min(150, 22 + Math.max(...lab.map(l => String(l).length)) * 5.5);
+  const head = lab.map((l, j) => `<th class="rot" style="height:${hh}px"><div><span class="${goIds && goIds[j] ? 'go' : ''}"${goIds && goIds[j] ? ` onclick="go({kind:'pf',i:${idOf(goIds[j])}},1)"` : ''}>${esc(l)}</span></div></th>`).join('');
+  const body = c.rows.map((row, i) => `<tr><td class="lbl">${esc(lab[i])}</td>` + row.map((v, j) => i === j ? '<td class="diag"></td>'
+    : `<td style="background:${corrBg(v)}" title="${attr(lab[i] + ' / ' + lab[j] + ': ' + (v == null ? '–' : v.toFixed(2)) + (c.n ? ' · ' + c.n[i][j] + ' ' + L('sessions in common', 'sedute in comune') : ''))}">${v == null ? '' : v.toFixed(2)}</td>`).join('') + '</tr>').join('');
+  return `<div class="corrwrap"><table class="corr"><tr><th></th>${head}</tr>${body}</table></div>`;
+}
+function dailyRets(live, key){ const o = {}; let prev = null; for(const r of live || []){ const v = r[key]; if(v == null) continue; if(prev) o[r.date] = v / prev - 1; prev = v; } return o; }
+function pearson(a, b){
+  const ks = Object.keys(a).filter(k => b[k] != null); if(ks.length < 15) return null;
+  const xs = ks.map(k => a[k]), ys = ks.map(k => b[k]), n = ks.length, mx = xs.reduce((s, v) => s + v, 0) / n, my = ys.reduce((s, v) => s + v, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0; for(let i = 0; i < n; i++){ const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+  return sxx && syy ? {r: sxy / Math.sqrt(sxx * syy), n} : null;
+}
+function corrPfHtml(p){
+  if(p.components && p.components.length) return corrBlendPfHtml(p);
+  const key = 'port', me = dailyRets(p.live, key);
+  const hd = `<div class="sxh"><h2>${L('Correlation', 'Correlazione')}</h2><span class="sub">${L('daily returns: how much it moves with the other portfolios', 'rendimenti giornalieri: quanto si muove insieme agli altri portafogli')}</span></div>`;
+  if(Object.keys(me).length < 15) return hd + `<div class="none">${L('At least 15 sessions are needed.', 'Servono almeno 15 sedute.')}</div>`;
+  const rows = PF.filter(q => q.id !== p.id && (CLAUDE_IDS.includes(p.id) || BLEND_PF_IDS.includes(p.id) || !(CLAUDE_IDS.includes(q.id) || BLEND_PF_IDS.includes(q.id)))).map(q => ({name: short(q), id: q.id, c: pearson(me, dailyRets(q.live, key))})).filter(x => x.c);
+  const spyc = pearson(me, dailyRets(p.live, 'bench')); if(spyc) rows.push({name: p.benchmark, id: null, c: spyc});
+  rows.sort((a, b) => b.c.r - a.c.r);
+  const line = x => { const w = (Math.min(1, Math.abs(x.c.r)) * 100).toFixed(1);
+    return `<div class="ccr${x.id ? ' go' : ''}"${x.id ? ` onclick="go({kind:'pf',i:${idOf(x.id)}},1)"` : ''} title="${attr(short(p) + ' / ' + x.name + ': ' + x.c.r.toFixed(2) + ' · ' + x.c.n + ' ' + L('sessions in common', 'sedute in comune'))}">
+      <span class="n">${esc(x.name)}</span><span class="b"><span>${x.c.r < 0 ? `<i style="width:${w}%"></i>` : ''}</span><span>${x.c.r >= 0 ? `<i style="width:${w}%"></i>` : ''}</span></span><span class="v">${x.c.r.toFixed(2)}</span></div>`; };
+  const half = Math.ceil(rows.length / 2);
+  let inner = '';
+  const ic = p.internal_corr;
+  if(ic && ic.labels && ic.labels.length >= 2){
+    inner = ic.labels.length <= 24 ? `<h3 style="font-size:18px;margin:26px 0 8px">${L('Between the holdings', 'Fra i titoli in portafoglio')} <span class="sub" style="font-family:var(--f-body);font-size:13px;color:var(--muted)">${L('average', 'media')} ${ic.avg.toFixed(2)}</span></h3>${corrTable(ic)}`
+      : `<div class="note">${L(`Average correlation between the ${ic.labels.length} holdings: ${ic.avg.toFixed(2)} (too many names for the table).`, `Correlazione media fra i ${ic.labels.length} titoli: ${ic.avg.toFixed(2)} (troppi titoli per la tabella).`)}</div>`;
+  }
+  return hd + `<div class="scgrid"><div>${rows.slice(0, half).map(line).join('')}</div><div>${rows.slice(half).map(line).join('')}</div></div>${corrLegend()}
+    <div class="note">${L(`Most similar first. Above 0.7 they move together (little diversification); near 0 or negative they diversify. Click a name to open that portfolio. Account curves.`, `Dal più simile. Sopra 0.7 si muovono insieme (poca diversificazione); vicino a 0 o negativa si diversificano. Clicca un nome per aprire quel portafoglio. Curve dei conti.`)}</div>${inner}`;
+}
+// blend come conto vero (CLAUDE, BEST 4; 25/12): la correlazione fra i portafogli che contiene (come nei BLENDED),
+// non con gli altri portafogli; sotto, la correlazione fra i titoli in portafoglio
+function corrBlendPfHtml(p){
+  const c = subCorr(RECAP && RECAP.correlation, p.components), ic = p.internal_corr;
+  const hd = `<div class="sxh"><h2>${L('Correlation', 'Correlazione')}</h2><span class="sub">${L('daily returns of the portfolios it holds', 'rendimenti giornalieri dei portafogli che contiene')}</span></div>`;
+  const tbl = c && c.ids && c.ids.length >= 2 ? corrTable(c, c.ids) + corrLegend()
+    + `<div class="note">${L('How much its portfolios move together day to day. Low = real diversification. Each pair uses the sessions in which both were active (hover a cell for the count).', 'Quanto i suoi portafogli si muovono insieme giorno per giorno. Bassa = diversificazione vera. Ogni coppia usa le sedute in cui erano attivi entrambi (passa sulla cella per il numero).')}</div>`
+    : `<div class="none">${L('Not enough sessions yet for its portfolios.', 'Ancora poche sedute per i suoi portafogli.')}</div>`;
+  const hold = ic && ic.avg != null ? `<div class="note">${L(`Average correlation between the ${ic.labels.length} holdings: ${ic.avg.toFixed(2)}.`, `Correlazione media fra i ${ic.labels.length} titoli in portafoglio: ${ic.avg.toFixed(2)}.`)}</div>` : '';
+  return hd + tbl + hold;
+}
+// GIORNO PER GIORNO: dal piu' recente; ogni seduta si apre sui titoli tenuti quel giorno
+function toggleDay(i){ const r = $('dd-' + i), h = $('dh-' + i); if(r){ r.hidden = !r.hidden; h.classList.toggle('open', !r.hidden); } }
+function setDayAll(){ dayAll = !dayAll; render(); }
+// SEDUTE DELLA SIMULAZIONE (23/12, SOLID AND FAIR): la curva del backtest agganciata al conto reale come nell'Andamento
+// ($100.000 all'inizio del test reale), titoli tenuti contati dalle operazioni, realizzato dalle operazioni chiuse
+function simDays(p){
+  if(!BT_IDS.includes(p.id) || !BT || !BT.nav[p.id] || !BTT || !BTT[p.id] || !p.start) return [];
+  const N = BT.nav[p.id], S = BT.nav.SPY, fr = (p.perf_live || {}).frac || 1;
+  let k = -1; for(let i = 0; i < BT.dates.length && BT.dates[i] < p.start; i++) k = i;
+  if(k < 1) return [];
+  const A = N.slice(0, k + 1); for(let i = 1; i <= k; i++) A[i] = A[i - 1] * (1 + fr * (N[i] / N[i - 1] - 1));
+  const tr = simExited(p), real = {}, heldAt = {};
+  for(const t of tr){ real[t.exit_date] = (real[t.exit_date] || 0) + (t.profit || 0); }
+  const out = []; let rz = 0;
+  for(let i = 0; i <= k; i++){
+    const d = BT.dates[i]; rz += real[d] || 0;
+    const n = tr.reduce((c, t) => c + (t.buy_date <= d && d < t.exit_date ? 1 : 0), 0);
+    const v = A[i] / A[k] * 100000;
+    out.push({date: d, value: v, invested: n ? v * fr : 0, cash: n ? v * (1 - fr) : v, realized: rz, n, sim: true,
+      idx: A[i] / A[k] * 100, bidx: S[i] / S[k] * 100,
+      day_port: i ? (A[i] / A[i - 1] - 1) * 100 : null, day_bench: i ? (S[i] / S[i - 1] - 1) * 100 : null});
+  }
+  return out;
+}
+function dailyHtml(p){
+  const SD = simDays(p), simRz = SD.length ? SD[SD.length - 1].realized : 0, F = accF(p);
+  // con la simulazione: le sedute reali dopo quelle simulate, Dall'inizio dal primo giorno della simulazione
+  const Lv = SD.length ? [...SD, ...(p.live || []).map(r => ({...r, idx: r.port, bidx: r.bench, realized: (r.realized || 0) + simRz}))] : (p.live || []), b = p.benchmark;
+  const i0 = Lv.length && Lv[0].idx != null ? Lv[0] : null;
+  for(const r of Lv) if(i0){ r.cum = (r.idx / i0.idx - 1) * 100; r.cumB = r.bidx != null ? (r.bidx / i0.bidx - 1) * 100 : null; }
+  const hd = `<div class="sxh"><h2>${L('Day by day', 'Giorno per giorno')}</h2><span class="sub">${Lv.length ? L(`${Lv.length} sessions since ${Lv[0].date}`, `${Lv.length} sedute dal ${Lv[0].date}`) : ''}</span></div>`;
+  if(!Lv.length) return hd + `<div class="none">${L('No capital invested yet: the first session will appear after the first buy.', 'Ancora nessun capitale investito: la prima seduta comparirà dopo il primo acquisto.')}</div>`;
+  const all = [...Lv].reverse(), show = dayAll ? all : all.slice(0, 15);
+  const rows = show.map((r, k) => {
+    const cum = i0 ? r.cum : r.port - 100, cumB = i0 ? r.cumB : (r.bench != null ? r.bench - 100 : null), al = cumB != null ? cum - cumB : null, has = (r.detail || []).length > 0 || (r.sold || []).length > 0;
+    const main = `<tr${has ? ` class="go" id="dh-${k}" onclick="toggleDay(${k})"` : ''}><td class="l"${r.sim ? ` title="${attr(L(`${r.n} stocks held at equal weight (they are in Exited)`, `${r.n} titoli tenuti a pesi uguali (sono negli Usciti)`))}"` : ''}>${r.date}</td><td>${usd(r.value * F)}</td>
+      <td class="d">${usd(r.invested * F)}</td><td class="d">${usd((r.cash || 0) * F)}</td><td class="${sgnc(r.realized)}">${usdS(r.realized * F)}</td>
+      <td class="${sgnc(r.day_port)}">${pct(r.day_port)}</td><td class="d">${pct(r.day_bench)}</td><td class="${sgnc(cum)}"><b>${pct(cum)}</b></td><td class="d">${pct(cumB)}</td><td class="${sgnc(al)}">${pt(al, 2)}</td></tr>`;
+    if(!has) return main;
+    // venduti all'apertura di questa seduta (25/12): prezzo di vendita e variazione dalla chiusura di ieri
+    const soldR = (r.sold || []).map(d => `<tr class="go" onclick="location.href='${stockLink(d.ticker)}'"><td class="l"><span class="tk">${d.ticker}</span> <span class="d">${L('sold', 'venduto')}</span></td>
+        <td title="${attr(L('Sale price, at the open of this session', 'Prezzo di vendita, all\'apertura di questa seduta'))}">${d.price != null ? '$' + d.price.toFixed(2) : '–'}</td>
+        <td class="${sgnc(d.day)}" title="${attr(L('From the previous close to the sale at the open', 'Dalla chiusura precedente alla vendita all\'apertura'))}">${pct(d.day)} <span class="d">${L('to sale', 'alla vendita')}</span></td>
+        <td class="d">${usd(d.value * F)}</td><td class="d">–</td><td class="${sgnc(d.since_buy)}">${pct(d.since_buy)}</td></tr>`).join('');
+    const inner = soldR + (r.detail || []).map(d => d.ticker === 'CASH' ? `<tr><td class="l d">${L('Cash', 'Cassa')}</td><td></td><td></td><td>${usd(d.value * F)}</td><td class="d">${d.weight.toFixed(1)}%</td><td></td></tr>`
+      : `<tr class="go" onclick="location.href='${stockLink(d.ticker)}'"><td class="l"><span class="tk">${d.ticker}</span></td><td>${d.price != null ? '$' + d.price.toFixed(2) : '–'}</td>
+        <td class="${sgnc(d.day)}"${d.entered ? ` title="${attr(L('Bought at the open of this session: change from the buy price', 'Comprato all\'apertura di questa seduta: variazione dal prezzo d\'acquisto'))}"` : ''}>${pct(d.day)}${d.entered ? ` <span class="d">${L('from buy', 'dall\'acquisto')}</span>` : ''}</td>
+        <td>${usd(d.value * F)}</td><td class="d">${d.weight.toFixed(1)}%</td><td class="${sgnc(d.since_buy)}">${pct(d.since_buy)}</td></tr>`).join('');
+    return main + `<tr class="det" id="dd-${k}" hidden><td colspan="10"><table class="tbl inner"><thead><tr><th class="l">${L('Stock', 'Titolo')}</th><th>${L('Close', 'Chiusura')}</th><th>${L('Day', 'Giorno')}</th><th>${L('Position', 'Posizione')}</th><th>${L('Weight', 'Peso')}</th><th>${L('Since buy', 'Dall\'acquisto')}</th></tr></thead><tbody>${inner}</tbody></table></td></tr>`;
+  }).join('');
+  const t = (lab, tip, l) => `<th${l ? ' class="l"' : ''}${tip ? ` data-tip="${attr(tip)}"` : ''}>${lab}</th>`;
+  return hd + `<div class="scroll"><table class="tbl daily"><thead><tr>${t(L('Date', 'Data'), '', 1)}${t(L('Account', 'Conto'), accTip(p) + ' ' + L('Open positions at the close plus cash.', 'Posizioni aperte alla chiusura più la cassa.'))}
+    ${t(L('Invested', 'Investito'), L('Market value of the open positions', 'Valore di mercato delle posizioni aperte'))}${t(L('Cash', 'Cassa'), fracOf(p) >= 1 ? L('The part of the account not in the stocks (with the whole capital split among the positions, only what is left between a sale and a buy)', 'La parte del conto fuori dai titoli (con tutto il capitale diviso fra le posizioni, solo quello che resta fra una vendita e un acquisto)')
+      : L('The part of the account not in the stocks: at every entry or exit the positions are brought back to half of the capital', 'La parte del conto fuori dai titoli: a ogni ingresso o uscita le posizioni tornano a metà del capitale'))}
+    ${t(L('Realized', 'Realizzato'), L('Profit or loss of the closed trades, cumulated', 'Utile o perdita delle operazioni chiuse, cumulati'))}${t(L('Day', 'Giorno'), L('Change against the previous session', 'Variazione sulla seduta precedente'))}
+    ${t(b + ' ' + L('day', 'giorno'))}${t(L('Since start', 'Dall\'inizio'), i0 ? L(`Cumulative return since ${Lv[0].date}, the first session of the simulation (simulation, then the real forward test)`, `Rendimento cumulato dal ${Lv[0].date}, prima seduta della simulazione (simulazione, poi il forward test reale)`) : L('Cumulative return since the forward test started', 'Rendimento cumulato dall\'inizio del forward test'))}${t(b + ' ' + L('since start', 'dall\'inizio'))}
+    ${t('Extra', L('Cumulative return minus the benchmark', 'Rendimento cumulato meno il benchmark'))}</tr></thead><tbody>${rows}</tbody></table></div>
+    ${all.length > 15 ? `<div class="more"><span class="ibtn" onclick="setDayAll()">${dayAll ? L('Show the last 15', 'Mostra le ultime 15') : L(`Show all ${all.length} sessions`, `Mostra tutte le ${all.length} sedute`)}</span></div>` : ''}
+    <div class="note">${L('Click a session to see the stocks held that day: close, daily move, position value, weight and return since purchase.', 'Clicca una seduta per vedere i titoli tenuti quel giorno: chiusura, variazione del giorno, valore della posizione, peso e rendimento dall\'acquisto.')}${SD.length
+      ? ' ' + L(`One account of $100,000 from ${fdate(SD[0].date)}; before ${fdate(p.start)} the sessions come from the simulation with today's rules (no detail by stock).`, `Un solo conto da $100.000 dal ${fdate(SD[0].date)}; prima del ${fdate(p.start)} le sedute vengono dalla simulazione con le regole di oggi (senza il dettaglio per titolo).`) : ''}</div>`;
+}
+
+// ───────────── vista BLENDED ─────────────
+function subCorr(c, pids){
+  if(!c || !pids) return c;
+  const keep = c.ids.map((id, i) => pids.includes(id) ? i : -1).filter(i => i >= 0);
+  return {labels: keep.map(i => c.labels[i]), ids: keep.map(i => c.ids[i]), rows: keep.map(r => keep.map(cc => c.rows[r][cc])), n: c.n ? keep.map(r => keep.map(cc => c.n[r][cc])) : null};
+}
+function subCorrByLabel(c, tks){
+  if(!c || !tks) return null;
+  const set = new Set(tks), keep = c.labels.map((l, i) => set.has(l) ? i : -1).filter(i => i >= 0); if(keep.length < 2) return null;
+  const rows = keep.map(r => keep.map(cc => c.rows[r][cc])), off = [];
+  for(let i = 0; i < rows.length; i++) for(let j = i + 1; j < rows.length; j++) if(rows[i][j] != null) off.push(rows[i][j]);
+  return {labels: keep.map(i => c.labels[i]), rows, avg: off.length ? off.reduce((a, x) => a + x, 0) / off.length : null};
+}
+function perfTable(key, data, withCat){
+  const def = {k: 'ret', dir: -1};
+  const rows = sortRows(key, data, def);
+  return `<div class="tblx"><table class="tbl"><thead><tr>${th(key, 'name', L('Portfolio', 'Portafoglio'), {l: 1, str: 1, def})}${withCat ? th(key, 'catT', L('Category', 'Categoria'), {l: 1, str: 1, def}) : ''}
+    ${th(key, 'ret', L('Return', 'Rendimento'), {def})}${th(key, 'ex', 'Extra', {def, tip: L('Return minus the benchmark return over the same sessions: how much it beat (or trailed) simply holding the index.', 'Rendimento meno il rendimento del benchmark nelle stesse sedute: di quanto ha battuto (o mancato) il semplice possesso dell\'indice.')})}${th(key, 'al', L('Alpha (beta)', 'Alpha (beta)'), {def, tip: L('Return minus beta times the benchmark return: what is left once the market exposure is taken out. Equal to Extra when beta is 1; with beta below 1 it is lower than Extra when the market falls and higher when it rises.', 'Rendimento meno beta per il rendimento del benchmark: quello che resta tolta l\'esposizione al mercato. Uguale all\'Extra con beta 1; con beta sotto 1 è più basso dell\'Extra quando il mercato scende e più alto quando sale.')})}
+    ${th(key, 'ta', L('Per trade', 'Media op.'), {def, tip: L('Average return of the trades since the start (open ones at the last close), each counted the same.', 'Rendimento medio delle operazioni dall\'inizio (le aperte all\'ultima chiusura), ognuna conta uguale.')})}${th(key, 'te', L('Trade extra', 'Extra op.'), {def, tip: L('Average of each trade minus the benchmark bought and sold on the same days, since the start.', 'Media di ogni operazione meno il benchmark comprato e venduto negli stessi giorni, dall\'inizio.')})}${th(key, 'tn', L('Trades', 'Op.'), {def, tip: L('Number of trades · of which still open.', 'Numero di operazioni · di cui ancora aperte.')})}
+    ${th(key, 'be', 'Beta', {def})}${th(key, 'vo', L('Volatility', 'Volatilità'), {def})}${th(key, 'dd', L('Max drop', 'Calo max'), {def})}${th(key, 'rdd', L('Max drop vs index', 'Calo max vs indice'), {def, tip: L('Worst drop of the portfolio / benchmark ratio from its peak.', 'Il calo peggiore del rapporto portafoglio / benchmark dal suo massimo.')})}</tr></thead><tbody>`
+    + rows.map(r => `<tr class="go" onclick="go({kind:'pf',i:${r.i}},1)"><td class="l">${r.x ? `<span class="x" title="${attr(L('Remove from the comparison', 'Togli dal confronto'))}" onclick="event.stopPropagation();toggleCmp('${r.id}')">&times;</span>` : ''}<span class="pfn">${r.col ? `<span class="sw" style="background:${r.col}"></span>` : ''}${esc(r.name)}</span></td>
+      ${withCat ? `<td class="l d">${esc(r.catT)}</td>` : ''}<td class="${sgnc(r.ret)}"><b>${pct(r.ret)}</b></td><td class="${sgnc(r.ex)}">${pt(r.ex, 2)}</td><td class="${sgnc(r.al)}">${pct(r.al)}</td>
+      <td class="${sgnc(r.ta)}">${pct(r.ta)}</td><td class="${sgnc(r.te)}">${pt(r.te, 2)}</td><td class="d">${r.tn == null ? '–' : r.tn + (r.to ? ` &middot; ${r.to}` : '')}</td>
+      <td>${r.be == null ? '–' : r.be.toFixed(2)}</td><td>${r.vo == null ? '–' : r.vo.toFixed(1) + '%'}</td><td class="d">${pct(r.dd)}</td><td class="d">${pct(r.rdd)}</td></tr>`).join('') + `</tbody></table></div>`;
+}
+function rowOf(id){
+  const p = (RECAP && RECAP.per_portfolio || []).find(x => x.id === id), i = idOf(id); if(!p || i == null) return null;
+  const cat = CATS.find(c => c.cls !== 'blend' && c.tabs.some(t => t.idx === i));
+  const ret = p.ret_tot, bret = (PF[i].perf_live || {}).bench, tr = (PF[i].perf_live || {}).trades || {};
+  return {id, i, name: short(PF[i]), catT: cat ? cat.title : '', ret, ex: ret != null && bret != null ? ret - bret : null, al: p.alpha, be: p.beta,
+    vo: p.vol_ann, dd: p.max_dd, rdd: p.max_rel_dd, ta: tr.avg ?? null, te: tr.extra ?? null, tn: tr.n ?? null, to: tr.open || 0};
+}
+// media delle operazioni di piu' portafogli insieme (blend): ogni operazione conta uguale
+function poolTrades(ids){
+  const ts = ids.map(id => PF.find(x => x.id === id)).filter(Boolean).map(p => (p.perf_live || {}).trades).filter(t => t && t.n);
+  const n = ts.reduce((a, t) => a + t.n, 0); if(!n) return null;
+  const w = f => ts.reduce((a, t) => a + (t[f] ?? 0) * t.n, 0) / n;
+  return {n, open: ts.reduce((a, t) => a + (t.open || 0), 0), avg: w('avg'), bench: w('bench'), extra: w('extra'), win: Math.round(w('win')), beat: Math.round(w('beat'))};
+}
+function renderBlend(k){
+  const j = RECAP, bl = j.blends[k], b = j.benchmark, m = bl.kpi, serie = bl.series;
+  const bret = +(m.ret_tot - m.extra).toFixed(2);
+  const name = (bl.short || bl.name).trim();
+  // sotto il titolo: i portafogli che il blend contiene
+  const inc = bl.id === 'all' ? L(`Includes all ${bl.pids.length} portfolios`, `Include tutti i ${bl.pids.length} portafogli`) : L('Includes ', 'Include ') + bl.components.join(' &middot; ');
+  const BW = blendWin(serie), hw = BW || {ret: m.ret_tot, bret, extra: m.extra, start: j.start, win: 'all'};
+  $('head').innerHTML = headHtml({eyebrow: `Blended${lastDay(serie) ? ` &middot; ${L('as of', 'al')} ${fdate(lastDay(serie))}` : ''}`, title: name.toUpperCase(), tagHtml: inc, ret: hw.ret, retLab: winLab(hw.win),
+      retTip: L(`The accounts of the portfolios of the blend at equal weight, rebalanced monthly. Period: ${winLab(hw.win)}.`, `I conti dei portafogli del blend a pesi uguali, ribilanciati ogni mese. Periodo: ${winLab(hw.win)}.`), bench: b, bret: hw.bret, extra: hw.extra, day: dayOf(serie, 'meta', 'bench'),
+      asof: ''})
+    + howHtml(() => '', `<div style="grid-column:1/-1">${(IT && bl.desc_it) || bl.desc || ''}<div class="comp" style="margin-top:10px">${L('Portfolios, at equal weight and rebalanced monthly:', 'Portafogli, a pesi uguali e ribilanciati ogni mese:')} <b>${bl.components.join(' + ')}</b></div></div>`);
+  const ic = bl.stock_corr;
+  const tiles = tilesHtml({ret: m.ret_tot, retTip: '', bench: b, bret, extra: m.extra, start: j.start, trades: poolTrades(bl.pids),
+    k: {beta: m.beta, vol: m.vol_ann, dd: m.max_dd, rdd: m.max_rel_dd},
+    corr: ic && ic.avg != null ? ic.avg : null, corrN: ic && ic.labels ? L(`between the ${ic.labels.length} stocks of the blend`, `fra i ${ic.labels.length} titoli del blend`) : '',
+    corrTip: L('Average correlation between all the stocks held by the blend (the books of its portfolios together).', 'Correlazione media fra tutti i titoli tenuti dal blend (i titoli dei suoi portafogli messi insieme).'),
+    hold: `<div class="tile"><div class="eyebrow">${L('Portfolios', 'Portafogli')}</div><div class="big">${bl.pids.length}<small>${L('at equal weight', 'a pesi uguali')}</small></div><div class="ln">${L('rebalanced monthly', 'ribilanciati ogni mese')}</div></div>`});
+  const T = {price: tok('--c-price'), spy: tok('--c-spy')};
+  const avg = key => { const ds = bl.pids.map(id => PF.find(x => x.id === id)).filter(Boolean).map(p => sectorData(p)).filter(Boolean); if(!ds.length) return null;
+    const f = kk => { const o = {}; for(const d of ds) for(const [s, v] of Object.entries(d[kk])){ o[s] = o[s] || {pt: 0, tks: []}; o[s].pt += v.pt / ds.length; for(const t of v.tks || []) if(!o[s].tks.includes(t)) o[s].tks.push(t); } return o; };
+    return {now: f('now'), all: f('all')}; };
+  $('content').innerHTML = secnav([['s-ov', L('Overview', 'Sintesi')], ['s-perf', L('Performance', 'Andamento')], ['s-hold', L('Portfolios', 'Portafogli')], ['s-sec', L('Sectors', 'Settori')], ['s-corr', L('Correlation', 'Correlazione')]], curHtml())
+    + `<section class="sx" id="s-ov">${tiles}</section>
+    <section class="sx" id="s-perf"><div class="sxh"><h2>${L('Performance', 'Andamento')}</h2><span class="sub">${L(`both lines start at 0% on ${j.start}`, `le due linee partono da 0% il ${j.start}`)}</span></div>
+      <div class="ctl"><span class="chip"><span class="sw" style="background:${T.price}"></span>Blend</span><span class="chip"><span class="sw" style="background:repeating-linear-gradient(90deg,${T.spy} 0 4px,transparent 4px 7px)"></span>${b}</span></div>
+      <div class="chart" id="ch-bl"></div><div class="chnote"><span class="r">${L('Drag across the chart to measure a period', 'Trascina sul grafico per misurare un periodo')}</span></div></section>
+    <section class="sx" id="s-hold"><div class="sxh"><h2>${L('Portfolios', 'Portafogli')}</h2><span class="sub">${L('account returns, cash included', 'rendimenti dei conti, cassa compresa')} &middot; beta ${L('against', 'contro')} ${b}</span></div>
+      ${perfTable('bl', bl.pids.map(id => rowOf(id)).filter(Boolean), true)}<div class="note">${L('Click a row to open that portfolio.', 'Clicca una riga per aprire quel portafoglio.')}</div></section>
+    <section class="sx" id="s-sec">${sectorHtml(avg(), true)}</section>
+    <section class="sx" id="s-corr"><div class="sxh"><h2>${L('Correlation', 'Correlazione')}</h2><span class="sub">${L(`daily returns, up to ${j.corr_sessions} sessions per pair`, `rendimenti giornalieri, fino a ${j.corr_sessions} sedute per coppia`)}</span></div>
+      ${(() => { const c = subCorr(j.correlation, bl.pids); return corrTable(c, c && c.ids); })()}${corrLegend()}
+      <div class="note">${L('How much these strategies move together day to day. Low = real diversification. Each pair uses the sessions in which both were active (hover a cell for the count).', 'Quanto queste strategie si muovono insieme giorno per giorno. Bassa = vera diversificazione. Ogni coppia usa le sedute in cui erano attive entrambe (passa su una cella per il numero).')}</div></section>`;
+  redraw = () => lineChart('ch-bl', [
+    {name: b, col: tok('--c-spy'), w: 1.5, dash: '4 4', pts: serie.filter(r => r.bench != null).map(r => ({d: r.date, v: r.bench}))},
+    {name: 'Blend', col: tok('--c-price'), w: 2.2, fill: tok('--c-fill'), pts: serie.filter(r => r.meta != null).map(r => ({d: r.date, v: r.meta}))}], {day: true});
+  redraw();
+}
+
+// ───────────── vista COMPARE ─────────────
+const cmpCats = () => CATS.filter(c => c.cls !== 'blend');
+const cmpBest = () => cmpCats().map(c => PF[c.tabs[0].idx].id);
+const cmpOrder = () => cmpCats().flatMap(c => c.tabs.map(t => PF[t.idx].id));
+function setCmpSel(ids){ cmpSel = ids.slice(); render(); }
+function setCmpWin(w){ cmpWin = w; render(); }
+function setCmpHold(v){ cmpHold = v; render(); }
+// preset (Tutti, Il migliore per categoria): cliccato quando e' gia' attivo toglie tutte le selezioni
+function presetCmp(ids){ const on = cmpSel.length === ids.length && cmpSel.every(x => ids.includes(x)); setCmpSel(on ? [] : ids); }
+function toggleCmp(id){ const k = cmpSel.indexOf(id); if(k >= 0) cmpSel.splice(k, 1); else cmpSel.push(id); render(); }
+// categoria cliccata mentre e' attiva una scelta rapida (il migliore per categoria, tutti): resta solo quella categoria
+function toggleCmpCat(k){ const ids = cmpCats()[k].tabs.map(t => PF[t.idx].id), all = ids.every(id => cmpSel.includes(id));
+  const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+  if(same(cmpSel, cmpBest()) || same(cmpSel, cmpOrder())){ cmpSel = ids.slice(); render(); return; }
+  cmpSel = all ? cmpSel.filter(id => !ids.includes(id)) : [...new Set([...cmpSel, ...ids])]; render(); }
+function togglePop(e, w){ e.stopPropagation(); cmpPop = cmpPop === w ? null : w; document.querySelectorAll('.pop').forEach(p => p.hidden = p.dataset.w !== cmpPop); }
+document.addEventListener('click', e => { if(cmpPop && !e.target.closest('.popw')){ cmpPop = null; document.querySelectorAll('.pop').forEach(p => p.hidden = true); } });
+function renderCompare(){
+  if(!cmpInit){ cmpSel = cmpBest(); cmpInit = true; }
+  const key = 'port';
+  $('head').innerHTML = `<div class="hd"><div class="id"><div class="eyebrow">${L('Portfolios', 'Portafogli')}</div><h1>${L('Compare', 'Confronto')}</h1>
+    <div class="tag">${L('Several forward tests on the same chart, with their risk, holdings and overlaps', 'Più forward test sullo stesso grafico, con rischio, titoli e sovrapposizioni')}</div></div></div>`;
+  const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+  const CC = cmpCats().map((c, k) => { const ids = c.tabs.map(t => PF[t.idx].id); return {c, k, ids, n: ids.filter(id => cmpSel.includes(id)).length}; });
+  const isAll = same(cmpSel, cmpOrder()), isBest = same(cmpSel, cmpBest()), nCat = CC.filter(x => x.n).length;
+  const catLab = isAll ? L('all', 'tutte') : isBest ? L('best of each', 'il migliore per categoria') : !cmpSel.length ? L('none', 'nessuna') : `${nCat} ${L('of', 'su')} ${CC.length}`;
+  const catPop = `<div class="g">${L('Quick picks', 'Scelte rapide')}</div>
+    <label><input type="radio" ${isAll ? 'checked' : ''} onchange="presetCmp(cmpOrder())">${L('All portfolios', 'Tutti i portafogli')}</label>
+    <label title="${attr(L('The best portfolio of each category over the last 3 months (account return).', 'Il miglior portafoglio di ogni categoria negli ultimi 3 mesi (rendimento del conto).'))}"><input type="radio" ${isBest ? 'checked' : ''} onchange="presetCmp(cmpBest())">${L('The best of each category', 'Il migliore per categoria')}</label>
+    <div class="g" style="margin-top:10px">${L('Categories', 'Categorie')}</div>
+    ${CC.map(x => `<label title="${attr(L(`Add or remove every ${x.c.title} portfolio`, `Aggiungi o togli tutti i portafogli ${x.c.title}`))}"><input type="checkbox" ${x.n === x.ids.length ? 'checked' : ''} onchange="toggleCmpCat(${x.k})"><span class="dot" style="background:hsl(${CAT_HUE[x.c.cls]},55%,50%)"></span>${x.c.title}<span class="d">${x.n ? `${x.n}/${x.ids.length}` : ''}</span></label>`).join('')}
+    <div class="foot"><span class="cchip" onclick="setCmpSel([])">${L('Clear', 'Svuota')}</span></div>`;
+  const pop = cmpCats().map(c => `<div><div class="g">${c.title}</div>` + c.tabs.map(t => { const p = PF[t.idx], on = cmpSel.includes(p.id);
+    return `<label><input type="checkbox" ${on ? 'checked' : ''} onchange="toggleCmp('${p.id}')"><span class="sw" style="background:${pfColor(p.id)}"></span>${esc(short(p))}</label>`; }).join('') + `</div>`).join('');
+  const sel = cmpOrder().filter(id => cmpSel.includes(id)).map(id => { const i = idOf(id); return {p: PF[i], i, col: pfColor(id)}; });
+  // periodo: ogni curva tagliata alla stessa data e ripartita da 0%; 'Tutto' = ognuna dal proprio inizio
+  sel.forEach(x => { x.PD = perfData(x.p, cmpWin, true); });
+  const avK = new Set(sel.flatMap(x => x.PD.avail.map(a => a[0]))), cAvail = PERIODS.filter(a => avK.has(a[0])), cWin = cAvail.some(a => a[0] === cmpWin) ? cmpWin : 'all';
+  const cseg = cAvail.length > 1 ? `<span style="margin-left:auto">${segHtml(cAvail.map(a => [a[0], IT ? a[3] : a[2]]), cWin, 'setCmpWin')}</span>` : '';
+  const bar = `<div class="cmpbar">
+    <span class="popw"><span class="cchip" onclick="togglePop(event,'cat')">${L('Categories', 'Categorie')}: ${catLab} &#9662;</span><div class="pop popc" data-w="cat" ${cmpPop === 'cat' ? '' : 'hidden'}>${catPop}</div></span>
+    <span class="popw"><span class="cchip" onclick="togglePop(event,'pf')">${L('Portfolios', 'Portafogli')} (${cmpSel.length}) &#9662;</span><div class="pop" data-w="pf" ${cmpPop === 'pf' ? '' : 'hidden'}>${pop}
+      <div class="foot"><span class="cchip" onclick="setCmpSel([])">${L('Clear', 'Svuota')}</span></div></div></span>${cseg}</div>`;
+  let body = '';
+  if(!sel.length) body = `<div class="none">${L('Pick one or more portfolios above.', 'Scegli uno o più portafogli qui sopra.')}</div>`;
+  else {
+    const data = sel.map(x => { const r = rowOf(x.p.id); if(!r) return null; const w = cWin === 'all' ? null : winStats(x.PD);
+      return {...r, ...(w ? {ret: w.ret, ex: w.extra, al: w.k.beta != null ? w.ret - w.k.beta * w.bret : null, be: w.k.beta, vo: w.k.vol, dd: w.k.dd, rdd: w.k.rdd} : {}), col: x.col, x: 1}; }).filter(Boolean);
+    const full = RECAP.correlation, sub = sel.length >= 2 ? subCorr(full, cmpSel) : null;
+    // posizioni del confronto: aperte (rendimento dall'acquisto), chiuse (rendimento realizzato, uscite nel periodo
+    // scelto) o tutte; una riga per operazione
+    const lb0 = sel.map(x => x.PD.bm).sort((a, b) => b.length - a.length)[0], from = cWin === 'all' || !lb0 || !lb0.length ? '' : lb0[0].d;
+    const items = p => [...(cmpHold !== 'closed' ? (p.holdings || []).map(d => ({ticker: d.ticker, ret: d.ret_live, buy: d.buy_date, out: null, sector: d.sector, open: true})) : []),
+      ...(cmpHold !== 'open' ? (p.exited || []).filter(e => !from || (e.exit_date || '') >= from).map(e => ({ticker: e.ticker, ret: e.ret, buy: e.buy_date, out: e.exit_date, sector: e.sector, open: false})) : [])];
+    sel.forEach(x => { x.H = items(x.p).sort((a, b) => (b.ret ?? -1e9) - (a.ret ?? -1e9)); });
+    const kindLab = n => cmpHold === 'open' ? L(n === 1 ? 'open position' : 'open positions', n === 1 ? 'posizione aperta' : 'posizioni aperte')
+      : cmpHold === 'closed' ? L(n === 1 ? 'closed trade' : 'closed trades', n === 1 ? 'operazione chiusa' : 'operazioni chiuse') : L(n === 1 ? 'trade' : 'trades', n === 1 ? 'operazione' : 'operazioni');
+    const cards = sel.map(x => { const h = x.H, rl = h.map(d => d.ret).filter(v => v != null), av = rl.length ? rl.reduce((a, v) => a + v, 0) / rl.length : null;
+      return `<div class="cmpcard" style="border-top-color:${x.col}"><div class="nm" style="color:${x.col}" onclick="go({kind:'pf',i:${x.i}},1)">${esc(short(x.p))}</div>
+        <div class="cs">${h.length} ${kindLab(h.length)}${av != null ? ` &middot; ${L('average', 'media')} <b class="${sgnc(av)}">${pct(av, 1)}</b>` : ''}</div>
+        ${h.length ? `<table class="tbl inner"><tbody>${h.slice(0, 10).map(d => `<tr class="go" onclick="location.href='${stockLink(d.ticker)}'" title="${attr(d.open ? L(`open, bought ${d.buy || ''}`, `aperta, comprata il ${d.buy || ''}`) : L(`closed: ${d.buy || ''} → ${d.out || ''}`, `chiusa: ${d.buy || ''} → ${d.out || ''}`))}"><td class="l"><span class="tk">${d.ticker}</span>${cmpHold === 'both' && !d.open ? ` <span class="d" style="font-size:10.5px">${L('closed', 'chiusa')}</span>` : ''}</td><td class="${sgnc(d.ret)}">${pct(d.ret, 1)}</td><td class="d">${(d.open ? d.buy : d.out) || ''}</td></tr>`).join('')}</tbody></table>${h.length > 10 ? `<div class="cs" style="margin-top:6px;cursor:pointer" onclick="go({kind:'pf',i:${x.i}},1)">${L(`the best 10 · ${h.length - 10} more in the portfolio page`, `i 10 migliori · altri ${h.length - 10} nella pagina del portafoglio`)}</div>` : ''}` : ''}</div>`; }).join('');
+    // per settore e titoli in comune (un titolo conta una volta per portafoglio: rendimento medio delle sue operazioni)
+    const bySec = {}; sel.flatMap(x => x.H).forEach(d => { (bySec[d.sector || '—'] = bySec[d.sector || '—'] || []).push(d); });
+    const secRows = Object.entries(bySec).map(([s, hs]) => { const r = hs.map(d => d.ret).filter(v => v != null); return {s, n: hs.length, ret: r.length ? r.reduce((a, v) => a + v, 0) / r.length : null, tks: [...new Set(hs.map(d => d.ticker))]}; }).sort((a, b) => (b.ret ?? -1e9) - (a.ret ?? -1e9));
+    const byTk = {}; sel.forEach(x => { const g = {}; x.H.forEach(d => { (g[d.ticker] = g[d.ticker] || []).push(d); });
+      Object.entries(g).forEach(([t, ds]) => { const r = ds.map(d => d.ret).filter(v => v != null);
+        (byTk[t] = byTk[t] || []).push({nm: short(x.p), col: x.col, ret: r.length ? r.reduce((a, v) => a + v, 0) / r.length : null, n: ds.length, open: ds.some(d => d.open)}); }); });
+    const common = Object.entries(byTk).filter(([, v]) => v.length >= 2).map(([t, v]) => { const r = v.map(z => z.ret).filter(x => x != null); return {t, v, ret: r.length ? r.reduce((a, x) => a + x, 0) / r.length : null}; }).sort((a, b) => b.v.length - a.v.length || (b.ret ?? -1e9) - (a.ret ?? -1e9));
+    const allTks = [...new Set(sel.flatMap(x => x.H.map(d => d.ticker)))].sort(), CMAX = 20;
+    const hseg = segHtml([['open', L('Open', 'Aperte')], ['closed', L('Closed', 'Chiuse')], ['both', L('All', 'Tutte')]], cmpHold, 'setCmpHold');
+    const hsub = cmpHold === 'open' ? L('open positions, return since purchase', 'posizioni aperte, rendimento dall\'acquisto')
+      : (cmpHold === 'closed' ? L('closed trades, realized return', 'operazioni chiuse, rendimento realizzato') : L('open and closed, one row per trade', 'aperte e chiuse, una riga per operazione'))
+        + (cmpHold !== 'open' && from ? L(` · exits from ${fdate(from)}`, ` · uscite dal ${fdate(from)}`) : '');
+    const sc = RECAP.stock_corr_all ? subCorrByLabel(RECAP.stock_corr_all, allTks.slice(0, CMAX)) : null;
+    body = `<div class="chart" id="ch-cmp"></div>
+      <div class="ctl" style="margin:8px 0 0">${sel.map(x => `<span class="chip" onclick="toggleCmp('${x.p.id}')" style="cursor:pointer" title="${attr(L('Click to remove it from the comparison', 'Clicca per toglierlo dal confronto'))}"><span class="sw" style="background:${x.col}"></span>${esc(short(x.p))}</span>`).join('')}</div><div class="chnote"><span>${(cWin === 'all' ? L(`Account curves, each from 0% at its own start; ${RECAP.benchmark || 'SPY'} dashed`, `Curve dei conti, ognuna da 0% al proprio inizio; ${RECAP.benchmark || 'SPY'} tratteggiato`)
+        : L(`Account curves, all from 0% at the start of the period; real forward test only; ${RECAP.benchmark || 'SPY'} dashed`, `Curve dei conti, tutte da 0% all'inizio del periodo; solo test reale; ${RECAP.benchmark || 'SPY'} tratteggiato`))}</span><span class="r">${L('Drag across the chart to measure a period', 'Trascina sul grafico per misurare un periodo')}</span></div>
+      <section class="sx" id="c-perf" style="margin-top:30px"><div class="sxh"><h2>${L('Performance', 'Andamento')}</h2><span class="sub">beta ${L('against', 'contro')} ${RECAP.benchmark || 'SPY'}</span></div>${perfTable('cmp', data, false)}
+        <div class="note">${L('Click a row to open that portfolio, × to remove it from the comparison.', 'Clicca una riga per aprire quel portafoglio, × per toglierlo dal confronto.')}</div></section>
+      ${sub && sub.ids.length >= 2 ? `<section class="sx" id="c-corr"><div class="sxh"><h2>${L('Correlation', 'Correlazione')}</h2><span class="sub">${L('daily returns of the selected portfolios', 'rendimenti giornalieri dei portafogli scelti')}</span></div>${corrTable(sub, sub.ids)}${corrLegend()}</section>` : ''}
+      <section class="sx" id="c-hold"><div class="sxh"><h2>${L('Holdings', 'Titoli')}</h2><span class="sub">${hsub}</span><span class="right">${hseg}</span></div><div class="cmpcards">${cards}</div></section>
+      <section class="sx"><div class="two"><div><div class="sxh"><h2 style="font-size:22px">${L('By sector', 'Per settore')}</h2></div>
+        <table class="tbl"><thead><tr><th class="l">${L('Sector', 'Settore')}</th><th>${L('Stocks', 'Titoli')}</th><th>${L('Average return', 'Rendimento medio')}</th></tr></thead><tbody>
+        ${secRows.map(r => `<tr title="${attr(r.tks.join(', '))}"><td class="l">${esc(secName(r.s))}</td><td>${r.n}</td><td class="${sgnc(r.ret)}">${pct(r.ret)}</td></tr>`).join('')}</tbody></table></div>
+        <div><div class="sxh"><h2 style="font-size:22px">${L('In common', 'In comune')}</h2><span class="sub">${common.length} ${L('of', 'di')} ${Object.keys(byTk).length}</span></div>
+        ${common.length ? `<table class="tbl"><thead><tr><th class="l">${L('Stock', 'Titolo')}</th><th class="l">${cmpHold === 'open' ? L('Held by', 'Tenuto da') : L('Bought by', 'Comprato da')}</th><th>${L('Average return', 'Rendimento medio')}</th></tr></thead><tbody>
+          ${common.map(r => `<tr class="go" onclick="location.href='${stockLink(r.t)}'"><td class="l"><span class="tk">${r.t}</span></td><td class="l" style="white-space:normal">${r.v.map(z => `<span class="pfn" style="color:${z.col}" title="${attr((z.n > 1 ? L(`${z.n} trades`, `${z.n} operazioni`) + ', ' : '') + (z.open ? L('still open', 'ancora aperta') : L('closed', 'chiusa')))}">${esc(z.nm)}</span>`).join(', ')}</td><td class="${sgnc(r.ret)}">${pct(r.ret)}</td></tr>`).join('')}</tbody></table>`
+          : `<div class="none">${cmpHold === 'open' ? L('No stock is held by more than one of the selected portfolios.', 'Nessun titolo è tenuto da più di uno dei portafogli scelti.') : L('No stock was traded by more than one of the selected portfolios in this period.', 'Nessun titolo è stato operato da più di uno dei portafogli scelti in questo periodo.')}</div>`}</div></div></section>
+      ${sc && sc.labels.length >= 2 ? `<section class="sx"><div class="sxh"><h2>${L('Stock correlation', 'Correlazione fra i titoli')}</h2><span class="sub">${sc.labels.length} ${L('stocks', 'titoli')} &middot; ${L('average', 'media')} ${sc.avg.toFixed(2)}${allTks.length > CMAX ? ' &middot; ' + L(`first ${CMAX} alphabetically, ${allTks.length - CMAX} more hidden`, `primi ${CMAX} in ordine alfabetico, altri ${allTks.length - CMAX} nascosti`) : ''}</span></div>${corrTable(sc)}${corrLegend()}</section>` : ''}`;
+  }
+  $('content').innerHTML = bar + body;
+  redraw = () => {
+    if(!sel.length) return;
+    if(cWin !== 'all'){
+      const lb = sel.map(x => x.PD.bm).sort((a, b) => b.length - a.length)[0], d0 = lb && lb.length ? lb[0].d : '';
+      // chi non ha sedute fra il suo ultimo punto e l'inizio del periodo (ferma in cassa) parte anche lei dall'inizio del periodo
+      const series = sel.map(x => ({name: short(x.p), col: x.col, w: 2, pts: x.PD.pf.map((q, k) => k === 0 && q.d < d0 ? {d: d0, v: q.v} : q)}));
+      if(lb && lb.length) series.unshift({name: RECAP.benchmark || 'SPY', col: tok('--c-spy'), w: 1.5, dash: '4 4', pts: lb});
+      lineChart('ch-cmp', series, {end: true, h: Math.round(Math.min(420, Math.max(280, innerHeight - 380)))}); return;
+    }
+    const series = sel.map(x => ({name: short(x.p), col: x.col, w: 2, pts: (x.p.live || []).filter(r => r[key] != null).map(r => ({d: r.date, v: r[key]}))}));
+    const d0 = series.flatMap(s => s.pts.map(p => p.d)).sort()[0];
+    const withB = sel.map(x => (x.p.live || []).filter(r => r.bench != null)).filter(a => a.length).sort((a, b) => a[0].date.localeCompare(b[0].date))[0];
+    if(withB){ const base = (withB.find(r => r.date >= d0) || withB[0]).bench;
+      series.unshift({name: RECAP.benchmark || 'SPY', col: tok('--c-spy'), w: 1.5, dash: '4 4', pts: withB.filter(r => r.date >= d0).map(r => ({d: r.date, v: r.bench / base * 100}))}); }
+    lineChart('ch-cmp', series, {end: true, h: Math.round(Math.min(420, Math.max(280, innerHeight - 380)))});
+  };
+  redraw();
+}
+</script>
+<script src="data_status.js?v=20261218a"></script>
+<script src="tips.js?v=20261218b"></script>
+<script src="trend_badge.js?v=20261218c"></script>
+</body>
+</html>
