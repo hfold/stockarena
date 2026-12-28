@@ -67,6 +67,34 @@ section.sx{scroll-margin-top:120px;margin-bottom:34px}
 #business .sxh h2::before{clip-path:polygon(50% 0,100% 100%,0 100%);width:13px;height:12px}
 #portfolios .sxh h2::before{transform:rotate(45deg) scale(.85)}
 .sxh .sub{color:var(--muted);font-size:13.5px}
+/* ANALISI SCRITTA (28/12): analysis/<TICKER>.json, solo per i titoli analizzati */
+#analysis .sxh h2::before{transform:rotate(45deg) scale(.75);border-radius:2px}
+#analysis b{font-weight:650;color:var(--text)}
+.an-sum{padding:24px 26px}
+.an-th{font-family:var(--f-head);font-weight:var(--head-weight);font-size:24px;line-height:1.3;margin:6px 0 20px}
+.an-pc{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.an-pc>div{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--surface2)}
+.an-pc ul{list-style:none;margin:10px 0 0;padding:0} .an-pc li{position:relative;padding-left:22px;margin:7px 0;line-height:1.45;color:var(--text2)}
+.an-pc li::before{position:absolute;left:0;top:-1px;font-weight:700;font-size:15px}
+.an-pro li::before{content:'+';color:var(--pos)} .an-con li::before{content:'\2212';color:var(--neg)}
+.an-pro .eyebrow{color:var(--pos)} .an-con .eyebrow{color:var(--neg)}
+.an-kv{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.an-kv>div{border-left:3px solid var(--accent);padding:4px 0 4px 14px;line-height:1.45;color:var(--text2)} .an-kv .eyebrow{display:block;margin-bottom:5px}
+.an-warn{margin-top:16px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 9%,transparent);
+  border-radius:10px;padding:11px 14px;line-height:1.45;color:var(--text2);font-size:14px} .an-warn b{color:var(--warn)}
+.an-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.an-b{padding:18px 20px} .an-grid>.an-b:last-child:nth-child(odd){grid-column:1/-1} .an-b .hd2{display:flex;align-items:baseline;gap:10px}
+.an-b .no{font-family:var(--f-num);font-size:12px;color:var(--accent);font-weight:700;letter-spacing:1px}
+.an-b h3{font-size:18px} .an-b .q{color:var(--muted);font-size:13px;margin:3px 0 10px 0;font-style:italic}
+.an-b ul{list-style:none;margin:0;padding:0} .an-b li{position:relative;padding-left:16px;margin:6px 0;line-height:1.45;color:var(--text2);font-size:14.5px}
+.an-b li::before{content:'';position:absolute;left:2px;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:.8}
+.an-tb{width:100%;border-collapse:collapse;margin:12px 0 2px;font-size:13.5px}
+.an-tb th{text-align:right;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:600;padding:0 0 6px 10px;border-bottom:1px solid var(--line)}
+.an-tb td{text-align:right;padding:6px 0 6px 10px;border-bottom:1px solid var(--line2);font-family:var(--f-num);color:var(--text);white-space:nowrap}
+.an-tb th:first-child,.an-tb td:first-child{text-align:left;padding-left:0;font-family:var(--f-body);color:var(--text2);white-space:normal}
+.an-tb td.t{text-align:left;font-family:var(--f-body);white-space:normal;color:var(--text2)} .an-tb th.t{text-align:left}
+.an-tb.tx td:first-child{white-space:nowrap;padding-right:14px} .an-tb tr:last-child td{border-bottom:none} .an-tb td.pos{color:var(--pos)} .an-tb td.neg{color:var(--neg)}
+@media(max-width:860px){.an-pc,.an-kv,.an-grid{grid-template-columns:1fr}.an-th{font-size:20px}}
 .sxh .right{margin-left:auto}
 .card{background:var(--surface);border:var(--card-border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 22px}
 html[data-family="paper"] .card{background:transparent;padding:4px 0;border-top:1px solid var(--line)}
@@ -563,19 +591,60 @@ Promise.all([fetch('ranking.json?v='+Date.now()).then(r=>r.json()),
     <section class="sx" id="portfolios">
       <div class="sxh"><h2>${L('Portfolios','Portafogli')}</h2></div>
       <div class="card boxed">${pfPanel(d.ticker)}</div>
-    </section>`;
+    </section>
+
+    <section class="sx" id="analysis" hidden></section>`;
   document.title=`${d.ticker} — STOCK ARENA`;
   watchSections();
   loadChart(d.ticker);
   loadCriteria(d.ticker);
   loadReleases(d.ticker); loadNews(d.ticker);
+  loadAnalysis(d.ticker);
 });
+
+// ── ANALISI SCRITTA (28/12, analysis/<TICKER>.json) ───────────────────────────────────────────────────────────
+// Analisi fatta a mano (Claude) su anno, business, prospettive, notizie, calendario, tecnica e statistiche: non si
+// aggiorna da sola, quindi porta la data e dopo 30 giorni un avviso. Senza file la sezione resta nascosta.
+function loadAnalysis(tk){
+  fetch(`analysis/${encodeURIComponent(tk)}.json?v=` + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null).then(a => {
+    const el = document.getElementById('analysis'); if(!el || !a) return;
+    const tx = o => o == null ? '' : typeof o === 'string' ? o : (IT ? (o.it || o.en) : (o.en || o.it)) || '';
+    const T = o => esc(tx(o)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');            // **grassetto** per le cifre chiave
+    const s = a.summary || {}, fdt = x => IT ? x.split('-').reverse().join('/') : new Date(x + 'T12:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'});
+    const old = (Date.now() - Date.parse(a.written + 'T12:00:00Z')) / 864e5 > 30;
+    const li = xs => (xs || []).map(x => `<li>${T(x)}</li>`).join('');
+    // tabella: prima colonna etichetta; celle numeriche a destra (verdi/rosse se col segno), testo lungo a sinistra
+    const tab = t => {
+      if(!t || !t.rows) return '';
+      const txt = t.rows.map(r => r.map(c => !/^[~+\-−]?[\d.,/ -]+%?$/.test(tx(c).trim())));
+      const isT = j => j > 0 && txt.some(r => r[j]);
+      const cls = (c, j) => { const v = tx(c).trim(); return isT(j) ? 't' : /^\+\d/.test(v) ? 'pos' : /^[-−]\d/.test(v) ? 'neg' : ''; };
+      return `<table class="an-tb${t.head.some((h, j) => isT(j)) ? ' tx' : ''}"><tr>${(t.head || []).map((h, j) => `<th class="${isT(j) ? 't' : ''}">${T(h)}</th>`).join('')}</tr>`
+        + t.rows.map(r => `<tr>${r.map((c, j) => `<td class="${j ? cls(c, j) : ''}">${T(c)}</td>`).join('')}</tr>`).join('') + '</table>';
+    };
+    const blocks = (a.blocks || []).map((b, i) => `<div class="card boxed an-b">
+        <div class="hd2"><span class="no">${String(i + 1).padStart(2, '0')}</span><h3>${T(b.name)}</h3></div><div class="q">${T(b.q)}</div>
+        ${b.a ? `<p style="margin:0;line-height:1.5">${T(b.a)}</p>` : ''}${b.pts ? `<ul>${li(b.pts)}</ul>` : ''}${tab(b.table)}</div>`).join('');
+    el.innerHTML = `<div class="sxh"><h2>${L('Analysis', 'Analisi')}</h2><span class="sub">${L(`written by ${esc(a.author || 'Claude')} on ${fdt(a.written)} · data up to ${fdt(a.asof)} · not updated every day`, `scritta da ${esc(a.author || 'Claude')} il ${fdt(a.written)} · dati fino al ${fdt(a.asof)} · non si aggiorna ogni giorno`)}</span></div>
+      <div class="card boxed an-sum">${old ? `<div class="cwarn">&#9888; ${L('Written more than 30 days ago: numbers and prices may be out of date.', 'Scritta più di 30 giorni fa: numeri e prezzi possono essere superati.')}</div>` : ''}
+        <span class="eyebrow">${L('In one line', 'In una riga')}</span>
+        <div class="an-th">${T(s.thesis)}</div>
+        <div class="an-pc"><div class="an-pro"><span class="eyebrow">${L('For', 'A favore')}</span><ul>${li(s.for)}</ul></div>
+          <div class="an-con"><span class="eyebrow">${L('Against', 'Contro')}</span><ul>${li(s.against)}</ul></div></div>
+        <div class="an-kv">${s.event ? `<div><span class="eyebrow">${L('Key event', 'Evento chiave')}</span>${T(s.event)}</div>` : ''}${s.entry ? `<div><span class="eyebrow">${L('Entry and exit', 'Ingresso e uscita')}</span>${T(s.entry)}</div>` : ''}</div>
+        ${(s.warnings || []).map(w => `<div class="an-warn">&#9888; ${T(w)}</div>`).join('')}</div>
+      <div class="an-grid">${blocks}</div>`;
+    el.hidden = false;
+    const nav = document.querySelector('#secnav a[href="#portfolios"]');
+    if(nav && !document.querySelector('#secnav a[href="#analysis"]'))
+      nav.insertAdjacentHTML('afterend', `<a href="#analysis">${L('Analysis', 'Analisi')}</a>`);
+  });
+}
 
 // la voce della sezione in vista si accende nella barra
 function watchSections(){
-  const links=[...document.querySelectorAll('#secnav a')];
   // accesa = l'ultima sezione il cui inizio e' gia' passato sotto la barra (in fondo alla pagina: l'ultima)
-  const upd=()=>{ const secs=[...document.querySelectorAll('section.sx')]; let cur=secs[0];
+  const upd=()=>{ const links=[...document.querySelectorAll('#secnav a')], secs=[...document.querySelectorAll('section.sx:not([hidden])')]; let cur=secs[0];
     for(const s of secs) if(s.getBoundingClientRect().top<=140) cur=s;
     if(innerHeight+scrollY>=document.body.scrollHeight-4) cur=secs[secs.length-1];
     links.forEach(a=>a.classList.toggle('on', a.getAttribute('href')==='#'+cur.id));
