@@ -49,6 +49,12 @@
     else if(s.etf_asof && s.last_session && s.etf_asof < s.last_session && /news\.html/.test(location.pathname)){
       cls = 'note'; lbl = 'NOTE'; msgs = s.messages.filter(m => /^ETF data/.test(m)); }
     // BILANCI IN RITARDO su EDGAR (04/12): sulla lista dei titoli tutti, sulla pagina di un titolo solo il suo
+    // SERIE MACRO FERME (27/12, FRED): solo sulla pagina Regime, l'unica che le usa
+    else if((s.macro_stale || []).length && /regime\.html/.test(location.pathname)){
+      cls = 'note'; lbl = T('NOTE', 'NOTA');
+      const ls = s.macro_stale.map(x => `${x.label} ${T('stops at', 'ferma al')} ${x.last || '–'}`).join(', ');
+      msgs = [T(`Macro data from FRED is not updating (${ls}): this page shows the last reading.`,
+                `I dati macro di FRED non si aggiornano (${ls}): la pagina mostra l'ultima lettura.`)]; }
     else if((s.fundamentals_lag || []).length && /stocks\.html/.test(location.pathname)){
       cls = 'note'; lbl = 'NOTE'; msgs = s.messages.filter(m => /^Financial data of/.test(m)); }
     else if(/stock\.html/.test(location.pathname)){

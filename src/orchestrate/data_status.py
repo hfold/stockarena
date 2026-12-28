@@ -29,6 +29,15 @@ from src.rank import price_cache
 
 OUT = os.path.join(ROOT_DIR, "web", "data_status.json")
 
+# SERIE MACRO FERME (27/12): dal 10/12 il CSV pubblico di FRED non rispondeva, i giri tenevano i file salvati e nessuno
+# se n'e' accorto per due settimane. Giornaliere: escono il giorno lavorativo dopo, 7 giorni coprono i ponti festivi.
+# Mensili: il mese M esce a meta' del mese M+1 (CPI ~10-15, disoccupazione il primo venerdi'), quindi il mese atteso
+# e' quello di 50 giorni fa (il 27/12 novembre, il 20/01 dicembre).
+MACRO_DAILY = {"DFF": "Fed funds (daily)", "DGS10": "Treasury 10Y", "VIXCLS": "VIX"}
+MACRO_MONTHLY = {"CPIAUCSL": "CPI", "UNRATE": "unemployment"}
+MACRO_DAILY_DAYS = 7
+MACRO_MONTHLY_DAYS = 50
+
 
 def _holders() -> dict:
     """{ticker: [pid]} delle posizioni aperte dei portafogli pubblicati."""
@@ -87,15 +96,53 @@ METRIC = {"revenue_ttm": "Revenue (TTM)", "netincome_ttm": "Net income (TTM)", "
 TG_MAX = 4000   # limite di Telegram 4096 caratteri
 
 
-def gaps_alert(gaps: list, day: str, hist: list | None = None):
+def macro_stale(now_utc) -> list:
+    """Serie FRED ferme (data/macro_fred.csv: raccolta del contesto, data/macro/monthly.csv: fase macro), una riga per
+    serie: {"series", "label", "file", "last", "expected"}. File mancante o illeggibile = serie ferma."""
+    today = pd.Timestamp(now_utc).tz_localize(None).normalize() if pd.Timestamp(now_utc).tzinfo is None \
+        else pd.Timestamp(now_utc).tz_convert(None).normalize()
+    out = []
+    try:
+        d = pd.read_csv(data("macro_fred.csv"), usecols=["date", "series"])
+        last = d.groupby("series")["date"].max()
+    except Exception:
+        last = pd.Series(dtype=object)
+    lim_d = (today - pd.Timedelta(days=MACRO_DAILY_DAYS)).strftime("%Y-%m-%d")
+    for s, lab in MACRO_DAILY.items():
+        v = last.get(s)
+        if not isinstance(v, str) or v < lim_d:
+            out.append({"series": s, "label": lab, "file": "macro_fred.csv", "last": v if isinstance(v, str) else None,
+                        "expected": lim_d})
+    try:
+        m = pd.read_csv(os.path.join(data("macro"), "monthly.csv"), index_col=0, parse_dates=True)
+    except Exception:
+        m = pd.DataFrame()
+    lim_m = (today - pd.Timedelta(days=MACRO_MONTHLY_DAYS)).strftime("%Y-%m")
+    for s, lab in MACRO_MONTHLY.items():
+        v = m[s].dropna().index.max().strftime("%Y-%m") if s in m.columns and m[s].notna().any() else None
+        if v is None or v < lim_m:
+            out.append({"series": s, "label": lab, "file": "macro/monthly.csv", "last": v, "expected": lim_m})
+    return out
+
+
+def _macro_lines(macro: list) -> list:
+    esc = html.escape
+    if not macro:
+        return []
+    return ([f"\n<b>MACRO DATA (FRED) NOT UPDATED</b> · {len(macro)}"]
+            + [f"  {esc(x['label'])} ({esc(x['series'])}): last {esc(x['last'] or 'none')}, expected {esc(x['expected'])}"
+               for x in macro])
+
+
+def gaps_alert(gaps: list, day: str, hist: list | None = None, macro: list | None = None):
     """Avviso notturno (/gapsalert, 04/12 utente: "solo sui buchi effettivi"): i soli buchi APERTI e i problemi dello
     storico degli ingressi (input_history.issues), None se non ce ne sono (niente messaggio). Le sostituzioni
     automatiche restano in /gaps."""
     open_ = [g for g in gaps if not g.get("fixed")]
-    return gaps_message(open_, [], day, hist) if (open_ or hist) else None
+    return gaps_message(open_, [], day, hist, macro) if (open_ or hist or macro) else None
 
 
-def gaps_message(gaps: list, lag: list, day: str, hist: list | None = None) -> str:
+def gaps_message(gaps: list, lag: list, day: str, hist: list | None = None, macro: list | None = None) -> str:
     """Messaggio Telegram (HTML) degli indicatori di bilancio: prima i buchi APERTI (incidono sul ranking), poi le
     sostituzioni automatiche (P/E da capitalizzazione / utile), poi i bilanci non ancora caricati da EDGAR, poi lo
     storico degli ingressi (data/history/: sedute non salvate, errori). Tagliato per righe intere: un taglio a meta'
@@ -105,8 +152,8 @@ def gaps_message(gaps: list, lag: list, day: str, hist: list | None = None) -> s
         else ["\nInput history: every session saved."]
     if not gaps and not lag:
         return "\n".join([f"<b>Financial indicators</b> · run of {esc(day)}\nAll computed (S&amp;P 500)."]
-                         + hist_lines)
-    lines = [f"<b>Financial indicators</b> · run of {esc(day)}"]
+                         + _macro_lines(macro) + hist_lines)
+    lines = [f"<b>Financial indicators</b> · run of {esc(day)}"] + _macro_lines(macro)
 
     def section(title, lst):
         lines.append(f"\n<b>{title}</b> · {len(lst)}")
@@ -240,13 +287,17 @@ def build(now=None, cache: pd.DataFrame | None = None) -> dict:
         hist = input_history.issues(last_s)
     except Exception as e:
         hist = [f"input history unreadable ({e})"]
+    macro = macro_stale(now_utc)
+    if macro:
+        msgs.append("Macro data (FRED) not updated: " + ", ".join(
+            f"{x['label']} stops at {x['last'] or 'none'}" for x in macro) + ". The MACRO page uses the last reading.")
     gen = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-    return {"generated": gen, "status": status,
+    return {"macro_stale": macro,"generated": gen, "status": status,
             "edgar_checkpoint": edgar_cp, "edgar_behind": edgar_behind, "fundamentals_lag": lag,
             "fundamentals_gaps": fgaps, "history_issues": hist,
             # testo pronto per il bot Telegram (/gaps e avviso notturno): scritto qui una volta sola
-            "gaps_message": gaps_message(fgaps, lag, gen[:10], hist),
-            "gaps_alert": gaps_alert(fgaps, gen[:10], hist),
+            "gaps_message": gaps_message(fgaps, lag, gen[:10], hist, macro),
+            "gaps_alert": gaps_alert(fgaps, gen[:10], hist, macro),
             "expected_session": exp.strftime("%Y-%m-%d"), "last_session": last_s,
             "missing_sessions": [d.strftime("%Y-%m-%d") for d in missing],
             "next_open": nc.next_session(exp).strftime("%Y-%m-%d"),

@@ -83,7 +83,32 @@ def fetch_ticker(tk: str, since: str) -> list:
     return out
 
 
-def main(since: str):
+PROBE = "AAPL"                          # titolo sempre presente: dice se FINRA ha pubblicato una data nuova
+
+
+def new_date_published(last: str) -> bool:
+    """FINRA ha una rilevazione dopo `last`? Una sola richiesta (27/12: prima ~500 richieste e ~75 s a ogni giro, ma
+    le date nuove escono solo due volte al mese, ~8 giorni lavorativi dopo il 15 e la fine del mese). Se la
+    richiesta fallisce si risponde True: meglio un aggiornamento in piu' che una data persa."""
+    nxt = (pd.Timestamp(last) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    body = {"limit": 5, "fields": ["settlementDate", "symbolCode"],
+            "compareFilters": [{"compareType": "EQUAL", "fieldName": "symbolCode", "fieldValue": PROBE},
+                               {"compareType": "GTE", "fieldName": "settlementDate", "fieldValue": nxt}]}
+    try:
+        return "settlementDate" in _post(body, retries=1).decode("utf-8", "ignore")
+    except Exception:
+        return True
+
+
+def main(since: str, force: bool = False):
+    if not force and os.path.exists(OUT):
+        try:
+            last = str(pd.read_csv(OUT, usecols=["date"])["date"].max())
+        except Exception:
+            last = ""
+        if last and not new_date_published(last):
+            print(f"Short interest: nessuna rilevazione FINRA dopo il {last}, storico invariato")
+            return
     cons = pd.read_csv(CONSTITUENTS)
     tickers = cons["Symbol"].str.replace(".", "-", regex=False).tolist()
     t0 = time.time()
@@ -108,5 +133,6 @@ def main(since: str):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="2025-01-01", help="scarica da questa data (YYYY-MM-DD)")
+    ap.add_argument("--force", action="store_true", help="scarica anche se FINRA non ha date nuove")
     args = ap.parse_args()
-    main(args.since)
+    main(args.since, args.force)

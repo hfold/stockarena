@@ -295,5 +295,40 @@ class TestEtfRiserva(unittest.TestCase):
         self.assertEqual(len(e), 1201, "la seduta gia' presente resta")
 
 
+class TestMacroFerme(unittest.TestCase):
+    """27/12: dal 10/12 FRED non rispondeva e le serie macro restavano ferme senza che nulla lo dicesse."""
+
+    def _run(self, daily_last, monthly_last, now):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "macro"))
+            rows = [(daily_last, s, 1.0) for s in ds.MACRO_DAILY]
+            pd.DataFrame(rows, columns=["date", "series", "value"]).to_csv(os.path.join(d, "macro_fred.csv"), index=False)
+            idx = pd.date_range("2026-01-31", monthly_last, freq="ME")
+            pd.DataFrame({s: 1.0 for s in ds.MACRO_MONTHLY}, index=idx).to_csv(os.path.join(d, "macro", "monthly.csv"),
+                                                                              index_label="date")
+            with mock.patch.object(ds, "data", side_effect=lambda n: os.path.join(d, n)):
+                return ds.macro_stale(pd.Timestamp(now, tz="UTC"))
+
+    def test_aggiornate(self):
+        self.assertEqual(self._run("2026-12-24", "2026-11-30", "2026-12-27 04:00"), [])
+
+    def test_giornaliere_ferme_dal_10_12(self):
+        out = self._run("2026-12-09", "2026-11-30", "2026-12-27 04:00")
+        self.assertEqual(sorted(x["series"] for x in out), sorted(ds.MACRO_DAILY))
+        self.assertEqual(out[0]["last"], "2026-12-09")
+
+    def test_mensile_attesa_dopo_meta_mese(self):
+        self.assertEqual(self._run("2027-01-08", "2026-11-30", "2027-01-10 04:00"), [])      # dicembre non ancora uscito
+        out = self._run("2027-01-18", "2026-11-30", "2027-01-21 04:00")                   # dicembre doveva esserci
+        self.assertEqual(sorted(x["series"] for x in out), sorted(ds.MACRO_MONTHLY))
+
+    def test_nell_avviso_telegram(self):
+        m = [{"series": "DFF", "label": "Fed funds (daily)", "last": "2026-12-09", "expected": "2026-12-20"}]
+        self.assertIsNone(ds.gaps_alert([], "2026-12-27"))
+        a = ds.gaps_alert([], "2026-12-27", None, m)
+        self.assertIn("MACRO DATA (FRED) NOT UPDATED", a)
+        self.assertIn("2026-12-09", a)
+
+
 if __name__ == "__main__":
     unittest.main()

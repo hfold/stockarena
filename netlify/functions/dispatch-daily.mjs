@@ -7,10 +7,10 @@
 // d'inverno, 02:02 d'estate; nel 2026 il piu' tardi dei giorni normali alle 03:31 UTC): il giro dell'1/12 l'aveva
 // mancato (0 Form 4, 0 8-K, voti degli 8-K falliti).
 // I cron di GitHub restano come riserva: se arrivano dopo un giro gia' fatto trovano i dati a posto ed escono.
-// Serve GITHUB_KEY nelle variabili di Netlify: token fine-grained, solo hfold/stock_arena, Actions read and write.
+// Serve GITHUB_KEY nelle variabili di Netlify: token fine-grained con Actions read and write sul repo del codice (hfold/stockarena).
 // Le funzioni pianificate non hanno un indirizzo pubblico: non si possono chiamare da fuori.
 // repo dove gira il workflow (26/12: il codice pubblico; i dati restano nel repo privato): GITHUB_REPO su Netlify
-const REPO = process.env.GITHUB_REPO || "hfold/stock_arena";
+const REPO = process.env.GITHUB_REPO || "hfold/stockarena";
 const WORKFLOW = "daily.yml";
 
 export default async () => {

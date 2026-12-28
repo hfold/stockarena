@@ -870,7 +870,10 @@ def build(day: str = None, tickers: list = None, scored_at: str = None, rescore:
         for v in list(staged.values()) + list(scores.values()):
             v["scored_at"] = scored_at
     if not scores and not kept and not staged:
-        return None
+        # nessun comunicato da votare (festivo, giorno senza 8-K): non e' un errore (26/12: il giro di Natale
+        # diventava rosso per questo). Niente da salvare.
+        print(f"  release score {day}: nessun comunicato da votare")
+        return {}
     scores = {**kept, **staged, **scores}
     save(day, scores)
     _unstage(day)

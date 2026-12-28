@@ -488,7 +488,7 @@ fetch('recap.json?v=' + Date.now()).then(r => r.json()).then(j => {
   if((want || et) && VIEWS[VIEW][0] === 'sectors') setTimeout(() => toSec('s-chart'), 60);
 }).catch(() => { $('content').innerHTML = `<div class="none">${L('Regime data not available right now.', 'Dati del regime non disponibili in questo momento.')}</div>`; });
 </script>
-<script src="data_status.js?v=20261218a"></script>
+<script src="data_status.js?v=20261227a"></script>
 <script src="tips.js?v=20261218b"></script>
 <script src="trend_badge.js?v=20261218c"></script>
 </body>

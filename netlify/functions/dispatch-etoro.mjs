@@ -7,7 +7,7 @@
 // exchange_calendars: festivi e chiusure anticipate inclusi); dei due avvii parte solo quello nella finestra.
 // Il codice Python ricontrolla comunque la finestra di mercato prima di ogni invio (src/execute/etoro_demo.py).
 // repo dove gira il workflow (26/12: il codice pubblico; i dati restano nel repo privato): GITHUB_REPO su Netlify
-const REPO = process.env.GITHUB_REPO || "hfold/stock_arena";
+const REPO = process.env.GITHUB_REPO || "hfold/stockarena";
 const WORKFLOW = "daily.yml";
 const SITE = process.env.URL || "https://stockarena.netlify.app";
 const MIN_AFTER = 10, MAX_AFTER = 40;               // minuti dall'apertura

@@ -100,21 +100,14 @@ def _get(url: str) -> bytes:
 
 
 def _fred(sid: str) -> pd.Series:
-    d = pd.read_csv(io.BytesIO(_get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}")))
-    d.columns = ["date", sid]
-    s = pd.to_numeric(d[sid], errors="coerce")
-    s.index = pd.to_datetime(d["date"])
-    return s.dropna().resample("ME").mean()
+    from src.collect import fred
+    return fred.series(sid).resample("ME").mean()
 
 
 def _fred_daily(sid: str, days: int = 400) -> pd.Series:
     """Serie giornaliera FRED cosi' com'e' (senza medie mensili), ultimi `days` giorni."""
-    start = (pd.Timestamp.now() - pd.Timedelta(days=days)).strftime("%Y-%m-%d")
-    d = pd.read_csv(io.BytesIO(_get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={start}")))
-    d.columns = ["date", sid]
-    s = pd.to_numeric(d[sid], errors="coerce")
-    s.index = pd.to_datetime(d["date"])
-    return s.dropna()
+    from src.collect import fred
+    return fred.series(sid, (pd.Timestamp.now() - pd.Timedelta(days=days)).strftime("%Y-%m-%d"))
 
 
 def load_daily_ff() -> pd.Series | None:

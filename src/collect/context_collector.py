@@ -63,7 +63,7 @@ MARKET_ETF = ["SPY", "QQQ", "IWM", "DIA", "RSP",          # indici (RSP = S&P eq
               "^VIX"]
 ETF_YEARS = 6
 
-# ── MACRO: serie FRED (CSV pubblico, senza chiave) ──
+# ── MACRO: serie FRED (API con FRED_API_KEY, src/collect/fred.py) ──
 FRED_SERIES = {"DGS10": "Treasury 10Y", "DGS2": "Treasury 2Y", "T10Y2Y": "curva 10Y-2Y",
                "DFF": "Fed funds effettivo", "T10YIE": "inflazione attesa 10Y (breakeven)",
                "CPIAUCSL": "CPI", "CPILFESL": "CPI core", "UNRATE": "disoccupazione",
@@ -238,20 +238,18 @@ def collect_etfs() -> str:
 
 # ───────────────────────────── MACRO ─────────────────────────────
 def collect_macro() -> str:
+    from src.collect import fred
     rows, failed = [], []
     for sid in FRED_SERIES:
         try:
-            txt = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}").decode("utf-8")
-            lines = txt.strip().splitlines()[1:]
-            for ln in lines:
-                d, v = ln.split(",")[:2]
-                if v not in (".", ""):
-                    rows.append((d, sid, float(v)))
+            s = fred.series(sid, MACRO_SINCE)
+            rows += [(d.strftime("%Y-%m-%d"), sid, float(v)) for d, v in s.items()]
             time.sleep(0.5)
         except Exception:
             failed.append(sid)
     if not rows:
-        raise RuntimeError("nessuna serie FRED scaricata")
+        raise RuntimeError(f"nessuna serie FRED scaricata ({fred.is_down() or 'errori sulle singole serie'}): "
+                           "resta il macro_fred.csv salvato")
     out = pd.DataFrame(rows, columns=["date", "series", "value"])
     out = out[out["date"] >= MACRO_SINCE].sort_values(["series", "date"])      # alcune serie partono dagli anni '50
     out.to_csv(data("macro_fred.csv"), index=False)
