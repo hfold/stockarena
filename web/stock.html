@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>STOCK ARENA — Stock detail</title>
-<script src="theme.js?v=20261217b"></script>
+<script src="theme.js?v=20261229a"></script>
 <script src="i18n.js?v=20261224a"></script>
 <link rel="stylesheet" href="theme.css?v=20261218b">
 <style>
@@ -616,7 +616,7 @@ function loadAnalysis(tk){
     // tabella: prima colonna etichetta; celle numeriche a destra (verdi/rosse se col segno), testo lungo a sinistra
     const tab = t => {
       if(!t || !t.rows) return '';
-      const txt = t.rows.map(r => r.map(c => !/^[~+\-−]?[\d.,/ -]+%?$/.test(tx(c).trim())));
+      const txt = t.rows.map(r => r.map(c => { const v = tx(c).trim(); return v !== '—' && v !== '' && !/^[~+\-−<>]?[\d.,/ -]+%?$/.test(v); }));   // '—' = dato mancante
       const isT = j => j > 0 && txt.some(r => r[j]);
       const cls = (c, j) => { const v = tx(c).trim(); return isT(j) ? 't' : /^\+\d/.test(v) ? 'pos' : /^[-−]\d/.test(v) ? 'neg' : ''; };
       return `<table class="an-tb${t.head.some((h, j) => isT(j)) ? ' tx' : ''}"><tr>${(t.head || []).map((h, j) => `<th class="${isT(j) ? 't' : ''}">${T(h)}</th>`).join('')}</tr>`

@@ -432,14 +432,14 @@ def main(no_prices: bool = False, since: str = None):
     except Exception as e:
         print(f"  ATTENZIONE: short interest fallito ({e})")
 
-    # ── 3b. Date delle trimestrali (settimanale) ──
-    # Le passate sono immutabili e la prossima si sposta di rado: rinfrescare ogni giorno
-    # sarebbe 500 chiamate yfinance per un dato che non cambia. is_stale() -> ogni 7 giorni.
+    # ── 3b. Date delle trimestrali: solo i titoli con la prossima data superata ──
+    # Le passate sono immutabili e la prossima si sposta di rado: rinfrescare tutto ogni giorno
+    # sarebbe 500 chiamate yfinance per un dato che non cambia. update() riscarica solo chi ha la "prossima" gia'
+    # superata (ha pubblicato e serve la successiva): pochi secondi. Guarda il CONTENUTO, non la data del file:
+    # su GitHub il clone e' sempre nuovo (29/12, date ferme dal 09/10).
     try:
         from src.collect import earnings
-        if earnings.is_stale():
-            print("Trimestrali: refresh (cache oltre i 7 giorni)")
-            earnings.refresh()
+        earnings.update()
     except Exception as e:
         print(f"NOTA: date trimestrali non aggiornate ({e}).")
 

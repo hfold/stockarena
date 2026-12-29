@@ -20,3 +20,23 @@
 })();
 // valore di una variabile del tema (per i colori dell'SVG)
 function tok(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+// CTRL/CMD+CLICK e CLICK CENTRALE (29/12): righe e titoli cliccabili sono onclick="location.href='...'" (non link veri),
+// che il browser non apre in un'altra scheda. Qui, prima dell'onclick, con Ctrl/Cmd o tasto centrale la pagina si apre
+// in una scheda nuova. Il primo onclick risalendo dal punto cliccato decide: se non e' un location.href non si tocca.
+(function(){
+  function newTab(e){
+    if(!(e.ctrlKey || e.metaKey || e.button === 1)) return;
+    if(e.target.closest && e.target.closest('a[href]')) return;      // i link veri li gestisce il browser
+    for(let el = e.target; el && el !== document; el = el.parentElement){
+      const oc = el.getAttribute && el.getAttribute('onclick');
+      if(!oc) continue;
+      const m = oc.match(/location\.href\s*=\s*'([^']+)'/);
+      if(!m) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      window.open(m[1], '_blank');
+      return;
+    }
+  }
+  document.addEventListener('click', newTab, true);
+  document.addEventListener('auxclick', newTab, true);
+})();

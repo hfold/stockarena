@@ -54,7 +54,7 @@ LOWRISK_MIN = 10          # FLOOR (non tetto): esclude solo i titoli PIU' volati
                           # strap piu' violenti e tiene titoli ad alto momentum ma meno selvaggi:
                           # REAL -3.1% -> +1.9%, beta piu' basso. (lowrisk>5 peggiora, >15 taglia troppo.)
 RET3M_MAX = 0.0           # in ritracciamento: rendimento 3 mesi <= 0 -> "buy the dip"
-TOP_N = 5                 # entrano al piu' i TOP_N piu' SCONTATI (3m piu' negativo) tra i qualificati.
+TOP_N = 5                 # entrano al piu' i TOP_N per VALUE+QUALITY (i piu' SANI) tra i qualificati.
                           # CONCENTRARE aiuta: forward live top-5 +19.66% (batte SOXX +16.5%) vs
                           # top-8 +15.52%. Allineato ai portafogli principali (portfolio.py TOP_ENTRY=5).
 MAX_PER_SECTOR = 1        # CAP SETTORIALE: a ogni ribilancio, tra i TOP_N, al massimo 1 titolo per settore

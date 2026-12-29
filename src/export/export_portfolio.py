@@ -976,7 +976,7 @@ def _rules() -> dict:
                          "exit": f"sold at the rebalance {ct.HOLD_REB} months after purchase, wherever it ranks"}
     out["contrarian_aggr"] = {"filters": [f"MOMENTUM ≥ {ca.MOM_MIN}", f"LOW-RISK > {ca.LOWRISK_MIN}",
                                           f"3-month return ≤ {ca.RET3M_MAX:g}"],
-                              "order": "3-month return, most fallen first",
+                              "order": "VALUE + QUALITY, highest first (one per sector first)",
                               "buy": f"the top {ca.TOP_N} at each month-start (at most {ca.MAX_PER_SECTOR} per sector)",
                               "exit": f"sold at the rebalance {ca.HOLD_REB} months after purchase, wherever it ranks"}
     out["regime"] = {"filters": [f"sector among the top {rg.TOP_SECTORS} by 12-1 momentum"],
@@ -991,6 +991,13 @@ def _rules() -> dict:
                        "order": "discount to the estimated value, cheapest first",
                        "buy": f"up to {lt.TOP_N} names, at the start and at the first session of each month",
                        "exit": "sold at the monthly rebalance when it is no longer GOOD BUSINESS, FAIR PRICE"}
+    from src.portfolio import post_earning_portfolio as pe
+    out["postearning"] = {"filters": [f"results expected in the next {pe.CAND_DAYS} days"],
+                          "order": "results date, soonest first (grouped by date)",
+                          "buy": f"only if within {pe.POST_EARN_SESSIONS} sessions after the results the smart money score "
+                                 f"goes from 0 to {pe.SMART_APPEAR}+ (new buyback, insider buy, admitted politician) and the "
+                                 "8-K has no negative aspect; bought at the next open",
+                          "exit": f"sold at the next open after the score stays below {pe.SMART_HOLD} for 2 sessions"}
     out["longterm_all"] = {"filters": ["BUSINESS CHECK verdict: GOOD BUSINESS, FAIR PRICE"],
                            "order": "discount to the estimated value, cheapest first",
                            "buy": "every name that passes, at the start and at the first session of each month",

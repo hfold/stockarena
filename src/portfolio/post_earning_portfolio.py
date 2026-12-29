@@ -27,7 +27,7 @@ import pandas as pd
 
 from src.paths import data
 from src.rank import price_cache
-from src.portfolio.perf import real_pct
+from src.portfolio.perf import real_pct, candidates, cand_hist
 
 PID = "postearning"
 BENCHMARK = "SPY"
@@ -45,6 +45,8 @@ SERIE_START = "2026-09-04"  # il bonus storicizzato parte qui: una "comparsa" al
                             # serie, non un vero balzo -> i trigger si contano solo DOPO questa data.
 
 HISTORY = data("ranking_history.csv")
+CAND_DAYS = 30           # CLASSIFICA DI OGGI (29/12): i candidati sono i titoli con i risultati attesi nei prossimi
+                         # CAND_DAYS giorni, in ordine di data (raggruppati per data). L'ingresso resta il balzo post-earning.
 
 
 def _earn_dates() -> dict:
@@ -98,6 +100,30 @@ def _signals():
                     trig.add(tk)
         qbd[d], trigger[d] = present, trig
     return qbd, trigger
+
+
+def _earn_candidates(days):
+    """Candidati per data del ranking: {data: candidates(...)} con i titoli che pubblicano nei CAND_DAYS giorni dopo
+    quella data, in ordine di data dei risultati (gruppo = la data). Oggi: le PROSSIME date del calendario
+    (next_dates); nel passato: le date dei risultati poi uscite (past_dates) + le prossime."""
+    try:
+        from src.collect import earnings
+        nxt, past = earnings.next_dates(), earnings.past_dates()
+    except Exception:
+        return {}
+    allds = {tk: set(ds) for tk, ds in past.items()}
+    for tk, d in nxt.items():
+        allds.setdefault(tk, set()).add(d)
+    out = {}
+    for k, d in enumerate(days):
+        hi = (pd.Timestamp(d) + pd.Timedelta(days=CAND_DAYS)).strftime("%Y-%m-%d")
+        if k == len(days) - 1:          # l'ultima data = oggi: solo il calendario delle prossime
+            sel = [(nd, tk) for tk, nd in nxt.items() if d < nd <= hi]
+        else:
+            sel = [(min(x for x in ds if d < x <= hi), tk) for tk, ds in allds.items() if any(d < x <= hi for x in ds)]
+        sel.sort()
+        out[d] = candidates(d, [tk for _, tk in sel], 0, groups={tk: nd for nd, tk in sel}, limit=500)
+    return out
 
 
 NEWS_WINDOW_DAYS = 7      # notizie guardate: dalla settimana prima del segnale al mattino dell'ingresso
@@ -228,8 +254,12 @@ def build_state(allow=None, start: str = START) -> dict:
                     "last_price": px(tk, date[-1]) or pos["buy_price"]}
                for tk, pos in positions.items()}
 
+    cand = _earn_candidates(date) if allow is None else {}
+    last_d = date[-1] if date else None
     return {"capital0": CAPITAL0, "cash": round(cash, 2), "positions": pos_out,
             "history": history, "rounds": rounds,
+            "candidates": cand.get(last_d) if cand else None,
+            "cand_hist": cand_hist(cand) if cand else None,
             "_last_val": history[-1]["value"] if history else 0.0,
             "last_rebalance": None}
 

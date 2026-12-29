@@ -13,7 +13,8 @@ EDGAR: li' il 10-Q arriva DOPO l'annuncio (a volte giorni), mentre il prezzo si 
 giorno dell'annuncio. La data che conta e' quella.
 
 Cache in data/earnings_dates.csv: le date passate sono immutabili, la prossima si sposta di
-rado. Refresh settimanale, non giornaliero.
+rado. A ogni giro (update) si riscaricano SOLO i titoli la cui "prossima" data e' superata: hanno appena
+pubblicato e serve la data successiva. Tutto il file solo se manca o se le date superate sono tante.
 
 Uso:  python -m src.collect.earnings            # stato del cache
       python -m src.collect.earnings --refresh  # riscarica (505 ticker, ~3 min)
@@ -29,7 +30,7 @@ from src.paths import data
 
 CACHE = data("earnings_dates.csv")
 CONSTITUENTS = data("sp500_constituents.csv")
-MAX_AGE_DAYS = 1          # refresh giornaliero (il cron gira ogni sera dopo chiusura mercato)
+FULL_REFRESH_PASSED = 100  # oltre tanti titoli con la "prossima" superata si riscarica tutto il file (vedi update)
 WORKERS = 10
 
 
@@ -141,24 +142,43 @@ def _fetch(tk: str) -> list:
     return [o for o in out if o["kind"] in ("past", "next")]
 
 
+def _download(tickers, verbose=True) -> tuple:
+    """(righe scaricate, ticker che hanno risposto)."""
+    t0 = time.time()
+    rows, ok = [], set()
+    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+        for i, (tk, res) in enumerate(zip(tickers, ex.map(_fetch, tickers)), 1):
+            rows.extend(res)
+            if res:
+                ok.add(tk)
+            if verbose and i % 100 == 0:
+                print(f"  earnings: {i}/{len(tickers)} ({time.time()-t0:.0f}s)", flush=True)
+    return rows, ok
+
+
 def refresh(tickers=None, verbose=True) -> int:
+    """Riscarica TUTTO il file (tickers=None: i membri dell'S&P 500)."""
     if tickers is None:
         cons = pd.read_csv(CONSTITUENTS)
         col = "Symbol" if "Symbol" in cons.columns else cons.columns[0]
         tickers = [str(t).replace(".", "-") for t in cons[col]]
     t0 = time.time()
-    rows = []
-    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-        for i, res in enumerate(ex.map(_fetch, tickers), 1):
-            rows.extend(res)
-            if verbose and i % 100 == 0:
-                print(f"  earnings: {i}/{len(tickers)} ({time.time()-t0:.0f}s)", flush=True)
+    rows, _ = _download(tickers, verbose)
     if not rows:
         if verbose:
             print("  earnings: nessuna data scaricata (yfinance non risponde?)")
         return 0
     df = pd.DataFrame(rows).drop_duplicates(subset=["ticker", "date"]).sort_values(
         ["ticker", "date"])
+    _save(df)
+    if verbose:
+        n_next = (df["kind"] == "next").sum()
+        print(f"  earnings: {len(df)} date per {df['ticker'].nunique()} ticker "
+              f"({n_next} con la prossima) in {time.time()-t0:.0f}s")
+    return len(df)
+
+
+def _save(df: pd.DataFrame):
     df.to_csv(CACHE, index=False)
     # STORICO (04/12): il file si riscrive; le date ATTESE che cambiano e le passate che Yahoo smette di dare
     # restano in data/history/earnings_seen.csv
@@ -167,19 +187,60 @@ def refresh(tickers=None, verbose=True) -> int:
         input_history.log_earnings(df)
     except Exception as e:
         print(f"  [WARN] registro date dei risultati non aggiornato ({e})")
-    if verbose:
-        n_next = (df["kind"] == "next").sum()
-        print(f"  earnings: {len(df)} date per {df['ticker'].nunique()} ticker "
-              f"({n_next} con la prossima) in {time.time()-t0:.0f}s")
-    return len(df)
 
 
-def is_stale() -> bool:
-    """True se il cache manca o e' piu' vecchio di MAX_AGE_DAYS."""
+def passed_next(today=None) -> list:
+    """Ticker da riscaricare: la "prossima" data e' gia' superata (< oggi), cioe' hanno pubblicato e il file non conosce
+    la successiva (succede a ogni titolo una volta a trimestre), oppure non hanno nessuna prossima data (Yahoo non
+    l'aveva ancora al download: si riprova finche' compare)."""
+    d = pd.read_csv(CACHE, usecols=["ticker", "date", "kind"])
+    nx = d[d["kind"] == "next"].copy()
+    nx["date"] = pd.to_datetime(nx["date"], errors="coerce")
+    today = pd.Timestamp(today).normalize() if today is not None else pd.Timestamp.today().normalize()
+    senza = set(d["ticker"]) - set(nx["ticker"])
+    return sorted(set(nx.loc[nx["date"] < today, "ticker"]) | senza)
+
+
+def is_stale(today=None) -> bool:
+    """True se il cache manca, non ha prossime date o ne ha almeno una superata.
+    NON la data di modifica del file (29/12): su GitHub ogni giro parte da un clone, il file risulta sempre appena
+    modificato e non si riscaricava mai (prossime date ferme dal 09/10, gennaio 2027 quasi vuoto)."""
     if not os.path.exists(CACHE):
         return True
-    age = (time.time() - os.path.getmtime(CACHE)) / 86400
-    return age > MAX_AGE_DAYS
+    try:
+        d = pd.read_csv(CACHE, usecols=["date", "kind"])
+    except Exception:
+        return True
+    return not (d["kind"] == "next").any() or bool(passed_next(today))
+
+
+def update(today=None, verbose=True) -> int:
+    """A ogni giro (29/12): riscarica SOLO i titoli con la "prossima" data superata e sostituisce le loro righe; gli altri
+    restano come sono. Pochi secondi (0 fuori stagione, ~40 titoli nel giorno di punta). Tutto il file se manca, se non
+    ha prossime date o se le superate sono piu' di FULL_REFRESH_PASSED. Un titolo che non risponde tiene le sue righe
+    e si riprova al giro dopo. Ritorna quanti titoli sono stati riscaricati."""
+    try:
+        d = pd.read_csv(CACHE)
+        full = not (d["kind"] == "next").any()
+    except Exception:
+        d, full = None, True
+    todo = [] if full else passed_next(today)
+    if full or len(todo) > FULL_REFRESH_PASSED:
+        if verbose:
+            print(f"  earnings: riscarico tutto ({'file mancante o vuoto' if full else f'{len(todo)} prossime date superate'})")
+        refresh(verbose=verbose)
+        return int(d["ticker"].nunique()) if d is not None else 0
+    if not todo:
+        return 0
+    rows, ok = _download(todo, verbose=False)
+    if ok:
+        df = pd.concat([d[~d["ticker"].isin(ok)], pd.DataFrame(rows)], ignore_index=True)
+        df = df.drop_duplicates(subset=["ticker", "date"]).sort_values(["ticker", "date"])
+        _save(df)
+    if verbose:
+        print(f"  earnings: {len(todo)} prossime date superate, riscaricati {len(ok)} titoli"
+              + (f" ({len(todo) - len(ok)} senza risposta, si riprova al prossimo giro)" if len(ok) < len(todo) else ""))
+    return len(ok)
 
 
 if __name__ == "__main__":
