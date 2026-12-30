@@ -22,3 +22,6 @@ __pycache__/
 node_modules/
 .claude/
 eval_tmp/
+
+# conto REALE eToro: registro locale
+data/etoro_real_ledger.json
