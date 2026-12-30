@@ -536,7 +536,7 @@ PORTFOLIO_IT = {
     },
     "etoroplan": {
         "tagline": "Il conto vero: cinque portafogli monitorati, titoli scelti con le analisi",
-        "philosophy": "<b>Il conto vero su eToro</b>, partito con <b>1.000 euro</b>. Nessuna regola fissa: si seguono i candidati di "
+        "philosophy": "<b>Il conto vero su eToro</b>, partito con <b>1.074 $</b> (1.000 euro convertiti). Nessuna regola fissa: si seguono i candidati di "
             "cinque portafogli (MOMENTUM PULLBACK, storni nel trend; SECTOR REBOUND UPSIDE, titoli di un settore venduto troppo; "
             "QUALITY, le aziende più solide; SMART POST EARNING, lo smart money subito dopo i risultati; STRONG MOMENTUM, chi "
             "cresce in fretta in un trend forte) e ogni titolo si sceglie caso per caso con la sua <b>analisi</b> (numeri, livelli "
@@ -544,7 +544,7 @@ PORTFOLIO_IT = {
             "risultati insegnano qualcosa.",
         "entry": "Un titolo si compra quando la sua analisi lo giustifica: quale, quanto e quando si decidono ogni volta, fra i "
             "candidati dei cinque portafogli. Acquisto all'apertura, <b>$1 per ordine</b>, frazioni di azione ammesse. Parte il "
-            "<b>4 gennaio 2027</b>.",
+            "<b>31 dicembre 2026</b> con META e MSCI.",
         "exit": "Decisa con l'analisi di ogni titolo: l'uscita che indica (una data, come il giorno prima dei risultati, un livello "
             "di prezzo o l'uscita del portafoglio da cui viene), rivista quando cambiano i fatti.",
     },

@@ -47,7 +47,7 @@ html[data-theme] a{color:var(--accent);text-decoration:none} html[data-theme] a:
 .tb nav a:hover{text-decoration:none;color:var(--text);background:var(--surface2)}
 .tb nav a.here{color:var(--text);font-weight:600}
 /* 29/12: finestre strette, la barra resta su una riga (Big movers andava a capo) */
-@media (max-width:1280px){ .tb nav{gap:0} .tb nav a{padding:6px 7px;font-size:13px} .tb .in{gap:14px;padding:12px 20px} }
+@media (max-width:1280px){ .tb nav{gap:0} .tb nav a{padding:6px 8px} .tb .in{gap:14px;padding:12px 20px} }   /* 30/12: testo a grandezza piena, si stringono solo gli spazi */
 @media (max-width:1130px){ .tb .tgb .k{display:none} .tb .tools{gap:6px} .tb .in{padding:12px 14px} }
 html[data-family="paper"] .tb nav a.here{box-shadow:inset 0 -2px 0 var(--accent);border-radius:0}
 .tb .tools{margin-left:auto;display:flex;gap:8px;align-items:center}

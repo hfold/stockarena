@@ -1,18 +1,18 @@
 """
 etoro_plan_portfolio.py — Portafoglio ETORO (26/12/2026; piano rifatto il 30/12 con l'utente): il conto vero su eToro.
 
-PIANO (dinamico, deciso dall'utente il 30/12): si monitorano i candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR
+PIANO (dinamico, deciso dall'utente il 30/12; conto in dollari, 1.073,78 $, primi acquisti META e MSCI il 31/12): si monitorano i candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR
 REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) e i titoli si scelgono di volta in volta con le schede di
 analisi (web/analysis/<TICKER>.json): quale titolo, quanto metterci e quando uscire si decidono caso per caso. Nessuna
 regola fissa da simulare: il portafoglio e' il REGISTRO delle scelte, data/etoro_picks.json, aggiornato in sessione.
 
-  data/etoro_picks.json: {"capital": 1000, "currency": "EUR", "watch": [id dei portafogli monitorati],
+  data/etoro_picks.json: {"capital": 1073.78, "currency": "USD", "watch": [id dei portafogli monitorati],
                           "trades": [{"ticker", "source" (id del portafoglio da cui viene), "buy_date" (apertura
                                       dell'acquisto), "amount" (quanto si investe, nella valuta del conto),
                                       "sell_date" (apertura della vendita, null se aperta), "why_en", "why_it"}]}
 
 Il conto: acquisto e vendita all'apertura delle date indicate, valutazione alla chiusura, frazioni di azione,
-commissione FEE per ordine. Rendimenti sui prezzi in dollari (il cambio EUR/USD non e' considerato). Formato dello stato
+commissione FEE per ordine. Il conto e' in dollari: niente cambio (gli euro sono stati convertiti una volta sola). Formato dello stato
 come src.portfolio.account.simulate (state["account"]): l'export lo usa al posto del conto standard (own_account).
 
 Uso:  python -m src.portfolio.etoro_plan_portfolio          # ricostruisce lo stato dal registro
@@ -26,7 +26,7 @@ from src.paths import data
 from src.rank import price_cache
 
 PID = "etoroplan"
-START = "2027-01-04"
+START = "2026-12-31"          # 30/12: primi acquisti (META, MSCI) all'apertura del 31/12
 PICKS = data("etoro_picks.json")
 FEE = 1.0                      # per ordine (eToro, azioni USA)
 BENCHMARK = "SPY"
@@ -36,7 +36,7 @@ NAMES = {"contrarian_aggr": "MOMENTUM PULLBACK", "sectorrebound": "SECTOR REBOUN
 
 
 def load_picks() -> dict:
-    p = {"capital": 1000.0, "currency": "EUR", "watch": WATCH, "trades": []}
+    p = {"capital": 1000.0, "currency": "USD", "watch": WATCH, "trades": []}
     if os.path.exists(PICKS):
         p.update(json.load(open(PICKS, encoding="utf-8")))
     return p
@@ -97,7 +97,7 @@ def simulate(picks: dict, cache: pd.DataFrame, open_px, start: str = START) -> d
                  for p in pos.values()}
     return {"capital0": capital, "cash": round(cash, 2), "positions": positions, "history": hist,
             "_last_val": hist[-1]["value"] if hist else capital, "last_rebalance": None,
-            "watch": picks.get("watch", WATCH), "currency": picks.get("currency", "EUR"),
+            "watch": picks.get("watch", WATCH), "currency": picks.get("currency", "USD"),
             "account": {"capital": capital, "frac": 1.0, "rows": rows, "trades": trades}}
 
 

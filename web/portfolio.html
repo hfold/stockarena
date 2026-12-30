@@ -6,7 +6,7 @@
 <title>STOCK ARENA — Portfolios</title>
 <script src="theme.js?v=20261229a"></script>
 <script src="i18n.js?v=20261224a"></script>
-<link rel="stylesheet" href="theme.css?v=20261229a">
+<link rel="stylesheet" href="theme.css?v=20261230a">
 <link rel="stylesheet" href="paper.css?v=20261218g">
 <style>
 /* PAGINA PORTAFOGLI nel tema PAPER (18/12): stessi dati e funzioni della versione a colori (portfolios.json, recap.json),
@@ -242,16 +242,16 @@ const kOf = id => RECAP && RECAP.per_portfolio ? RECAP.per_portfolio.find(x => x
 const stockLink = t => `stock.html?t=${encodeURIComponent(t)}`;
 const secLink = s => s ? `<a class="sec" href="regime.html?sector=${encodeURIComponent(s)}" onclick="event.stopPropagation()" title="${L('Open this sector in Regime','Apri questo settore in Regime')}">${esc(secName(s))}</a>` : '<span class="d">–</span>';
 // conto in dollari (21/12, come Darwinex Zero: $100.000)
-let CUR_SYM = '$';   // 30/12: il conto ETORO e' in euro (i prezzi dei titoli restano in dollari)
+let CUR_SYM = '$';   // 30/12: anche il conto ETORO e' in dollari (1.000 euro convertiti)
 const usd = v => v == null ? '–' : (v < 0 ? '-' : '') + CUR_SYM + Math.round(Math.abs(v)).toLocaleString(IT ? 'it-IT' : 'en-US', {useGrouping: 'always'});
 const usdS = v => v == null ? '–' : (v >= 0 ? '+' : '') + usd(v);
 // la regola del conto, per i suggerimenti: meta' del capitale di norma, tutto per i mensili sempre diversificati (perf_live.frac)
 const fracOf = p => ((p && p.perf_live) || {}).frac || 0.5;
-const accRule = p => p && p.id === 'etoroplan' ? L('the real account: EUR 1,000, each stock and amount chosen with its analysis, $1 per order', 'il conto vero: 1.000 euro, titoli e importi scelti con le analisi, $1 per ordine') : fracOf(p) >= 1 ? L('the whole account split among the open positions', 'tutto il conto diviso fra le posizioni aperte')
+const accRule = p => p && p.id === 'etoroplan' ? L('the real account: $1,074 (EUR 1,000 converted), each stock and amount chosen with its analysis, $1 per order', 'il conto vero: 1.074 $ (1.000 euro convertiti), titoli e importi scelti con le analisi, $1 per ordine') : fracOf(p) >= 1 ? L('the whole account split among the open positions', 'tutto il conto diviso fra le posizioni aperte')
   : L('half of the capital split among the open positions', 'metà del capitale divisa fra le posizioni aperte');
 const accTip = p => p && p.id === 'etoroplan'
-  ? L('The real account on eToro, EUR 1,000: the stocks come from the candidates of five portfolios (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) and each one, with its amount, is chosen with its analysis. $1 per order. Returns on the dollar prices, without the exchange rate.',
-      'Il conto vero su eToro, 1.000 euro: i titoli vengono dai candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) e ognuno, con il suo importo, si sceglie con la sua analisi. $1 per ordine. Rendimenti sui prezzi in dollari, senza il cambio.')
+  ? L('The real account on eToro, $1,074 (EUR 1,000 converted at the 0.75% fee): the stocks come from the candidates of five portfolios (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) and each one, with its amount, is chosen with its analysis. $1 per order. The account is in dollars, so there is no exchange rate.',
+      'Il conto vero su eToro, 1.074 $ (1.000 euro convertiti con lo 0,75%): i titoli vengono dai candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) e ognuno, con il suo importo, si sceglie con la sua analisi. $1 per ordine. Il conto è in dollari, quindi niente cambio.')
   : fracOf(p) >= 1
   ? L('Account of $100,000: at every entry or exit the whole capital is split equally among the open positions (the ones already held are resized at the open). Used for the monthly portfolios, which always hold 5 names or more. No costs.',
       'Conto da $100.000: a ogni ingresso o uscita tutto il capitale viene diviso in parti uguali fra le posizioni aperte (quelle già in portafoglio vengono riportate alla stessa quota all\'apertura). Vale per i portafogli mensili, che hanno sempre 5 titoli o più. Senza costi.')
@@ -516,7 +516,7 @@ function holdTile(p){
     ${r(L('Orders', 'Ordini'), B || S ? [B ? L(`${B} buy`, `${B} acquisti`) : '', S ? L(`${S} sell`, `${S} vendite`) : ''].filter(Boolean).join(', ') : L('none', 'nessuno'), L('Orders for the next open', 'Ordini per la prossima apertura'))}</div>`;
 }
 function renderPF(p){
-  CUR_SYM = p.id === 'etoroplan' ? '€' : '$';
+  CUR_SYM = '$';
   const L0 = p.perf_live || {}, k = kOf(p.id);
   const cat = CATS.find(c => c.tabs.some(t => t.idx === VIEW.i));
   const ret = L0.real, extra = L0.extra;
@@ -670,6 +670,7 @@ function perfHtml(p, PD){
       <span class="chip"><span class="sw" style="background:${dash ? `repeating-linear-gradient(90deg,${T.spy} 0 4px,transparent 4px 7px)` : T.spy}"></span>${bn}</span>`;
   const note = PD.simEnd ? L(`Before ${fdate(PD.simEnd)}: simulation with today's rules (verdicts rebuilt at each month end from the filings and S&P 500 members of the time, half of the capital at equal weights with the same share of capital as the account, no costs; companies later acquired or delisted are partly missing, which flatters it a little). From ${fdate(PD.simEnd)}: real forward test.`,
       `Prima del ${fdate(PD.simEnd)}: simulazione con le regole di oggi (giudizi ricostruiti a ogni fine mese dai bilanci e dai membri dell'S&P 500 di allora, pesi uguali con la stessa quota di capitale del conto, senza costi; mancano in parte le società poi acquisite o uscite dal listino, il che la abbellisce un po'). Dal ${fdate(PD.simEnd)}: forward test reale.`)
+    : p.id === 'etoroplan' ? L(`Account: ${accRule(p)}`, `Conto: ${accRule(p)}`)   // 30/12: ETORO non e' il conto da $100.000
     : L(`Account of $100,000, ${accRule(p)}`, `Conto da $100.000, ${accRule(p)}`);
   // un solo grafico: linea giorno per giorno, oppure barre per mese / anno contro il benchmark
   const v = perView === 'd' || !gs.length ? 'd' : PD.grp;
