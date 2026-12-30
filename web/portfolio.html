@@ -89,7 +89,7 @@ table.tbl td.why{text-align:left;white-space:normal;min-width:280px;max-width:52
 .orders .oh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
 .orders .oh h3{font-size:18px}
 .orders .oh .sub{color:var(--muted);font-size:13px}
-.orders .or{display:grid;grid-template-columns:70px 56px 1fr;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line2);font-size:13.5px}
+.orders .or{display:grid;grid-template-columns:70px max-content 1fr;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line2);font-size:13.5px}
 .orders .or:first-of-type{border-top:none}
 .orders .or .tk{font-weight:600}
 .orders .why{color:var(--text2)}
@@ -247,11 +247,11 @@ const usd = v => v == null ? '–' : (v < 0 ? '-' : '') + CUR_SYM + Math.round(M
 const usdS = v => v == null ? '–' : (v >= 0 ? '+' : '') + usd(v);
 // la regola del conto, per i suggerimenti: meta' del capitale di norma, tutto per i mensili sempre diversificati (perf_live.frac)
 const fracOf = p => ((p && p.perf_live) || {}).frac || 0.5;
-const accRule = p => p && p.id === 'etoroplan' ? L('the real account: $1,074 (EUR 1,000 converted), each stock and amount chosen with its analysis, $1 per order', 'il conto vero: 1.074 $ (1.000 euro convertiti), titoli e importi scelti con le analisi, $1 per ordine') : fracOf(p) >= 1 ? L('the whole account split among the open positions', 'tutto il conto diviso fra le posizioni aperte')
+const accRule = p => p && p.id === 'etoroplan' ? L('a portfolio replicated on eToro: $1,074 (EUR 1,000 converted), each stock and amount chosen with its analysis, $1 per order', 'un portafoglio replicato su eToro: 1.074 $ (1.000 euro convertiti), titoli e importi scelti con le analisi, $1 per ordine') : fracOf(p) >= 1 ? L('the whole account split among the open positions', 'tutto il conto diviso fra le posizioni aperte')
   : L('half of the capital split among the open positions', 'metà del capitale divisa fra le posizioni aperte');
 const accTip = p => p && p.id === 'etoroplan'
-  ? L('The real account on eToro, $1,074 (EUR 1,000 converted at the 0.75% fee): the stocks come from the candidates of five portfolios (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) and each one, with its amount, is chosen with its analysis. $1 per order. The account is in dollars, so there is no exchange rate.',
-      'Il conto vero su eToro, 1.074 $ (1.000 euro convertiti con lo 0,75%): i titoli vengono dai candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) e ognuno, con il suo importo, si sceglie con la sua analisi. $1 per ordine. Il conto è in dollari, quindi niente cambio.')
+  ? L('A portfolio replicated on eToro, $1,074 (EUR 1,000 converted at the 0.75% fee): the stocks come from the candidates of five portfolios (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) and each one, with its amount, is chosen with its analysis. $1 per order. The account is in dollars, so there is no exchange rate.',
+      'Un portafoglio replicato su eToro, 1.074 $ (1.000 euro convertiti con lo 0,75%): i titoli vengono dai candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) e ognuno, con il suo importo, si sceglie con la sua analisi. $1 per ordine. Il conto è in dollari, quindi niente cambio.')
   : fracOf(p) >= 1
   ? L('Account of $100,000: at every entry or exit the whole capital is split equally among the open positions (the ones already held are resized at the open). Used for the monthly portfolios, which always hold 5 names or more. No costs.',
       'Conto da $100.000: a ogni ingresso o uscita tutto il capitale viene diviso in parti uguali fra le posizioni aperte (quelle già in portafoglio vengono riportate alla stessa quota all\'apertura). Vale per i portafogli mensili, che hanno sempre 5 titoli o più. Senza costi.')

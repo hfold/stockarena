@@ -834,23 +834,23 @@ PORTFOLIOS = [
     {
         # ETORO (etoro_plan_portfolio; piano rifatto il 30/12 con l'utente): il conto vero su eToro, 1.073,78 $ (1.000 euro convertiti). Si monitorano
         # cinque portafogli e i titoli si scelgono di volta in volta con le schede di analisi: il portafoglio e' il registro
-        # delle scelte (data/etoro_picks.json). Conto proprio (own_account), dal 31/12/2026.
-        "id": "etoroplan", "name": "ETORO — The Real Account: Five Portfolios Watched, Stocks Picked with the Analyses",
+        # delle scelte (data/etoro_picks.json). Conto proprio (own_account), dal 4/1/2027 come i ribilanci degli altri portafogli.
+        "id": "etoroplan", "name": "ETORO — A Portfolio Replicated on eToro: Five Portfolios Watched, Stocks Picked with the Analyses",
         "benchmark": "SPY",
         "desc": {
-            "philosophy": "<b>The real account on eToro</b>, started with <b>$1,074</b> (EUR 1,000 converted). No fixed rule: the candidates of "
+            "philosophy": "No fixed rule: the candidates of "
                 "five portfolios are watched &mdash; MOMENTUM PULLBACK (dips in a trend), SECTOR REBOUND UPSIDE (stocks of a "
                 "sector sold too hard), QUALITY (the most solid businesses), SMART POST EARNING (smart money right after the "
                 "results) and STRONG MOMENTUM (fast growers in a strong trend) &mdash; and each stock is chosen case by case "
                 "with its <b>analysis</b> (numbers, technical levels, the statistics of its events, news, macro). The plan is "
                 "dynamic: it changes as the analyses and the results teach something.",
             "entry": "A stock is bought when its analysis makes the case: which stock, how much and when are decided each "
-                "time, among the candidates of the five portfolios. Bought at the open, <b>$1 per order</b>, fractions of a "
-                "share allowed. Starts on <b>31 December 2026</b> with META and MSCI.",
+                "time, among the candidates of the five portfolios. Bought at the open, fractions of a "
+                "share allowed. Starts on <b>4 January 2027</b> with META and MSCI, together with the monthly rebalances of the other portfolios.",
             "exit": "Decided with the analysis of each stock: the exit it sets (a date such as the day before the results, "
                 "a price level, or the exit of the portfolio it came from), reviewed when the facts change.",
         },
-        "start": "2026-12-31",
+        "start": "2027-01-04",
         "account_frac": 1.0,
         "own_account": True,
         "event_driven": True,

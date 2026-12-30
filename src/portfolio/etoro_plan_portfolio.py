@@ -1,7 +1,7 @@
 """
 etoro_plan_portfolio.py — Portafoglio ETORO (26/12/2026; piano rifatto il 30/12 con l'utente): il conto vero su eToro.
 
-PIANO (dinamico, deciso dall'utente il 30/12; conto in dollari, 1.073,78 $, primi acquisti META e MSCI il 31/12): si monitorano i candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR
+PIANO (dinamico, deciso dall'utente il 30/12; conto in dollari, 1.073,78 $, primi acquisti META e MSCI il 4/1/2027, insieme ai ribilanci degli altri portafogli): si monitorano i candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR
 REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) e i titoli si scelgono di volta in volta con le schede di
 analisi (web/analysis/<TICKER>.json): quale titolo, quanto metterci e quando uscire si decidono caso per caso. Nessuna
 regola fissa da simulare: il portafoglio e' il REGISTRO delle scelte, data/etoro_picks.json, aggiornato in sessione.
@@ -26,7 +26,7 @@ from src.paths import data
 from src.rank import price_cache
 
 PID = "etoroplan"
-START = "2026-12-31"          # 30/12: primi acquisti (META, MSCI) all'apertura del 31/12
+START = "2027-01-04"          # 30/12: primi acquisti (META, MSCI) all'apertura del 4/1, allineati agli altri portafogli
 PICKS = data("etoro_picks.json")
 FEE = 1.0                      # per ordine (eToro, azioni USA)
 BENCHMARK = "SPY"
