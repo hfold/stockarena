@@ -6,7 +6,7 @@
 <title>STOCK ARENA — Stock detail</title>
 <script src="theme.js?v=20261229a"></script>
 <script src="i18n.js?v=20261224a"></script>
-<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="theme.css?v=20261229a">
 <style>
 /* PAGINA TITOLO, PROVA (16/12): stessi dati di stock.html, riordinati in sezioni (Overview, Price, Factors, Business,
    Portfolios) con una barra di navigazione fissa; colori e caratteri dal tema (theme.css), giorno e notte. */
@@ -70,6 +70,17 @@ section.sx{scroll-margin-top:120px;margin-bottom:34px}
 /* ANALISI SCRITTA (28/12): analysis/<TICKER>.json, solo per i titoli analizzati */
 #analysis .sxh h2::before{transform:rotate(45deg) scale(.75);border-radius:2px}
 #analysis b{font-weight:650;color:var(--text)}
+#compare .sxh h2::before{border-radius:2px;transform:scale(.85,1.15)}
+.cmpbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.cmpbar input{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text);width:210px}
+.cmpchips{display:flex;gap:6px;flex-wrap:wrap} .cmpchips .chip{cursor:pointer}
+.cmpbar .miss{color:var(--neg);font-size:13px}
+.trt .sw{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
+.cmprisk{display:flex;gap:22px;flex-wrap:wrap;margin-top:12px;font-size:13.5px;color:var(--text2)} .cmprisk b{color:var(--text);font-weight:650}
+.cmpt td{width:22%} .cmpt td.l{width:auto}
+.cmpt tr.cmph td{text-align:left;padding:16px 0 6px;font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line)}
+.cmpt td.cbest{color:var(--pos)}
+.mu{color:var(--muted);font-weight:400}
 .an-sum{padding:24px 26px}
 .an-th{font-family:var(--f-head);font-weight:var(--head-weight);font-size:24px;line-height:1.3;margin:6px 0 20px}
 .an-pc{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -78,6 +89,14 @@ section.sx{scroll-margin-top:120px;margin-bottom:34px}
 .an-pc li::before{position:absolute;left:0;top:-1px;font-weight:700;font-size:15px}
 .an-pro li::before{content:'+';color:var(--pos)} .an-con li::before{content:'\2212';color:var(--neg)}
 .an-pro .eyebrow{color:var(--pos)} .an-con .eyebrow{color:var(--neg)}
+/* VALUTAZIONE DI CLAUDE (30/12): voto 0-5 con 5 criteri uguali per tutte le schede + verdetti dei portafogli CLAUDE */
+.an-cl{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--surface2)}
+.an-cl .top{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap} .an-cl .sc{font-family:var(--f-num);font-size:30px;font-weight:600;color:var(--text);white-space:nowrap}
+.an-cl .sc small{font-size:15px;color:var(--muted);font-weight:400} .an-cl .why{flex:1;min-width:240px;line-height:1.45;color:var(--text2)}
+.an-crit{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px} .an-crit>div{font-size:13px;line-height:1.4;color:var(--text2)}
+.an-crit .k{display:flex;gap:6px;align-items:center;font-weight:600;color:var(--text);margin-bottom:3px} .an-crit .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.an-vd{margin-top:12px;font-size:13.5px;line-height:1.45;color:var(--text2)} .an-vd div{margin-top:5px} .an-vd b.buy{color:var(--pos)} .an-vd b.skip{color:var(--neg)} .an-vd b.wait{color:var(--warn)}
+@media(max-width:860px){.an-crit{grid-template-columns:1fr 1fr}}
 .an-kv{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
 .an-kv>div{border-left:3px solid var(--accent);padding:4px 0 4px 14px;line-height:1.45;color:var(--text2)} .an-kv .eyebrow{display:block;margin-bottom:5px}
 .an-warn{margin-top:16px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 9%,transparent);
@@ -534,7 +553,7 @@ Promise.all([fetch('ranking.json?v='+Date.now()).then(r=>r.json()),
       <div class="px"><span class="p">${d.price?"$"+d.price.toFixed(2):"-"}</span><span class="d1" id="d1"></span><div class="asof" id="asof"></div></div>
     </div>
     <div class="verdict" id="verdict"><span class="eyebrow" title="${L('Long-term judgement from the SEC filings: is this a business to hold for years at this price?',"Giudizio di lungo periodo dai bilanci depositati alla SEC: è un'azienda da buy e hold a questo prezzo?")}">${L('Long-term hold','Lungo periodo')}</span><span class="v vnone">&hellip;</span><span class="t"></span></div>
-    <nav class="secnav" id="secnav"><a href="#overview">${L('Overview','Panoramica')}</a><a href="#price">${L('Price','Prezzo')}</a><a href="#factors">${L('Factors','Fattori')}</a><a href="#business">${'Business'}</a><a href="#filings">${L('Official filings','Comunicati ufficiali')}</a><a href="#news">${L('News','Notizie')}</a><a href="#portfolios">${L('Portfolios','Portafogli')}</a>
+    <nav class="secnav" id="secnav"><a href="#overview">${L('Overview','Panoramica')}</a><a href="#price">${L('Price','Prezzo')}</a><a href="#factors">${L('Factors','Fattori')}</a><a href="#business">${'Business'}</a><a href="#filings">${L('Official filings','Comunicati ufficiali')}</a><a href="#news">${L('News','Notizie')}</a><a href="#portfolios">${L('Portfolios','Portafogli')}</a><a href="#compare">${L('Compare','Confronta')}</a>
       <span class="ncur" id="ncur"><b>${d.ticker}</b><span class="nm">${esc(d.name||'')}</span><span class="np">${d.price?"$"+d.price.toFixed(2):""}</span><span class="nd" id="nd1"></span></span></nav>
 
     <section class="sx" id="overview"><div class="tiles">
@@ -593,13 +612,16 @@ Promise.all([fetch('ranking.json?v='+Date.now()).then(r=>r.json()),
       <div class="card boxed">${pfPanel(d.ticker)}</div>
     </section>
 
-    <section class="sx" id="analysis" hidden></section>`;
+    <section class="sx" id="analysis" hidden></section>
+
+    <section class="sx" id="compare"></section>`;
   document.title=`${d.ticker} — STOCK ARENA`;
   watchSections();
   loadChart(d.ticker);
   loadCriteria(d.ticker);
   loadReleases(d.ticker); loadNews(d.ticker);
   loadAnalysis(d.ticker);
+  initCompare(d, j.stocks);
 });
 
 // ── ANALISI SCRITTA (28/12, analysis/<TICKER>.json) ───────────────────────────────────────────────────────────
@@ -622,6 +644,14 @@ function loadAnalysis(tk){
       return `<table class="an-tb${t.head.some((h, j) => isT(j)) ? ' tx' : ''}"><tr>${(t.head || []).map((h, j) => `<th class="${isT(j) ? 't' : ''}">${T(h)}</th>`).join('')}</tr>`
         + t.rows.map(r => `<tr>${r.map((c, j) => `<td class="${j ? cls(c, j) : ''}">${T(c)}</td>`).join('')}</tr>`).join('') + '</table>';
     };
+    // valutazione di Claude: voto (somma di 5 criteri da 0, 0,5 o 1) + verdetti dati nei portafogli CLAUDE
+    const CRK = {stats: L('Statistics', 'Statistica'), event: L('Event risk', 'Rischio evento'), value: L('Price vs value', 'Prezzo e valore'),
+      trend: L('Trend and levels', 'Tendenza e livelli'), quality: L('Business quality', 'Qualità azienda')};
+    const num = v => IT ? String(v).replace('.', ',') : String(v);
+    const clHtml = c => !c ? '' : `<div class="an-cl"><span class="eyebrow" title="${esc(L('Score from 0 to 5: five criteria, the same for every analysis, each worth 0, 0.5 or 1', 'Voto da 0 a 5: cinque criteri, uguali per tutte le schede, da 0, 0,5 o 1 ciascuno'))}">${L("Claude's evaluation", 'Valutazione di Claude')}</span>
+      <div class="top"><span class="sc">${num(c.score)}<small> / 5</small></span><span class="why">${T(c)}</span></div>
+      ${c.crit ? `<div class="an-crit">${c.crit.map(x => `<div><span class="k"><span class="dot" style="background:${x.v >= 1 ? 'var(--pos)' : x.v > 0 ? 'var(--warn)' : 'var(--neg)'}"></span>${CRK[x.k] || x.k} ${num(x.v)}</span>${T(x)}</div>`).join('')}</div>` : ''}
+      ${(c.verdicts || []).length ? `<div class="an-vd"><span class="eyebrow">${L('In the CLAUDE portfolios', 'Nei portafogli CLAUDE')}</span>${c.verdicts.map(v => `<div>${fdt(v.date)} &middot; ${esc(v.portfolio)} &middot; <b class="${v.verdict === 'COMPRA' ? 'buy' : v.verdict === 'SCARTA' ? 'skip' : 'wait'}">${IT ? v.verdict : ({COMPRA: 'BUY', SCARTA: 'SKIP', ATTENDI: 'WAIT'}[v.verdict] || v.verdict)}</b>: ${T(v)}</div>`).join('')}</div>` : ''}</div>`;
     const blocks = (a.blocks || []).map((b, i) => `<div class="card boxed an-b">
         <div class="hd2"><span class="no">${String(i + 1).padStart(2, '0')}</span><h3>${T(b.name)}</h3></div><div class="q">${T(b.q)}</div>
         ${b.a ? `<p style="margin:0;line-height:1.5">${T(b.a)}</p>` : ''}${b.pts ? `<ul>${li(b.pts)}</ul>` : ''}${tab(b.table)}</div>`).join('');
@@ -632,6 +662,7 @@ function loadAnalysis(tk){
         <div class="an-pc"><div class="an-pro"><span class="eyebrow">${L('For', 'A favore')}</span><ul>${li(s.for)}</ul></div>
           <div class="an-con"><span class="eyebrow">${L('Against', 'Contro')}</span><ul>${li(s.against)}</ul></div></div>
         <div class="an-kv">${s.event ? `<div><span class="eyebrow">${L('Key event', 'Evento chiave')}</span>${T(s.event)}</div>` : ''}${s.entry ? `<div><span class="eyebrow">${L('Entry and exit', 'Ingresso e uscita')}</span>${T(s.entry)}</div>` : ''}</div>
+        ${clHtml(s.claude)}
         ${(s.warnings || []).map(w => `<div class="an-warn">&#9888; ${T(w)}</div>`).join('')}</div>
       <div class="an-grid">${blocks}</div>`;
     el.hidden = false;
@@ -1166,6 +1197,172 @@ function selMove(i,evt){
     <br><span class="d">${d[i0]} &rarr; ${d[i1]} · ${i1-i0} ${L('sessions','sedute')}</span>`);
 }
 document.addEventListener('mouseup',()=>{ if(SEL.dragging){ SEL.dragging=false; if(SEL.a===SEL.b){ SEL={a:null,b:null,dragging:false}; drawChart(); } } });
+
+// ── CONFRONTA (30/12) ──────────────────────────────────────────────────────────────────────────────────────────
+// Un secondo titolo (o un ETF) scelto dall'utente: rendimento dei due dallo stesso giorno, rendimenti per periodo,
+// correlazione, e una tabella affiancata con fattori, multipli, business check, rischio e voto di Claude.
+// Proposti di default: il titolo piu' grande dello stesso settore, l'ETF del settore e lo S&P 500. ?vs=TICKER nell'indirizzo.
+let CMP={per:6};
+const cnum=(v,d)=>{ const s=d==null?String(v):(+v).toFixed(d); return IT?s.replace('.',','):s; };
+const cmpGet=u=>fetch(u+'?v='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null);
+const cmpLoad=tk=>Promise.all([cmpGet(`prices/${tk}.json`),cmpGet(`criteria/${tk}.json`),cmpGet(`analysis/${tk}.json`)]);
+function initCompare(d, list){
+  CMP.a=d; CMP.list=list;
+  CMP.peers=list.filter(x=>x.sector===d.sector&&x.ticker!==d.ticker).sort((x,y)=>(y.marketCap||0)-(x.marketCap||0)).slice(0,4).map(x=>x.ticker);
+  Promise.all([cmpGet('prices/_dates.json'), cmpLoad(d.ticker)]).then(([dates,[p,c,a]])=>{
+    if(!dates||!p) return;
+    Object.assign(CMP,{dates,pa:p,ca:c,aa:a});
+    const q=(params.get('vs')||'').toUpperCase();
+    cmpSet(q&&q!==d.ticker?q:(CMP.peers[0]||p.etf||'SPY'), true);
+  });
+}
+function cmpFind(q){
+  q=(q||'').trim(); if(!q) return null;
+  const u=q.toUpperCase().replace('.','-'), nz=t=>(t||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim(), lo=nz(q);
+  if(ETF_PAGES.has(u)) return u;
+  const hit=CMP.list.find(x=>x.ticker===u)||(lo&&(CMP.list.find(x=>nz(x.name).startsWith(lo))||CMP.list.find(x=>nz(x.name).includes(lo))));
+  return hit?hit.ticker:null;
+}
+function cmpSet(q, first){
+  const tk=cmpFind(q), miss=document.getElementById('cmpmiss');
+  if(!tk||tk===CMP.a.ticker){ if(miss) miss.textContent=tk?L('That is this stock','È questo stesso titolo'):L('Not found among the S&P 500 stocks and ETFs','Non trovato fra i titoli S&P 500 e gli ETF'); return false; }
+  cmpLoad(tk).then(([p,c,a])=>{
+    if(!p){ if(miss) miss.textContent=L(`No price history for ${tk}`,`Nessuno storico dei prezzi per ${tk}`); if(first) cmpRender(); return; }
+    Object.assign(CMP,{bt:tk,b:CMP.list.find(x=>x.ticker===tk)||null,pb:p,cb:c,ab:a});
+    if(!first){ const u=new URL(location.href); u.searchParams.set('vs',tk); history.replaceState(null,'',u); }
+    cmpRender();
+  });
+  return false;
+}
+function cmpPer(m){ CMP.per=m; cmpRender(); }
+// serie allineate sull'asse delle date comune (close[k] = dates[i0+k])
+function cmpSeries(n){
+  const A=CMP.pa, B=CMP.pb, endA=A.i0+A.close.length-1, endB=B.i0+B.close.length-1, end=Math.min(endA,endB);
+  const st=Math.max(A.i0,B.i0,end-n+1), idx=[];
+  for(let i=st;i<=end;i++) idx.push(i);
+  return {dates:idx.map(i=>CMP.dates[i]), a:idx.map(i=>A.close[i-A.i0]??null), b:idx.map(i=>B.close[i-B.i0]??null)};
+}
+function cmpRet(n){ const s=cmpSeries(n+1); if(s.a.length<n+1) return [null,null];
+  const r=x=>x[0]&&x[x.length-1]!=null?x[x.length-1]/x[0]-1:null; return [r(s.a),r(s.b)]; }
+function cmpChart(){
+  const T={a:tok('--c-price'), b:tok('--c-sec'), grid:tok('--c-grid'), muted:tok('--muted'), text:tok('--text'), surf:tok('--surface'), pos:tok('--pos'), neg:tok('--neg'), font:tok('--f-body')};
+  const el=document.getElementById('cmpchart'); if(!el) return;
+  const s=cmpSeries(Math.round(CMP.per*21)+1), n=s.dates.length;
+  if(n<3){ el.innerHTML=`<div class="chempty">${L('Not enough common history.','Storico comune insufficiente.')}</div>`; return; }
+  const ba=s.a.find(v=>v!=null), bb=s.b.find(v=>v!=null);
+  const ra=s.a.map(v=>v==null?null:(v/ba-1)*100), rb=s.b.map(v=>v==null?null:(v/bb-1)*100);
+  CMP.view={dates:s.dates, ra, rb};
+  const W=Math.max(320,el.clientWidth||860), H=300, padL=48, padR=96, padT=14, padB=24;
+  const all=[0,...ra,...rb].filter(v=>v!=null), mn=Math.min(...all), mx=Math.max(...all), pd=(mx-mn)*.08||1, lo=mn-pd, hi=mx+pd;
+  const x=i=>padL+(W-padL-padR)*i/(n-1), y=v=>H-padB-(H-padT-padB)*(v-lo)/(hi-lo);
+  const txt=(xx,yy,t,an,ex)=>`<text x="${xx}" y="${yy}" fill="${T.muted}" font-size="11.5" text-anchor="${an||'start'}" ${ex||''}>${t}</text>`;
+  const pth=(sv,c,w)=>{ let d='',pen=false; sv.forEach((v,i)=>{ if(v==null){pen=false;return;} d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)+' '; pen=true; });
+    return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`; };
+  let grid='';
+  for(let g=0;g<=4;g++){ const v=lo+(hi-lo)*g/4, yy=y(v);
+    grid+=`<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W-padR}" y2="${yy.toFixed(1)}" stroke="${T.grid}"/>`+txt(padL-8,(yy+4).toFixed(1),(v>0?'+':'')+v.toFixed(0)+'%','end'); }
+  const zero=`<line x1="${padL}" y1="${y(0).toFixed(1)}" x2="${W-padR}" y2="${y(0).toFixed(1)}" stroke="${T.muted}" stroke-width="1" stroke-dasharray="3 3"/>`;
+  const lab=[0,Math.floor(n/2),n-1].map(i=>txt(x(i).toFixed(1),H-6,s.dates[i],i===0?'start':i===n-1?'end':'middle')).join('');
+  // etichette dirette alla fine delle linee, spostate se si sovrappongono
+  const la=ra[n-1], lb=rb[n-1]; let ya=y(la??0), yb=y(lb??0);
+  if(Math.abs(ya-yb)<15){ const m=(ya+yb)/2, up=ya<=yb; ya=m+(up?-8:8); yb=m+(up?8:-8); }
+  const fmt=v=>v==null?'-':(v>=0?'+':'')+cnum(v,1)+'%';
+  const endl=(t,v,yy,c)=>`<text x="${W-padR+8}" y="${(yy+4).toFixed(1)}" font-size="12.5" font-weight="700" fill="${c}">${t} <tspan fill="${T.text}" font-weight="600">${fmt(v)}</tspan></text>`;
+  const bw=(W-padL-padR)/(n-1);
+  const hover=s.dates.map((d,i)=>`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${padT}" width="${bw.toFixed(1)}" height="${H-padT-padB}" fill="transparent" onmousemove="cmpTip(evt,${i})" onmouseleave="cmpTip(null)"/>`).join('');
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" font-family="${T.font}">${grid}${zero}${pth(rb,T.b,2)}${pth(ra,T.a,2.4)}
+    <line id="cmpx" x1="0" y1="${padT}" x2="0" y2="${H-padB}" stroke="${T.muted}" stroke-width="1" visibility="hidden"/>
+    ${endl(CMP.bt,lb,yb,T.b)}${endl(CMP.a.ticker,la,ya,T.a)}${lab}${hover}</svg>`;
+  CMP.x=x;
+}
+function cmpTip(evt,i){
+  const ln=document.getElementById('cmpx');
+  if(!evt){ hideTip(); if(ln) ln.setAttribute('visibility','hidden'); return; }
+  const v=CMP.view, a=v.ra[i], b=v.rb[i], f=x=>x==null?'-':(x>=0?'+':'')+cnum(x,1)+'%';
+  if(ln){ const xx=CMP.x(i).toFixed(1); ln.setAttribute('x1',xx); ln.setAttribute('x2',xx); ln.setAttribute('visibility','visible'); }
+  const gap=a!=null&&b!=null?((1+a/100)/(1+b/100)-1)*100:null;
+  showTip(evt, `<b>${CMP.a.ticker}</b> ${f(a)}<br><b>${CMP.bt}</b> ${f(b)}<br>${L('gap','scarto')} ${f(gap)}<br><span class="d">${v.dates[i]}</span>`);
+}
+// statistiche sul periodo scelto: correlazione dei rendimenti giornalieri, beta di A su B, volatilita' annua, calo massimo
+function cmpRisk(){
+  const s=cmpSeries(Math.round(CMP.per*21)+1), ra=[], rb=[];
+  for(let i=1;i<s.a.length;i++) if(s.a[i]!=null&&s.a[i-1]!=null&&s.b[i]!=null&&s.b[i-1]!=null){ ra.push(s.a[i]/s.a[i-1]-1); rb.push(s.b[i]/s.b[i-1]-1); }
+  if(ra.length<10) return null;
+  const m=x=>x.reduce((p,q)=>p+q,0)/x.length, ma=m(ra), mb=m(rb);
+  let cv=0,va=0,vb=0; ra.forEach((v,i)=>{ cv+=(v-ma)*(rb[i]-mb); va+=(v-ma)**2; vb+=(rb[i]-mb)**2; });
+  const dd=x=>{ let pk=-Infinity,w=0; x.forEach(v=>{ if(v==null) return; pk=Math.max(pk,v); w=Math.min(w,v/pk-1); }); return w; };
+  return {corr:cv/Math.sqrt(va*vb), beta:cv/vb, vola:Math.sqrt(va/(ra.length-1)*252), volb:Math.sqrt(vb/(rb.length-1)*252), dda:dd(s.a), ddb:dd(s.b)};
+}
+function cmpRender(){
+  const el=document.getElementById('compare'); if(!el) return;
+  const A=CMP.a, Bt=CMP.bt, B=CMP.b, pf=v=>v==null?'-':(v>=0?'+':'')+cnum(v*100,1)+'%';
+  const sugg=[...CMP.peers, CMP.pa.etf, 'SPY'].filter((t,i,a)=>t&&a.indexOf(t)===i);
+  const chips=sugg.map(t=>`<span class="chip ${t===Bt?'on':''}" onclick="cmpSet('${t}')" title="${esc(t===CMP.pa.etf?L('Sector ETF','ETF del settore'):t==='SPY'?'S&P 500':(CMP.list.find(x=>x.ticker===t)||{}).name||'')}">${t}</span>`).join('');
+  const opts=CMP.list.map(x=>`<option value="${x.ticker}">${esc(x.name||'')}</option>`).join('')+[...ETF_PAGES].map(t=>`<option value="${t}">ETF</option>`).join('');
+  const per=PERIODS.filter(p=>p[0]>=1).map(([m,l])=>`<span class="${m===CMP.per?'on':''}" onclick="cmpPer(${m})">${l}</span>`).join('');
+  if(!Bt){ el.innerHTML=''; return; }
+  // rendimenti per periodo
+  const PR0=PERIODS.filter(p=>p[0]>=1), R0=PR0.map(([m])=>cmpRet(Math.round(m*21))), keep=R0.map(r=>r[0]!=null||r[1]!=null);
+  const PR=PR0.filter((_,i)=>keep[i]), rets=R0.filter((_,i)=>keep[i]);
+  const rrow=(lab,k,c)=>`<tr><td class="l"><span class="sw" style="background:${c}"></span>${lab}</td>${rets.map(r=>`<td class="${r[k]==null?'':r[k]>=0?'pos':'neg'}">${pf(r[k])}</td>`).join('')}</tr>`;
+  const drow=`<tr><td class="l">${L(`${A.ticker} minus ${Bt}`,`${A.ticker} meno ${Bt}`)}</td>${rets.map(r=>{ const d=r[0]!=null&&r[1]!=null?r[0]-r[1]:null; return `<td class="df ${d==null?'':d>=0?'pos':'neg'}">${d==null?'-':(d>=0?'+':'')+cnum(d*100,1)+L(' pts',' punti')}</td>`; }).join('')}</tr>`;
+  const rk=cmpRisk(), PL=PR0.find(p=>p[0]===CMP.per)[1];
+  const risk=rk?`<div class="cmprisk"><span title="${esc(L('Correlation of daily returns over the period: 1 = they move together, 0 = unrelated','Correlazione dei rendimenti giornalieri nel periodo: 1 = si muovono insieme, 0 = indipendenti'))}">${L('Correlation','Correlazione')} <b>${cnum(rk.corr,2)}</b></span>
+    <span title="${esc(L(`How much ${A.ticker} moves, on average, when ${Bt} moves 1%`,`Quanto si muove in media ${A.ticker} quando ${Bt} si muove dell'1%`))}">Beta ${A.ticker}/${Bt} <b>${cnum(rk.beta,2)}</b></span>
+    <span>${L('Yearly volatility','Volatilità annua')} <b>${(rk.vola*100).toFixed(0)}%</b> / <b>${(rk.volb*100).toFixed(0)}%</b></span>
+    <span>${L('Max drawdown','Calo massimo')} <b>${(rk.dda*100).toFixed(0)}%</b> / <b>${(rk.ddb*100).toFixed(0)}%</b></span><span class="mu">${L('over','su')} ${PL}</span></div>`:'';
+  // tabella affiancata: il migliore dei due in verde quando la direzione e' chiara
+  const ca=CMP.ca||{}, cb=CMP.cb||{}, sa=(CMP.aa&&CMP.aa.summary&&CMP.aa.summary.claude)||null, sb=(CMP.ab&&CMP.ab.summary&&CMP.ab.summary.claude)||null;
+  const n0=v=>v==null||!isFinite(v)?null:v, f1=v=>v==null?'-':cnum(v,1), fp=v=>v==null?'-':cnum(v*100,0)+'%';
+  const lab=(m,k)=>m&&m[k]?`<span class="${m[k][1]}" title="${esc(m[k][2])}">${m[k][0]}</span>`:'-';
+  const R=[
+    ['h',L('Ranking','Classifica')],
+    [L('Score','Punteggio'), x=>x&&x.score, 1, (v,x)=>x&&x.score!=null?`${x.score} <span class="mu">#${x.rank}</span>`:'-'],
+    ...STATS.map(([k,l])=>[l,x=>x&&x[k],1,null]),
+    ['Smart money',x=>x&&x.smartmoney,1,null],
+    ['h',L('Valuation','Valutazione')],
+    [L('Market cap','Capitalizzazione'),x=>x&&x.marketCap,0,v=>money(v)],
+    ['P/E',x=>x&&x.trailingPE>0?x.trailingPE:null,-1,v=>f1(v)],
+    ['P/B',x=>x&&x.priceToBook>0?x.priceToBook:null,-1,v=>f1(v)],
+    ['P/S',x=>x&&x.priceToSalesTrailing12Months,-1,v=>f1(v)],
+    [L('Analyst target','Target degli analisti'),x=>x&&x.upside_raw,1,v=>pf(v)],
+    [L('Price vs our fair value','Prezzo vs fair value'),(x,c)=>c&&c.price&&c.price.diff,-1,(v,x,c)=>v==null?lab(P_LAB,c&&c.price&&c.price.v):`${lab(P_LAB,c.price.v)} <span class="mu">${pf(v)}</span>`],
+    ['h','Business'],
+    [L('Long-term verdict','Giudizio di lungo periodo'),(x,c)=>null,0,(v,x,c)=>lab(V_LAB,c&&c.verdict)],
+    [L('Quality checks','Controlli di qualità'),(x,c)=>c&&c.quality&&c.quality.measured?c.quality.pass/c.quality.measured:null,1,(v,x,c)=>c&&c.quality?`${lab(Q_LAB,c.quality.v)} <span class="mu">${c.quality.pass}/${c.quality.measured}</span>`:'-'],
+    ['ROE',x=>x&&x.returnOnEquity,1,v=>fp(v)],
+    [L('Profit margin','Margine di profitto'),x=>x&&x.profitMargins,1,v=>fp(v)],
+    [L('Debt / equity','Debito / patrimonio'),x=>x&&x.debtToEquity>0?x.debtToEquity:null,-1,v=>f1(v)],
+    ['h',L('Calendar','Calendario')],
+    [L('Next results','Prossimi risultati'),x=>null,0,(v,x)=>x&&x.next_earnings?fdS(x.next_earnings):'-'],
+    ['h','Claude'],
+    [L("Claude's evaluation",'Valutazione di Claude'),(x,c,s)=>s&&s.score,1,(v,x,c,s,t)=>s?`<a href="stock.html?t=${t}#analysis">${cnum(s.score)} / 5</a>`:'-']
+  ];
+  const rows=R.map(r=>{
+    if(r[0]==='h') return `<tr class="cmph"><td colspan="3">${r[1]}</td></tr>`;
+    const [l,get,dir,fm]=r, va=n0(get(A,ca,sa)), vb=n0(get(B,cb,sb));
+    const ga=dir&&va!=null&&vb!=null&&va!==vb&&(dir>0?va>vb:va<vb), gb=dir&&va!=null&&vb!=null&&va!==vb&&!ga;
+    const cell=(v,x,c,s,t,g)=>`<td class="${g?'cbest':''}">${fm?fm(v,x,c,s,t):(v==null?'-':v)}</td>`;
+    return `<tr><td class="l">${l}</td>${cell(va,A,ca,sa,A.ticker,ga)}${cell(vb,B,cb,sb,Bt,gb)}</tr>`;
+  }).join('');
+  const nameB=B?B.name:(Bt===CMP.pa.etf?L('sector ETF','ETF del settore'):Bt==='SPY'?'S&P 500':'ETF');
+  el.innerHTML=`<div class="sxh"><h2>${L('Compare','Confronta')}</h2><span class="sub">${L('Pick a stock or an ETF to set against','Scegli un titolo o un ETF da mettere a confronto con')} ${A.ticker}</span></div>
+    <div class="card boxed">
+      <div class="cmpbar"><form onsubmit="return cmpSet(this.q.value)"><input name="q" list="cmplist" autocomplete="off" spellcheck="false" placeholder="${L('Ticker or company','Ticker o azienda')}"
+        aria-label="${L('Stock to compare','Titolo da confrontare')}" onchange="cmpSet(this.value)"><datalist id="cmplist">${opts}</datalist></form>
+        <div class="cmpchips">${chips}</div><span class="miss" id="cmpmiss"></span></div>
+      <div class="ctl"><div class="seg">${per}</div><div class="tg"><span class="chip"><span class="sw" style="background:var(--c-price)"></span>${A.ticker}</span><span class="chip"><span class="sw" style="background:var(--c-sec)"></span>${Bt} <span class="mu">${esc(nameB||'')}</span></span></div></div>
+      <div id="cmpchart"></div>
+      <div class="kg" style="margin-top:12px"><table class="trt"><tr><th class="l">${L('Return','Rendimento')}</th>${PR.map(p=>`<th>${p[1]}</th>`).join('')}</tr>
+        ${rrow(A.ticker,0,'var(--c-price)')}${rrow(Bt,1,'var(--c-sec)')}${drow}</table></div>
+      ${risk}
+    </div>
+    ${!B?`<div class="card boxed mu" style="margin-top:14px">${L(`${Bt} is an ETF: factors, multiples and business checks exist only for the S&P 500 stocks.`,`${Bt} è un ETF: fattori, multipli e controlli sull'azienda ci sono solo per i titoli dell'S&P 500.`)}</div>`:`<div class="card boxed" style="margin-top:14px"><table class="trt cmpt"><tr><th class="l"></th><th>${A.ticker}</th><th><a href="stock.html?t=${Bt}">${Bt}</a></th></tr>${rows}</table>
+      <div class="mu" style="margin-top:10px;font-size:12.5px">${L('In green the better of the two where a direction is clear (lower multiples, debt and price vs fair value; higher factors, target, margins and quality).','In verde il migliore dei due dove la direzione è chiara (multipli, debito e prezzo sul fair value più bassi; fattori, target, margini e qualità più alti).')}</div></div>`}`;
+  cmpChart();
+}
+addEventListener('resize', ()=>{ clearTimeout(CMP._t); CMP._t=setTimeout(()=>{ if(CMP.pb) cmpChart(); },150); });
+addEventListener('themechange', ()=>{ if(CMP.pb) cmpChart(); });
 
 function drawChart(){
   renderTrend();

@@ -832,24 +832,23 @@ PORTFOLIOS = [
         "event_driven": True,
     },
     {
-        # ETORO (etoro_plan_portfolio, 26/12, il piano dell'utente per il conto eToro): due conti da $1.000 che seguono
-        # MOMENTUM PULLBACK CLAUDE (i 3 migliori per giro, 1/6 del conto ciascuno) e SECTOR REBOUND CLAUDE (max 3 posizioni,
-        # 1/3 del conto ciascuna), niente ribilanciamenti, $1 per ordine. Conto proprio (own_account), dal 4/1/2027.
-        "id": "etoroplan", "name": "ETORO — The Real-Account Plan on Two Claude Portfolios",
+        # ETORO (etoro_plan_portfolio; piano rifatto il 30/12 con l'utente): il conto vero su eToro, EUR 1.000. Si monitorano
+        # cinque portafogli e i titoli si scelgono di volta in volta con le schede di analisi: il portafoglio e' il registro
+        # delle scelte (data/etoro_picks.json). Conto proprio (own_account), dal 4/1/2027.
+        "id": "etoroplan", "name": "ETORO — The Real Account: Five Portfolios Watched, Stocks Picked with the Analyses",
         "benchmark": "SPY",
         "desc": {
-            "philosophy": "<b>The plan for a small real account on eToro</b>: $2,000 split into two accounts of $1,000 that follow "
-                "MOMENTUM PULLBACK CLAUDE (dips in a trend, every month) and SECTOR REBOUND CLAUDE (stocks of a sector sold too "
-                "hard, only when a sector is oversold). Few names and no resizing, to keep the commissions low: it is what a "
-                "small account can actually do with the signals of the two portfolios, costs included.",
-            "entry": "<b>MOMENTUM PULLBACK</b>: at each monthly rebalance the <b>3 best</b> names Claude rated BUY, in the order of "
-                "the portfolio (value + quality), each worth <b>1/6</b> of its account (positions last 2 months and overlap). "
-                "<b>SECTOR REBOUND</b>: every new name of SECTOR REBOUND CLAUDE in the order of the portfolio (upside), while "
-                "fewer than <b>3</b> are open, each worth <b>1/3</b> of its account; a signal with 3 open is skipped. A name held by "
-                "one account is not bought by the other. Bought at the open, <b>$1 per order</b>, no resizing. Starts on "
-                "<b>4 January 2027</b>.",
-            "exit": "Sold at the open when the followed portfolio sells it (MOMENTUM PULLBACK CLAUDE after 2 months or on a SKIP of "
-                "Claude, SECTOR REBOUND CLAUDE when the sector recovers or after 21 sessions).",
+            "philosophy": "<b>The real account on eToro</b>, started with <b>EUR 1,000</b>. No fixed rule: the candidates of "
+                "five portfolios are watched &mdash; MOMENTUM PULLBACK (dips in a trend), SECTOR REBOUND UPSIDE (stocks of a "
+                "sector sold too hard), QUALITY (the most solid businesses), SMART POST EARNING (smart money right after the "
+                "results) and STRONG MOMENTUM (fast growers in a strong trend) &mdash; and each stock is chosen case by case "
+                "with its <b>analysis</b> (numbers, technical levels, the statistics of its events, news, macro). The plan is "
+                "dynamic: it changes as the analyses and the results teach something.",
+            "entry": "A stock is bought when its analysis makes the case: which stock, how much and when are decided each "
+                "time, among the candidates of the five portfolios. Bought at the open, <b>$1 per order</b>, fractions of a "
+                "share allowed. Starts on <b>4 January 2027</b>.",
+            "exit": "Decided with the analysis of each stock: the exit it sets (a date such as the day before the results, "
+                "a price level, or the exit of the portfolio it came from), reviewed when the facts change.",
         },
         "start": "2027-01-04",
         "account_frac": 1.0,
@@ -998,6 +997,15 @@ def _rules() -> dict:
                                  f"goes from 0 to {pe.SMART_APPEAR}+ (new buyback, insider buy, admitted politician) and the "
                                  "8-K has no negative aspect; bought at the next open",
                           "exit": f"sold at the next open after the score stays below {pe.SMART_HOLD} for 2 sessions"}
+    from src.portfolio import sector_rebound_portfolio as srp, etf_rebound_portfolio as erp
+    out["sectorrebound"] = {"filters": [f"sector ETF RSI14 < {erp.RSI_IN} or {abs(erp.Z_IN):g} st.dev. below its 20-day average "
+                                        f"(near: RSI14 < {srp.NEAR_RSI} or z < {srp.NEAR_Z:g})"],
+                            "order": f"sectors closest to oversold first (lowest RSI14); inside each sector UPSIDE, highest "
+                                     f"first (the top {srp.CAND_PER_SECTOR} shown)",
+                            "buy": f"the top {srp.PER_SECTOR} of an oversold sector at the next open (at most {srp.MAX_POS} "
+                                   "positions, most oversold sectors first)",
+                            "exit": f"the {srp.PER_SECTOR} names are sold together at the next open when the ETF RSI14 is "
+                                    f"back above {erp.RSI_OUT} or after {erp.MAX_HOLD} sessions"}
     out["longterm_all"] = {"filters": ["BUSINESS CHECK verdict: GOOD BUSINESS, FAIR PRICE"],
                            "order": "discount to the estimated value, cheapest first",
                            "buy": "every name that passes, at the start and at the first session of each month",

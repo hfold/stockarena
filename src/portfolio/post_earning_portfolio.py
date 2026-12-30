@@ -122,7 +122,7 @@ def _earn_candidates(days):
         else:
             sel = [(min(x for x in ds if d < x <= hi), tk) for tk, ds in allds.items() if any(d < x <= hi for x in ds)]
         sel.sort()
-        out[d] = candidates(d, [tk for _, tk in sel], 0, groups={tk: nd for nd, tk in sel}, limit=500)
+        out[d] = dict(candidates(d, [tk for _, tk in sel], 0, groups={tk: nd for nd, tk in sel}, limit=500), event=True)
     return out
 
 

@@ -294,7 +294,11 @@ def _run(dry: bool, local: bool, probs: list):
                 book.pop(tk)
     # 2. piano: cosa comprare e cosa vendere per portafoglio
     plan = []
-    for pid in cfg["portfolios"]:
+    # 30/12: un portafoglio tolto da etoro_config.json con posizioni ancora nel registro -> si chiudono tutte (il conto
+    # demo segue solo i portafogli della configurazione; prima restavano aperte senza nessuno che le vendesse)
+    for pid in sorted(p for p in led if p not in cfg["portfolios"] and led[p]):
+        tg[pid] = set()
+    for pid in list(cfg["portfolios"]) + sorted(p for p in led if p not in cfg["portfolios"] and led[p]):
         book = led.setdefault(pid, {})
         for tk in sorted(set(book) - tg[pid]):
             plan.append(("close", pid, tk))

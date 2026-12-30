@@ -1,43 +1,43 @@
-"""Piano ETORO (etoro_plan_portfolio, 26/12): i 3 migliori di MOMENTUM PULLBACK da 1/6, SECTOR REBOUND max 3 da 1/3,
-$1 per ordine, niente acquisti in ritardo alla partenza."""
+"""Piano ETORO (30/12/2026): il conto e' il registro delle scelte (data/etoro_picks.json): acquisto e vendita
+all'apertura delle date indicate, valutazione alla chiusura, $1 per ordine."""
 import unittest
+
+import pandas as pd
 
 from src.portfolio import etoro_plan_portfolio as EP
 
 
-def _h(d, tks, px=10.0, bp=None):
-    return {"date": d, "bench": 100.0, "bench_ticker": "SPY",
-            "holdings": [{"ticker": t, "price": px, "buy_price": (bp or {}).get(t, px)} for t in tks]}
-
-
 class TestEtoroPlan(unittest.TestCase):
     def setUp(self):
-        days = ["2027-01-01", "2027-01-04", "2027-01-05", "2027-01-06"]
-        mp_bought = ["A", "B", "C", "D"]
-        self.mp = {"rounds": [{"signal": "2026-12-31", "entry": "2027-01-04", "candidates": mp_bought + ["E"], "bought": mp_bought}],
-                   "history": [_h(days[0], ["Z"]), _h(days[1], ["Z"] + mp_bought), _h(days[2], ["Z"] + mp_bought),
-                               _h(days[3], ["Z", "A", "B", "C"])]}
-        sr = ["P", "Q", "R", "S"]
-        self.sr = {"rounds": [{"signal": "2027-01-01", "entry": "2027-01-05", "bought": sr}],
-                   "history": [_h(days[0], ["OLD"]), _h(days[1], ["OLD"]), _h(days[2], ["OLD"] + sr), _h(days[3], ["OLD"] + sr)]}
-        self.vq = {"2026-12-31": {"A": 150, "B": 120, "C": 190, "D": 180}}
+        idx = pd.to_datetime(["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07"])
+        self.cache = pd.DataFrame({"AAA": [10.0, 11.0, 12.0, 12.0], "BBB": [20.0, 20.0, 18.0, 18.0],
+                                   "SPY": [100.0, 101.0, 102.0, 103.0]}, index=idx)
+        self.opens = {("AAA", "2027-01-04"): 10.0, ("AAA", "2027-01-06"): 12.0, ("BBB", "2027-01-05"): 20.0}
 
-    def test_rules(self):
-        st = EP.simulate({"mp": self.mp, "sr": self.sr}, lambda t, d: None, start="2027-01-04", vq=self.vq)
-        pos = st["positions"]
-        # MOMENTUM PULLBACK: i 3 migliori per value+qualita' (C, D, A), non B; Z era gia' tenuto prima: non si compra
-        self.assertEqual(sorted(t for t in pos if pos[t]["via"] == ["MOMENTUM PULLBACK CLAUDE"]), ["A", "C"])   # D venduto il 6/1
-        self.assertNotIn("Z", pos)
-        # SECTOR REBOUND: al massimo 3 posizioni, nell'ordine del giro (P, Q, R; S saltato); OLD gia' aperto: non si compra
-        self.assertEqual(sorted(t for t in pos if pos[t]["via"] == ["SECTOR REBOUND CLAUDE"]), ["P", "Q", "R"])
-        rows = {r["date"]: r for r in st["account"]["rows"]}
-        first = {h["ticker"]: h for h in rows["2027-01-04"]["holdings"]}
-        self.assertAlmostEqual(first["C"]["shares"] * 10.0, 1000 / 6 - EP.FEE, places=6)     # 1/6 del conto, meno $1
-        p = {h["ticker"]: h for h in rows["2027-01-05"]["holdings"]}["P"]
-        self.assertAlmostEqual(p["shares"] * 10.0, 1000 / 3 - EP.FEE, places=6)                # 1/3 del conto, meno $1
-        # 3 + 3 acquisti e 1 vendita = 7 ordini da $1, prezzi fermi: il conto perde $7
-        self.assertAlmostEqual(rows["2027-01-06"]["equity"], EP.CAPITAL - 7 * EP.FEE, places=6)
-        self.assertEqual(pos["A"]["amount"], round((1000 - 2 * EP.FEE) / 6, 2))     # terzo acquisto: conto gia meno 2 commissioni
+    def _sim(self, trades, capital=1000):
+        return EP.simulate({"capital": capital, "trades": trades}, self.cache, lambda t, d: self.opens.get((t, d)))
+
+    def test_buy_hold_sell(self):
+        st = self._sim([{"ticker": "AAA", "source": "quality", "buy_date": "2027-01-04", "amount": 501, "sell_date": "2027-01-06"},
+                        {"ticker": "BBB", "source": "contrarian_aggr", "buy_date": "2027-01-05", "amount": 201}])
+        A = st["account"]
+        # AAA: 500 euro di azioni a 10 (50 azioni), vendute a 12 -> 600 - 1 di commissione; BBB: 10 azioni a 20, chiusura 18
+        self.assertAlmostEqual(A["rows"][-1]["cash"], 1000 - 501 + 599 - 201, places=6)
+        self.assertEqual(sorted(st["positions"]), ["BBB"])
+        self.assertEqual(st["positions"]["BBB"]["via"], ["MOMENTUM PULLBACK"])
+        self.assertAlmostEqual(A["rows"][-1]["equity"], 1000 - 501 + 599 - 201 + 10 * 18, places=6)
+        closed = [t for t in A["trades"] if t["out"]]
+        self.assertEqual(len(closed), 1)
+        self.assertAlmostEqual(closed[0]["pnl"], 50 * 2 - 2, places=6)
+
+    def test_amount_capped_by_cash(self):
+        st = self._sim([{"ticker": "AAA", "buy_date": "2027-01-04", "amount": 5000}], capital=1000)
+        self.assertAlmostEqual(st["positions"]["AAA"]["shares"], 999 / 10.0, places=6)
+
+    def test_empty_register(self):
+        st = self._sim([])
+        self.assertEqual(st["positions"], {})
+        self.assertEqual(st["history"][-1]["value"], 1000)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ import pandas as pd
 
 from src.paths import data
 from src.rank import price_cache
-from src.portfolio.perf import real_pct
+from src.portfolio.perf import real_pct, cand_hist
 from src.portfolio.sector_etf_portfolio import ETF_SECTOR, SECTOR_ETFS
 from src.portfolio.etf_rebound_portfolio import indicators, RSI_IN, Z_IN, RSI_OUT, MAX_HOLD
 
@@ -43,6 +43,10 @@ POSITION_EUR = 2000.0
 CAPITAL0 = 10000.0
 PER_SECTOR = 3
 MAX_POS = 15
+CAND_PER_SECTOR = 5     # CANDIDATI AD ENTRARE (29/12, pagina STOCKS ?pf=sectorrebound): per ogni settore i 5 titoli con
+                        # l'upside piu' alto, settori dal piu' vicino all'ipervenduto (RSI14 piu' basso). IN = i 3 che
+                        # si comprerebbero all'open di domani (settore gia' in ipervenduto e senza un giro aperto).
+NEAR_RSI, NEAR_Z = 40, -2.0   # "vicino" alla soglia: RSI14 < 40 o z < -2 (soglia vera: RSI14 < 30 o z < -2.5)
 
 
 def _sector_members(cache) -> dict:
@@ -86,15 +90,15 @@ def build_state(pick_col: str = "upside_p", allow=None, start: str = START) -> d
         r, zz = rsi[etf].iat[i], z[etf].iat[i]
         return (pd.notna(r) and r < RSI_IN) or (pd.notna(zz) and zz < Z_IN)
 
-    def pick(etf, i):
-        """i PER_SECTOR titoli del settore con pick_col piu' alto nel ranking piu' recente <= alla seduta i."""
+    def pick(etf, i, n=PER_SECTOR):
+        """gli n (PER_SECTOR) titoli del settore con pick_col piu' alto nel ranking piu' recente <= alla seduta i."""
         d = sedute[i].strftime("%Y-%m-%d")
         rd = [x for x in rank_dates if x <= d]
         if not rd:
             return []
         u = UP[rd[-1]]
         tks = [t for t in members.get(ETF_SECTOR[etf], []) if pd.notna(u.get(t)) and pd.notna(cache[t].iat[i])]
-        return sorted(tks, key=lambda t: -u[t])[:PER_SECTOR]
+        return sorted(tks, key=lambda t: -u[t])[:n]
 
     # prima passata: decisioni (giri per settore) -> so quali open servono
     def simulate(opens):
@@ -178,10 +182,32 @@ def build_state(pick_col: str = "upside_p", allow=None, start: str = START) -> d
         lambda tk, i: price_cache.open_price(ops, tk, sedute[i].strftime("%Y-%m-%d")))
 
     last = len(sedute) - 1
+    cand = {}
+    if pick_col == "upside_p" and allow is None:
+        def cands(i, open_eps):
+            d = sedute[i].strftime("%Y-%m-%d")
+            items, notes = [], {}
+            for etf in sorted(SECTOR_ETFS, key=lambda e: (rsi[e].iat[i] if pd.notna(rsi[e].iat[i]) else 999)):
+                sec, r, zz = ETF_SECTOR[etf], rsi[etf].iat[i], z[etf].iat[i]
+                sig = signal_in(etf, i)
+                near = (pd.notna(r) and r < NEAR_RSI) or (pd.notna(zz) and zz < NEAR_Z)
+                held = etf in open_eps
+                notes[sec] = {"etf": etf, "rsi": round(float(r), 1) if pd.notna(r) else None,
+                              "z": round(float(zz), 2) if pd.notna(zz) else None,
+                              "state": "held" if held else "oversold" if sig else "near" if near else ""}
+                for k, tk in enumerate(pick(etf, i, CAND_PER_SECTOR)):
+                    items.append({"t": tk, "zone": "in" if sig and not held and k < PER_SECTOR else "", "grp": sec})
+            return {"date": d, "entry": PER_SECTOR, "keep": None, "event": True, "items": items, "notes": notes}
+        for k, d in enumerate(date):
+            i = date_idx[d]
+            # settori con un giro aperto quel giorno (comprati e non ancora usciti): non danno un nuovo segnale
+            open_eps = {r["etf"] for r in rounds if r["entry"] <= d and (r["exit"] is None or r["exit"] > d)}
+            cand[d] = cands(i, open_eps)
     pos_out = {tk: {"shares": p["shares"], "buy_price": p["buy_price"], "buy_date": p["buy_date"], "via": p["via"],
                     "last_price": px(tk, last) or p["buy_price"]} for tk, p in positions.items()}
     return {"capital0": CAPITAL0, "cash": round(cash, 2), "positions": pos_out, "history": history,
             "_last_val": history[-1]["value"] if history else 0.0, "last_rebalance": None, "rounds": rounds,
+            "candidates": cand[date[-1]] if cand else None, "cand_hist": cand_hist(cand) if cand else None,
             "episodes": {e: {"since": sedute[ep["entry_i"]].strftime("%Y-%m-%d"), "tickers": ep["tickers"]}
                          for e, ep in episodes.items()}}
 

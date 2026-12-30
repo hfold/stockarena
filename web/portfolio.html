@@ -6,7 +6,7 @@
 <title>STOCK ARENA — Portfolios</title>
 <script src="theme.js?v=20261229a"></script>
 <script src="i18n.js?v=20261224a"></script>
-<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="theme.css?v=20261229a">
 <link rel="stylesheet" href="paper.css?v=20261218g">
 <style>
 /* PAGINA PORTAFOGLI nel tema PAPER (18/12): stessi dati e funzioni della versione a colori (portfolios.json, recap.json),
@@ -242,15 +242,16 @@ const kOf = id => RECAP && RECAP.per_portfolio ? RECAP.per_portfolio.find(x => x
 const stockLink = t => `stock.html?t=${encodeURIComponent(t)}`;
 const secLink = s => s ? `<a class="sec" href="regime.html?sector=${encodeURIComponent(s)}" onclick="event.stopPropagation()" title="${L('Open this sector in Regime','Apri questo settore in Regime')}">${esc(secName(s))}</a>` : '<span class="d">–</span>';
 // conto in dollari (21/12, come Darwinex Zero: $100.000)
-const usd = v => v == null ? '–' : (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString(IT ? 'it-IT' : 'en-US', {useGrouping: 'always'});
+let CUR_SYM = '$';   // 30/12: il conto ETORO e' in euro (i prezzi dei titoli restano in dollari)
+const usd = v => v == null ? '–' : (v < 0 ? '-' : '') + CUR_SYM + Math.round(Math.abs(v)).toLocaleString(IT ? 'it-IT' : 'en-US', {useGrouping: 'always'});
 const usdS = v => v == null ? '–' : (v >= 0 ? '+' : '') + usd(v);
 // la regola del conto, per i suggerimenti: meta' del capitale di norma, tutto per i mensili sempre diversificati (perf_live.frac)
 const fracOf = p => ((p && p.perf_live) || {}).frac || 0.5;
-const accRule = p => p && p.id === 'etoroplan' ? L('two accounts of $1,000 with fixed positions and $1 per order', 'due conti da $1.000 con posizioni fisse e $1 per ordine') : fracOf(p) >= 1 ? L('the whole account split among the open positions', 'tutto il conto diviso fra le posizioni aperte')
+const accRule = p => p && p.id === 'etoroplan' ? L('the real account: EUR 1,000, each stock and amount chosen with its analysis, $1 per order', 'il conto vero: 1.000 euro, titoli e importi scelti con le analisi, $1 per ordine') : fracOf(p) >= 1 ? L('the whole account split among the open positions', 'tutto il conto diviso fra le posizioni aperte')
   : L('half of the capital split among the open positions', 'metà del capitale divisa fra le posizioni aperte');
 const accTip = p => p && p.id === 'etoroplan'
-  ? L('Account of $2,000 in two accounts of $1,000: MOMENTUM PULLBACK CLAUDE buys the 3 best names of each rebalance at 1/6 of its account, SECTOR REBOUND CLAUDE up to 3 positions at 1/3 of its account. No resizing, $1 per order.',
-      'Conto da $2.000 in due conti da $1.000: MOMENTUM PULLBACK CLAUDE compra i 3 migliori di ogni ribilancio da 1/6 del suo conto, SECTOR REBOUND CLAUDE fino a 3 posizioni da 1/3 del suo conto. Niente ribilanciamenti, $1 per ordine.')
+  ? L('The real account on eToro, EUR 1,000: the stocks come from the candidates of five portfolios (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) and each one, with its amount, is chosen with its analysis. $1 per order. Returns on the dollar prices, without the exchange rate.',
+      'Il conto vero su eToro, 1.000 euro: i titoli vengono dai candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) e ognuno, con il suo importo, si sceglie con la sua analisi. $1 per ordine. Rendimenti sui prezzi in dollari, senza il cambio.')
   : fracOf(p) >= 1
   ? L('Account of $100,000: at every entry or exit the whole capital is split equally among the open positions (the ones already held are resized at the open). Used for the monthly portfolios, which always hold 5 names or more. No costs.',
       'Conto da $100.000: a ogni ingresso o uscita tutto il capitale viene diviso in parti uguali fra le posizioni aperte (quelle già in portafoglio vengono riportate alla stessa quota all\'apertura). Vale per i portafogli mensili, che hanno sempre 5 titoli o più. Senza costi.')
@@ -515,6 +516,7 @@ function holdTile(p){
     ${r(L('Orders', 'Ordini'), B || S ? [B ? L(`${B} buy`, `${B} acquisti`) : '', S ? L(`${S} sell`, `${S} vendite`) : ''].filter(Boolean).join(', ') : L('none', 'nessuno'), L('Orders for the next open', 'Ordini per la prossima apertura'))}</div>`;
 }
 function renderPF(p){
+  CUR_SYM = p.id === 'etoroplan' ? '€' : '$';
   const L0 = p.perf_live || {}, k = kOf(p.id);
   const cat = CATS.find(c => c.tabs.some(t => t.idx === VIEW.i));
   const ret = L0.real, extra = L0.extra;
@@ -541,8 +543,12 @@ function renderPF(p){
     corr: ic && ic.avg != null ? ic.avg : null, corrN: ic && ic.labels ? L(`between the ${ic.labels.length} holdings, daily returns`, `fra i ${ic.labels.length} titoli, rendimenti giornalieri`) : '',
     corrTip: L('Average correlation of the daily returns between every pair of holdings. Below 0.3 they move independently and the portfolio diversifies itself; above 0.6 they are redundant.', 'Correlazione media dei rendimenti giornalieri fra ogni coppia di titoli. Sotto 0.3 si muovono per conto loro e il portafoglio si diversifica da solo; sopra 0.6 sono ridondanti.'),
     hold: holdTile(p), noCount: true, win: winLab(PD.win)});
-  const rankLink = (p.candidates || !LIVE_IDS.includes(p.id)) && !NORANK_IDS.includes(p.id)
-    ? `<a class="lnk" href="stocks.html?pf=${p.id}" title="${attr(LIVE_IDS.includes(p.id) ? L('Candidates: the companies reporting results in the next 30 days, by date. One enters only if smart money appears right after its results', 'Candidati: le aziende che pubblicano i risultati nei prossimi 30 giorni, per data. Ne entra una solo se dopo i risultati compare lo smart money') : p.filters ? L("Today's ranking with this portfolio's filters: which holdings still pass them", 'La classifica di oggi coi filtri di questo portafoglio: quali titoli li passano ancora') : L("Where this portfolio's holdings stand in today's ranking", 'Dove sono i titoli di questo portafoglio nella classifica di oggi'))}">${L("Today's ranking", 'Classifica di oggi')} &rarr;</a>` : '';
+  // CANDIDATI AD ENTRARE (29/12): gli event-driven che hanno una lista (SMART POST EARNING, SECTOR REBOUND UPSIDE)
+  const evc = p.candidates && p.candidates.event;
+  const evTip = {postearning: L('Candidates: the companies reporting results in the next 30 days, by date. One enters only if smart money appears right after its results', 'Candidati: le aziende che pubblicano i risultati nei prossimi 30 giorni, per data. Ne entra una solo se dopo i risultati compare lo smart money'),
+    sectorrebound: L('Candidates: every sector, the closest to oversold first, with its 5 highest-upside names. The top 3 enter when the sector ETF turns oversold', "Candidati: tutti i settori, dal più vicino all'ipervenduto, coi 5 titoli a upside più alto. I primi 3 entrano quando l'ETF del settore va in ipervenduto")};
+  const rankLink = evc || (!LIVE_IDS.includes(p.id) && !NORANK_IDS.includes(p.id))
+    ? `<a class="lnk" href="stocks.html?pf=${p.id}" title="${attr(evc ? (evTip[p.id] || L('Candidates to enter the portfolio', 'Candidati ad entrare nel portafoglio')) : p.filters ? L("Today's ranking with this portfolio's filters: which holdings still pass them", 'La classifica di oggi coi filtri di questo portafoglio: quali titoli li passano ancora') : L("Where this portfolio's holdings stand in today's ranking", 'Dove sono i titoli di questo portafoglio nella classifica di oggi'))}">${evc ? L('Candidates to enter', 'Candidati ad entrare') : L("Today's ranking", 'Classifica di oggi')} &rarr;</a>` : '';
   const T = {price: tok('--c-price'), spy: tok('--c-spy')};
   const ov = holesBanner(p) + ordersHtml(p);
   $('content').innerHTML = secnav([...(ov ? [['s-ov', L('Overview', 'Sintesi')]] : []), ['s-perf', L('Performance', 'Andamento')], ['s-hold', L('Holdings', 'Titoli')],
@@ -1104,6 +1110,7 @@ function poolTrades(ids){
   return {n, open: ts.reduce((a, t) => a + (t.open || 0), 0), avg: w('avg'), bench: w('bench'), extra: w('extra'), win: Math.round(w('win')), beat: Math.round(w('beat'))};
 }
 function renderBlend(k){
+  CUR_SYM = '$';
   const j = RECAP, bl = j.blends[k], b = j.benchmark, m = bl.kpi, serie = bl.series;
   const bret = +(m.ret_tot - m.extra).toFixed(2);
   const name = (bl.short || bl.name).trim();
@@ -1159,6 +1166,7 @@ function toggleCmpCat(k){ const ids = cmpCats()[k].tabs.map(t => PF[t.idx].id), 
 function togglePop(e, w){ e.stopPropagation(); cmpPop = cmpPop === w ? null : w; document.querySelectorAll('.pop').forEach(p => p.hidden = p.dataset.w !== cmpPop); }
 document.addEventListener('click', e => { if(cmpPop && !e.target.closest('.popw')){ cmpPop = null; document.querySelectorAll('.pop').forEach(p => p.hidden = true); } });
 function renderCompare(){
+  CUR_SYM = '$';
   if(!cmpInit){ cmpSel = cmpBest(); cmpInit = true; }
   const key = 'port';
   $('head').innerHTML = `<div class="hd"><div class="id"><div class="eyebrow">${L('Portfolios', 'Portafogli')}</div><h1>${L('Compare', 'Confronto')}</h1>

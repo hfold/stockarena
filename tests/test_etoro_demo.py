@@ -138,6 +138,34 @@ class TestRegistro(unittest.TestCase):
                     p.stop()
 
 
+class TestPortafoglioTolto(unittest.TestCase):
+    """30/12/2026: un portafoglio tolto dalla configurazione con posizioni nel registro -> si chiudono tutte."""
+    _env = TestSicurezze._env
+
+    def test_chiude_le_posizioni_del_portafoglio_tolto(self):
+        with tempfile.TemporaryDirectory() as d:
+            ps = self._env(d, ledger={"p1": {"OLD": {"positionId": 1, "instrumentId": 9}},
+                                      "vecchio": {"A": {"positionId": 2, "instrumentId": 8},
+                                                  "B": {"positionId": 3, "instrumentId": 7}}})
+            for p in ps:
+                p.start()
+            try:
+                with mock.patch.object(ed, "demo_positions", return_value=[{"positionID": 1}, {"positionID": 2}, {"positionID": 3}]), \
+                        mock.patch.object(ed, "_order", return_value=(200, {"orderId": 77})) as order, \
+                        mock.patch.object(ed, "instrument_id", return_value=3), mock.patch.object(ed.time, "sleep"), \
+                        mock.patch.object(ed, "market_window", return_value=(True, "")), \
+                        mock.patch.object(ed.dt, "datetime") as fdt, redirect_stdout(io.StringIO()) as out:
+                    fdt.now.return_value.strftime.return_value = "2026-11-30"
+                    ed.run(local=True)
+                self.assertIn("2 acquisti, 3 vendite", out.getvalue())
+                led = json.load(open(os.path.join(d, "ledger.json")))
+                self.assertEqual(led["vecchio"], {})
+                self.assertEqual(sorted(led["p1"]), ["KEEP", "NEW"])
+            finally:
+                for p in ps:
+                    p.stop()
+
+
 class TestAvvisi(unittest.TestCase):
     """18/12/2026 (utente): notifica Telegram se gli ordini non partono, e la mattina dopo se il giro non c'e' stato."""
     _env = TestSicurezze._env

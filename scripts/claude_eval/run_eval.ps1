@@ -47,6 +47,13 @@ try {
 
     git pull --rebase --autostash
     if ($LASTEXITCODE -ne 0) { Send-Alert "Claude evaluations: git pull failed in the evaluation copy, nothing evaluated."; exit 1 }
+    # 30/12: se la copia non ha ancora i dati in store\ (es. creata prima della divisione codice/dati del 26/12), li
+    # collega da sola invece di fermarsi: il 29/12 il giro e' fallito proprio per questo
+    if (-not (Test-Path "store\.git")) {
+        Write-Output "store\ mancante: lancio setup_store.ps1"
+        powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Repo "scripts\setup_store.ps1")
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path "store\.git")) { Send-Alert "Claude evaluations: store\ missing and setup_store.ps1 failed in the evaluation copy, nothing evaluated."; exit 1 }
+    }
     git -C store pull --rebase --autostash
     if ($LASTEXITCODE -ne 0) { Send-Alert "Claude evaluations: git pull of the data repo failed in the evaluation copy, nothing evaluated."; exit 1 }
 

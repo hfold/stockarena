@@ -535,19 +535,18 @@ PORTFOLIO_IT = {
         "exit": "Come AI SHAREHOLDER: <b>tenuto 10 sedute</b>, rinnovato da un nuovo comunicato che passa la regola.",
     },
     "etoroplan": {
-        "tagline": "Il piano del conto vero su eToro, su due portafogli Claude",
-        "philosophy": "<b>Il piano per un piccolo conto vero su eToro</b>: $2.000 divisi in due conti da $1.000 che seguono "
-            "MOMENTUM PULLBACK CLAUDE (storni nel trend, ogni mese) e SECTOR REBOUND CLAUDE (titoli di un settore venduto troppo, "
-            "solo quando un settore è in ipervenduto). Pochi titoli e niente ribilanciamenti, per tenere basse le commissioni: è "
-            "quello che un conto piccolo può fare davvero con i segnali dei due portafogli, costi compresi.",
-        "entry": "<b>MOMENTUM PULLBACK</b>: a ogni ribilancio mensile i <b>3 migliori</b> fra i titoli che Claude ha valutato "
-            "COMPRA, nell'ordine del portafoglio (value + qualità), ognuno da <b>1/6</b> del suo conto (le posizioni durano 2 mesi e "
-            "si sovrappongono). <b>SECTOR REBOUND</b>: ogni titolo nuovo di SECTOR REBOUND CLAUDE nell'ordine del portafoglio "
-            "(upside), finché le posizioni aperte sono meno di <b>3</b>, ognuno da <b>1/3</b> del suo conto; un segnale con 3 "
-            "posizioni aperte si salta. Un titolo tenuto da un conto non si compra nell'altro. Acquisto all'apertura, <b>$1 per "
-            "ordine</b>, niente ribilanciamenti. Parte il <b>4 gennaio 2027</b>.",
-        "exit": "Venduto all'apertura quando lo vende il portafoglio seguito (MOMENTUM PULLBACK CLAUDE dopo 2 mesi o su una SCARTA "
-            "di Claude, SECTOR REBOUND CLAUDE quando il settore recupera o dopo 21 sedute).",
+        "tagline": "Il conto vero: cinque portafogli monitorati, titoli scelti con le analisi",
+        "philosophy": "<b>Il conto vero su eToro</b>, partito con <b>1.000 euro</b>. Nessuna regola fissa: si seguono i candidati di "
+            "cinque portafogli (MOMENTUM PULLBACK, storni nel trend; SECTOR REBOUND UPSIDE, titoli di un settore venduto troppo; "
+            "QUALITY, le aziende più solide; SMART POST EARNING, lo smart money subito dopo i risultati; STRONG MOMENTUM, chi "
+            "cresce in fretta in un trend forte) e ogni titolo si sceglie caso per caso con la sua <b>analisi</b> (numeri, livelli "
+            "tecnici, statistiche sui suoi eventi, notizie, macro). Il piano è dinamico: cambia man mano che le analisi e i "
+            "risultati insegnano qualcosa.",
+        "entry": "Un titolo si compra quando la sua analisi lo giustifica: quale, quanto e quando si decidono ogni volta, fra i "
+            "candidati dei cinque portafogli. Acquisto all'apertura, <b>$1 per ordine</b>, frazioni di azione ammesse. Parte il "
+            "<b>4 gennaio 2027</b>.",
+        "exit": "Decisa con l'analisi di ogni titolo: l'uscita che indica (una data, come il giorno prima dei risultati, un livello "
+            "di prezzo o l'uscita del portafoglio da cui viene), rivista quando cambiano i fatti.",
     },
     "claudeblend": {
         "tagline": "I quattro portafogli Claude in un conto solo",

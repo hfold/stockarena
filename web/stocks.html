@@ -6,7 +6,7 @@
 <title>STOCK ARENA — S&P 500 Ranking</title>
 <script src="theme.js?v=20261229a"></script>
 <script src="i18n.js?v=20261224a"></script>
-<link rel="stylesheet" href="theme.css?v=20261218b">
+<link rel="stylesheet" href="theme.css?v=20261229a">
 <style>
 /* PAGINA STOCKS, PROVA (16/12): stessi dati e filtri di stocks.html nel tema PAPER (theme.css): carta e inchiostro,
    una sola tinta per le barre dei fattori (la lunghezza dice il valore, il colore non grida), etichette del BUSINESS
@@ -45,8 +45,13 @@
    scorrimento interno come rete di sicurezza; una colonna sola sotto gli 820px */
 .fpop{position:absolute;top:44px;right:0;width:780px;max-width:94vw;z-index:60;background:var(--surface);
   border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 36px rgba(0,0,0,.22);padding:14px 18px;
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:0 20px;max-height:calc(100vh - 150px);overflow:auto}
+  display:block;max-height:calc(100vh - 150px);overflow:auto}
 .fpop[hidden]{display:none}
+.fpage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:0 20px} .fpage[hidden]{display:none}
+.ftabs{margin:0 0 14px}
+.filt .unit{font-size:13px;color:var(--muted)}
+.filt input.pn{width:56px;flex:0 0 56px}
+.filt select{min-width:0;width:100%}
 .filters{margin:0;padding:0 20px 0 0;border-right:1px solid var(--line2)}
 .frow{display:grid;grid-template-columns:1fr;gap:5px}
 .filt{display:flex;align-items:center;gap:12px;min-width:0}
@@ -74,7 +79,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .tog.off{opacity:.35;cursor:not-allowed}
 .tog .sym{font-style:normal;font-variant-emoji:text;font-size:12px;width:1em;text-align:center;line-height:1}
 .fpopfoot{grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:8px;padding-top:10px;border-top:1px solid var(--line2)}
-@media(max-width:820px){ .fpop{grid-template-columns:1fr;width:500px}
+@media(max-width:820px){ .fpop{width:500px} .fpage{grid-template-columns:1fr}
   .filters{padding:0 0 12px;margin:0 0 12px;border-right:none;border-bottom:1px solid var(--line2)} }
 .af{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--text2);border:1px solid var(--line);border-radius:999px;
   padding:2px 10px;cursor:pointer;background:var(--surface)}
@@ -108,6 +113,19 @@ tbody tr:hover td{background:var(--surface)}
 .rk{color:var(--muted);font-size:13px;width:34px}
 .tk{font-weight:600;color:var(--text);font-size:15px;letter-spacing:.2px}
 .nm{color:var(--muted);font-size:12.5px;display:block;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* vista ANALISI */
+table.vanal td,table.vanal thead th{padding-left:6px;padding-right:6px}
+table.vanal .nm{max-width:170px}
+.anv{font-family:var(--f-num);font-size:20px;font-weight:600} .anv.pos{color:var(--pos)} .anv.mid{color:var(--warn)} .anv.neg{color:var(--neg)}
+.andot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+td.sc2{font-family:var(--f-num);color:var(--text2)}
+.ancs{display:flex;flex-wrap:wrap;gap:4px;max-width:250px}
+.anc{font-size:10.5px;letter-spacing:.4px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--text2);white-space:nowrap;text-decoration:none}
+.anc:hover{color:var(--accent);border-color:var(--accent);text-decoration:none}
+.anc.held{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))} .anc.near{color:var(--muted);border-style:dashed}
+td.d{color:var(--text2);font-size:13px;white-space:nowrap} td.anold{color:var(--warn)}
+.anvd{display:block;color:var(--muted);font-size:11.5px;line-height:1.3;max-width:170px;white-space:normal} b.pos{color:var(--pos)} b.neg{color:var(--neg)} b.mid{color:var(--warn)}
+.na{color:var(--muted)}
 .sc{font-family:var(--f-num);font-size:20px;font-weight:var(--head-weight);color:var(--text)}
 /* fattore: barra sottile in una sola tinta + numero */
 .stat{display:inline-flex;align-items:center;gap:7px;justify-content:flex-end}
@@ -199,6 +217,8 @@ tr.cgrp td{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:va
       <div class="fwrap">
       <button type="button" class="fbtn" id="fbtn" aria-expanded="false" title="open / close the filters" data-tip-it="apri / chiudi i filtri"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span data-it="Filtri">Filters</span><span id="fcount"></span></button>
   <div class="fpop" id="fpanel" hidden>
+  <div class="ftabs mchips" id="ftabs"></div>
+  <div class="fpage" data-page="factors">
   <div class="filters" id="filters" title="minimum value 0-100 for each factor" data-tip-it="valore minimo 0-100 per ogni fattore">
     <div class="frow" id="filter-row"></div>
   </div>
@@ -224,6 +244,9 @@ tr.cgrp td{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:va
       <label class="tog" id="tt-filed"><input type="checkbox" id="ea-filed"><span data-it="Bilancio depositato">Filed</span></label>
     </span>
   </div>
+  </div>
+  <div class="fpage" data-page="perf" hidden><div class="filters"><div class="frow" id="perf-row"></div></div><div class="togs" id="perf-togs"></div></div>
+  <div class="fpage" data-page="analysis" hidden><div class="filters"><div class="frow" id="an-row"></div></div><div class="togs" id="an-togs"></div></div>
   <div class="fpopfoot"><span class="af afall" id="reset" title="remove every filter" data-tip-it="togli tutti i filtri"><span data-it="Azzera tutto">Reset all</span> &times;</span></div>
   </div>
       </div>
@@ -287,7 +310,74 @@ let DATA = [];
 // ticker, ETFS = righe degli strumenti che non sono azioni del ranking
 let PERF = {}, ETFS = [];
 const QS = new URLSearchParams(location.search);
-let CLS = QS.get('cls') || 'stock', VIEW = QS.get('view') === 'perf' ? 'perf' : 'factors';
+let CLS = QS.get('cls') || 'stock', VIEW = ['perf','analysis'].includes(QS.get('view')) ? QS.get('view') : 'factors';
+// VISTA ANALISI (30/12): solo i titoli con una scheda scritta (web/analysis/index.json, da src/export/analysis_index.py),
+// con il voto di Claude, i 5 criteri, i portafogli per cui e' candidato oggi (zona d'ingresso, se non lo hanno gia':
+// web/stock_portfolios.json, come nella pagina del titolo), la data della scheda e l'ultima decisione dei portafogli CLAUDE
+let ANX = {}, SPF = null;
+const AN_CRIT = [["stats",L("Stats","Statistica"),L("Statistical edge of its windows and events (0, 0.5 or 1)","Vantaggio statistico delle sue finestre e dei suoi eventi (0, 0,5 o 1)")],
+  ["event",L("Event","Evento"),L("Risk of the coming events: results, lawsuits, conferences (1 = low)","Rischio degli eventi in arrivo: risultati, cause, conferenze (1 = basso)")],
+  ["value",L("Price","Prezzo"),L("Price against value and analyst targets (1 = cheap)","Prezzo rispetto al valore e ai target degli analisti (1 = conveniente)")],
+  ["trend","Trend",L("Trend and technical levels (1 = above the averages with clear supports)","Tendenza e livelli tecnici (1 = sopra le medie con supporti chiari)")],
+  ["quality",L("Quality","Qualità"),L("Business quality from the numbers (1 = high)","Qualità dell'azienda dai numeri (1 = alta)")]];
+const anNum = v => v==null ? '-' : IT ? String(v).replace('.', ',') : String(v);
+const anDate = x => x ? (IT ? x.slice(8,10)+'/'+x.slice(5,7)+'/'+x.slice(2,4) : new Date(x+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'})) : '-';
+function anAttach(){
+  // portafogli (senza le versioni CLAUDE) per cui il titolo e' oggi in zona d'ingresso o di tenuta: filtro "Candidato per"
+  const pfs = {};
+  DATA.forEach(d=>{
+    d.pf_in = new Set(((SPF && SPF.candidate[d.ticker]) || []).filter(x=>(x.zone==='in'||x.zone==='keep') && !/ CLAUDE$/.test(x.name||''))
+      .map(x=>{ if(ANX[d.ticker]){ pfs[x.id] = pfs[x.id] || {name: x.name, n: 0}; pfs[x.id].n++; } return x.id; }));
+  });
+  const sel = document.getElementById('f-pf'), cur = sel.value;
+  sel.innerHTML = `<option value="">${L('Any portfolio','Qualsiasi portafoglio')}</option>` + Object.entries(pfs).sort((a,b)=>a[1].name.localeCompare(b[1].name))
+    .map(([id,p])=>`<option value="${id}">${esc(p.name)} (${p.n})</option>`).join('');
+  sel.value = cur;
+  DATA.forEach(d=>{
+    const a = ANX[d.ticker]; d.an = a || null;
+    if(!a) return;
+    d.an_score = a.score;
+    AN_CRIT.forEach(([k])=>{ d['an_'+k] = a.crit && a.crit[k] ? a.crit[k].v : null; });
+    d.an_written = a.written ? Date.parse(a.written) : null;
+    d.an_next = d.next_earnings ? Date.parse(d.next_earnings) : null;
+    const held = new Set(((SPF && SPF.held[d.ticker]) || []).map(x=>x.id));
+    // tutte le liste in cui e' nella zona d'ingresso (o di tenuta), anche se il portafoglio lo ha gia' (segnato);
+    // se oggi non e' in zona da nessuna parte, le liste a numero fisso in cui e' appena fuori (fino al doppio dei posti)
+    // senza le versioni CLAUDE: hanno la stessa lista del portafoglio base, sarebbero doppioni
+    const all = ((SPF && SPF.candidate[d.ticker]) || []).filter(x=>!/ CLAUDE$/.test(x.name||''));
+    d.an_cands = all.filter(x=>x.zone==='in' || x.zone==='keep').map(x=>Object.assign({held: held.has(x.id)}, x));
+    if(!d.an_cands.length) d.an_cands = all.filter(x=>x.entry>0 && x.pos<=2*x.entry).map(x=>Object.assign({near: true}, x));
+    d.an_ncand = d.an_cands.filter(x=>!x.near).length;
+  });
+}
+const AN_HEAD = () => `<th class="sortth" data-sort="an_score" onclick="setSort('an_score')" data-tip="${L("Claude's evaluation from 0 to 5: the sum of the five criteria, the same for every analysis","Valutazione di Claude da 0 a 5: la somma dei cinque criteri, uguali per tutte le schede")}">${L('Rating','Voto')}<span class="sar"></span></th>`
+  + AN_CRIT.map(([k,l,t])=>`<th class="sortth" data-sort="an_${k}" onclick="setSort('an_${k}')" data-tip="${t}">${l}<span class="sar"></span></th>`).join('')
+  + `<th class="sortth" data-sort="score" onclick="setSort('score')" data-tip="${L('Factor score 0-100 of the ranking','Punteggio dei fattori 0-100 della classifica')}">Score<span class="sar"></span></th>
+     <th class="l sortth" data-sort="an_ncand" onclick="setSort('an_ncand')" data-tip="${L('Portfolios where the stock is in the entry zone of today\'s candidate list. ● = already held by that portfolio; dashed = just outside the entry zone today','Portafogli in cui oggi il titolo è nella zona d\'ingresso dei candidati. ● = già in quel portafoglio; tratteggiato = oggi appena fuori dalla zona d\'ingresso')}">${L('Candidate for','Candidato per')}<span class="sar"></span></th>
+     <th class="sortth" data-sort="an_next" onclick="setSort('an_next')" data-tip="${L('Date of the next results','Data dei prossimi risultati')}">${L('Results','Risultati')}<span class="sar"></span></th>
+     <th class="sortth" data-sort="an_written" onclick="setSort('an_written')" data-tip="${L('Date the analysis was written: it is not updated every day','Data in cui è stata scritta la scheda: non si aggiorna ogni giorno')}">${L('Analysis','Analisi')}<span class="sar"></span></th>
+     <th class="l" data-tip="${L('Last decision of the CLAUDE portfolios on this stock','Ultima decisione dei portafogli CLAUDE su questo titolo')}">${L('Last CLAUDE decision','Ultima decisione CLAUDE')}</th>`;
+function anCells(d){
+  const a = d.an || {}, T = x => x ? (IT ? x.it : x.en) || '' : '';
+  const sc = a.score;
+  const scCls = sc==null ? '' : sc>=3.5 ? 'pos' : sc>=2.5 ? 'mid' : 'neg';
+  const crit = AN_CRIT.map(([k])=>{ const c = a.crit && a.crit[k]; if(!c) return `<td>-</td>`;
+    const col = c.v>=1 ? 'var(--pos)' : c.v>0 ? 'var(--warn)' : 'var(--neg)';
+    return `<td title="${esc(T(c))}"><span class="andot" style="background:${col}"></span>${anNum(c.v)}</td>`; }).join('');
+  const cands = (d.an_cands||[]).map(x=>{
+    const tip = x.near ? L(`#${x.pos}: just outside the entry zone (first ${x.entry})`,`#${x.pos}: appena fuori dalla zona d'ingresso (primi ${x.entry})`)
+      : `#${x.pos}` + (x.zone==='keep' ? L(' · keep zone',' · zona di tenuta') : '') + (x.held ? L(' · already held by this portfolio',' · già in questo portafoglio') : '');
+    return `<a class="anc ${x.near?'near':''} ${x.held?'held':''}" href="stocks.html?pf=${x.id}" onclick="event.stopPropagation()" title="${esc(tip)}">${x.held?'&#9679; ':''}${esc(x.name)}${x.near?` #${x.pos}`:''}</a>`; }).join('') || '<span class="na">-</span>';
+  const old = a.written && (Date.now() - Date.parse(a.written+'T12:00:00Z'))/864e5 > 30;
+  const v = a.verdict, vc = v ? (v.verdict==='COMPRA' ? 'pos' : v.verdict==='SCARTA' ? 'neg' : 'mid') : '';
+  const vl = v ? (IT ? v.verdict : ({COMPRA:'BUY', SCARTA:'SKIP', ATTENDI:'WAIT'}[v.verdict] || v.verdict)) : '';
+  return `<td><span class="anv ${scCls}" title="${esc(T(a.why))}">${anNum(sc)}</span></td>${crit}<td class="sc2">${d.score ?? '-'}</td>
+    <td class="l"><div class="ancs">${cands}</div></td>
+    <td class="d">${d.next_earnings ? anDate(d.next_earnings) : '-'}</td>
+    <td class="d ${old?'anold':''}" title="${old?L('written more than 30 days ago','scritta più di 30 giorni fa'):''}">${anDate(a.written)}</td>
+    <td class="l">${v ? `<b class="${vc}">${vl}</b> <span class="d" style="font-size:12px">${anDate(v.date)}</span><span class="anvd">${esc(v.portfolio)}</span>` : '<span class="na">-</span>'}</td>`;
+}
+
 const CLS_LAB = IT ? {stock:'Azioni', index:'Indici', sector:'Settori', international:'Estero', bond:'Obbligazioni',
                  commodity:'Materie prime', currency:'Valute', all:'Tutti'}
   : {stock:'Stocks', index:'Indices', sector:'Sectors', international:'International', bond:'Bonds',
@@ -429,12 +519,13 @@ function pctCell(v, k){
   const x = v*100, d = Math.abs(x) >= 100 ? 0 : 1;
   return `<td><span class="pc ${x>0?'pos':x<0?'neg':''}">${x>0?'+':''}${x.toFixed(d)}%</span></td>`;
 }
-function ncols(){ return 3 + (VIEW==='perf' ? PCOLS.length - 1 : COL_KEYS.length + 1); }
+function ncols(){ return VIEW==='analysis' ? 2 + 1 + AN_CRIT.length + 5 : 3 + (VIEW==='perf' ? PCOLS.length - 1 : COL_KEYS.length + 1); }
 function renderHead(){
   document.querySelector('table').classList.toggle('vperf', VIEW==='perf');
   const first = `<th class="sortth" data-sort="rank" onclick="setSort('rank')">#<span class="sar"></span></th>
       <th class="l sortth" data-sort="ticker" onclick="setSort('ticker')">${isStockCls()?L('Stock','Titolo'):L('Instrument','Strumento')}<span class="sar"></span></th>`;
-  document.getElementById("thead").innerHTML = VIEW==='perf'
+  document.querySelector('table').classList.toggle('vanal', VIEW==='analysis');
+  document.getElementById("thead").innerHTML = VIEW==='analysis' ? first + AN_HEAD() : VIEW==='perf'
     ? first + PCOLS.map(([k,l,t])=>`<th class="sortth" data-sort="${k}" onclick="setSort('${k}')" data-tip="${t}">${l}<span class="sar"></span></th>`).join('')
     : FACT_HEAD;
 }
@@ -448,15 +539,16 @@ function renderModebar(){
   const fOk = CLS==='stock' || CLS==='all';
   document.getElementById("viewbar").innerHTML =
     `<span class="mchip ${VIEW==='factors'?'on':''} ${fOk?'':'dis'}" ${fOk?`onclick="setView('factors')"`:''} title="${fOk?L('score and the 6 factors','score e i 6 fattori'):L('factors exist only for stocks','i fattori esistono solo per le azioni')}">${L('Factors','Fattori')}</span>`
-    + `<span class="mchip ${VIEW==='perf'?'on':''}" onclick="setView('perf')" title="${L('returns, risk and trend','rendimenti, rischio e trend')}">Performance</span>`;
-  document.getElementById("fbtn").parentElement.style.visibility = fOk ? '' : 'hidden';   // filtri solo sulle azioni
+    + `<span class="mchip ${VIEW==='perf'?'on':''}" onclick="setView('perf')" title="${L('returns, risk and trend','rendimenti, rischio e trend')}">Performance</span>`
+    + (Object.keys(ANX).length && fOk ? `<span class="mchip ${VIEW==='analysis'?'on':''}" onclick="setView('analysis')" title="${L("only the stocks with a written analysis: Claude's rating, the five criteria, candidate portfolios and dates","solo i titoli con una scheda di analisi: voto di Claude, i cinque criteri, portafogli per cui sono candidati e date")}">${L('Analysis','Analisi')}<small>${DATA.filter(d=>d.an).length}</small></span>` : '');
+  renderFtabs();   // sugli ETF il riquadro apre la scheda Performance
   const t = document.getElementById("htitle");
   t.textContent = CLS==='stock' ? L('S&P 500 ranking','Classifica S&P 500') : CLS==='all' ? L('All instruments','Tutti gli strumenti') : `ETF · ${CLS_LAB[CLS]}`;
 }
 function syncUrl(){
   const q = new URLSearchParams(location.search);
   CLS==='stock' ? q.delete('cls') : q.set('cls', CLS);
-  VIEW==='perf' ? q.set('view','perf') : q.delete('view');
+  VIEW!=='factors' ? q.set('view',VIEW) : q.delete('view');
   history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
 }
 function setCls(c){
@@ -468,7 +560,9 @@ function setCls(c){
 }
 function setView(v){
   VIEW = v;
-  const valid = v==='perf' ? PCOLS.map(p=>p[0]) : [...COL_KEYS, 'score'];
+  if(v==='analysis' && !isStockCls()){ CLS = 'stock'; }
+  const valid = v==='perf' ? PCOLS.map(p=>p[0]) : v==='analysis' ? ['an_score', ...AN_CRIT.map(c=>'an_'+c[0]), 'score', 'an_ncand', 'an_next', 'an_written'] : [...COL_KEYS, 'score'];
+  if(v==='analysis' && !valid.includes(sortKey)){ sortKey = 'an_score'; sortDir = -1; }
   if(!['rank','ticker',...valid].includes(sortKey)){ sortKey = isStockCls() ? 'rank' : 'r1y'; sortDir = sortKey==='rank' ? 1 : -1; }
   renderModebar(); renderHead(); syncUrl(); render();
 }
@@ -494,6 +588,16 @@ function buildFilters(){
       </div></div>`;
 }
 
+function buildXFilters(){
+  document.getElementById('perf-row').innerHTML = `<div class="tgrp" data-t="${L('Thresholds (empty = off)','Soglie (vuoto = spento)')}"></div>` + PF_NUM.map(([id,l])=>`
+    <div class="filt"><label>${l}</label><div class="lrow"><input type="number" class="pn" id="${id}" step="1" placeholder="-"><span class="unit">%</span></div></div>`).join('');
+  document.getElementById('perf-togs').innerHTML = togHtml(PF_TOGS);
+  document.getElementById('an-row').innerHTML = `<div class="filt"><label title="${L('Stocks in the entry (or keep) zone of the candidate list of this portfolio today, held or not','Titoli oggi nella zona d\'ingresso (o di tenuta) dei candidati di questo portafoglio, posseduti o no')}">${L('Candidate for','Candidato per')}</label>
+    <select id="f-pf"><option value="">${L('Any portfolio','Qualsiasi portafoglio')}</option></select></div>
+    <div class="filt"><label title="${L("Claude's rating from 0 to 5","Voto di Claude da 0 a 5")}">${L('Min. rating','Voto minimo')}</label>
+      <div class="lrow"><input type="range" id="r-ans" min="0" max="5" step="0.5" value="0"><input type="number" id="n-ans" min="0" max="5" step="0.5" value="0"></div></div>`;
+  document.getElementById('an-togs').innerHTML = togHtml(AN_TOGS);
+}
 function setFill(k){
   const r = document.getElementById("r-"+k);
   r.style.backgroundSize = r.value + "% 100%";
@@ -502,6 +606,9 @@ function setFill(k){
 // FILTRI ATTIVI dei fattori come etichette: un clic toglie quel filtro
 function clearFilter(k){
   if(k.startsWith('tog:')){ document.getElementById(k.slice(4)).checked=false; render(); return; }   // segnale acceso
+  if(k.startsWith('pn:')){ document.getElementById(k.slice(3)).value=''; render(); return; }
+  if(k==='ans'){ document.getElementById('r-ans').value=0; document.getElementById('n-ans').value=0; document.getElementById('r-ans').style.backgroundSize='0% 100%'; render(); return; }
+  if(k==='pf'){ document.getElementById("f-pf").value=""; render(); return; }
   if(k==='sector') document.getElementById("f-sector").value="";
   else if(k==='smart'){ const r=document.getElementById("r-smart"), n=document.getElementById("n-smart"); r.value=0; n.value=0; r.style.backgroundSize="0% 100%"; }
   else { document.getElementById("r-"+k).value=0; document.getElementById("n-"+k).value=0; setFill(k); }
@@ -511,14 +618,18 @@ function renderActive(){
   const af=[];
   const sec=document.getElementById("f-sector").value;
   if(sec) af.push(['sector',`${L('sector','settore')}: ${secName(sec)}`]);
+  const fp=document.getElementById("f-pf"); if(fp.value) af.push(['pf',`${L('candidate for','candidato per')} ${fp.options[fp.selectedIndex].text.replace(/ \(\d+\)$/,'')}`]);
   STATS.forEach(([k,lbl])=>{ const v=+document.getElementById("n-"+k).value; if(v>0) af.push([k,`${lbl.toLowerCase()} ≥ ${v}`]); });
   const sm=+document.getElementById("n-smart").value; if(sm>0) af.push(['smart',`smart money ≥ +${sm}`]);
+  PF_NUM.forEach(([id,l])=>{ const v=document.getElementById(id).value; if(v!=='') af.push(['pn:'+id, `${l.toLowerCase()} ${v}%`]); });
+  const ans=+document.getElementById('n-ans').value; if(ans>0) af.push(['ans', `${L('rating','voto')} ≥ ${IT?String(ans).replace('.',','):ans}`]);
   // anche i SEGNALI accesi (politician, uptrend, just reported...): etichetta = testo del pulsante
-  document.querySelectorAll('.togs input:checked').forEach(c=>af.push(['tog:'+c.id, c.closest('.tog').textContent.trim().toLowerCase()]));
+  document.querySelectorAll('.togs input:checked').forEach(c=>af.push(['tog:'+c.id, c.closest('.tog').dataset.af || c.closest('.tog').textContent.trim().toLowerCase()]));
   document.getElementById("activef").innerHTML = af.map(([k,t])=>`<span class="af" onclick="clearFilter('${k}')" title="${L('remove this filter','togli questo filtro')}">${t} &times;</span>`).join('');
   const n=af.length;
   document.getElementById("fcount").textContent = n ? ` (${n})` : '';
   document.getElementById("fbtn").classList.toggle('act', n>0);
+  renderFtabs();
 }
 // FILTERS: riquadro a comparsa; si chiude cliccando fuori o con Esc
 function closeFilters(){ const p=document.getElementById("fpanel"), b=document.getElementById("fbtn");
@@ -531,11 +642,11 @@ document.getElementById("fbtn").addEventListener("click", ()=>{
 });
 // RESET ALL compare solo quando c'e' qualcosa da azzerare: un cursore, il settore, un segnale, la ricerca
 function anyFilter(){
-  if(document.getElementById("f-sector").value) return true;
+  if(document.getElementById("f-sector").value || document.getElementById("f-pf").value) return true;
   if((document.getElementById("search").value||"").trim()) return true;
   if(KEYS.some(k=>+document.getElementById("n-"+k).value>0) || +document.getElementById("n-smart").value>0) return true;
-  return ["lt-good","lt-wait","lt-trap","sm-congress","sm-insider","sm-buyback","sm-short","mv-up","mv-down","ea-soon","ea-done","ea-filed"]
-    .some(id=>document.getElementById(id).checked);
+  if(PF_NUM.some(([id])=>document.getElementById(id).value!=='') || +document.getElementById('n-ans').value>0) return true;
+  return Object.keys(TOGS).some(id=>document.getElementById(id).checked);
 }
 
 // rendering fluido: batch con requestAnimationFrame (evita lag su ogni tick dello slider)
@@ -544,19 +655,78 @@ function scheduleRender(){ if(!pending){ pending=true; requestAnimationFrame(()=
 
 // STATO dei filtri letto una volta sola, e il controllo del singolo titolo separato: cosi' si puo'
 // provare la selezione attuale CON un pulsante in piu' (disabilitato se darebbe 0 risultati)
+// FILTRI DI PERFORMANCE E DI ANALISI (30/12): schede nel riquadro (Fattori | Performance | Analisi); i filtri si sommano
+// in qualunque vista. Performance vale anche per gli ETF; Analisi lascia solo i titoli con una scheda.
+const PF_TOGS = [
+  ['Trend', [["pf-up", L('Above the 200-day avg','Sopra la media a 200 giorni'), d=>d.ma200!=null&&d.ma200>=0],
+             ["pf-down", L('Below the 200-day avg','Sotto la media a 200 giorni'), d=>d.ma200!=null&&d.ma200<0]]],
+  ['RSI 14', [["pf-os", L('Oversold (below 30)','Ipervenduto (sotto 30)'), d=>d.rsi!=null&&d.rsi<30],
+              ["pf-ob", L('Overbought (above 70)','Ipercomprato (sopra 70)'), d=>d.rsi!=null&&d.rsi>70]]],
+  [L('From the 52-week high','Dal massimo a 52 settimane'), [["pf-nh", L('Within 5% of the high','Entro il 5% dal massimo'), d=>d.from_high!=null&&d.from_high>=-0.05],
+              ["pf-fh", L('More than 20% below','Oltre il 20% sotto'), d=>d.from_high!=null&&d.from_high<=-0.20]]],
+  [L('Against SPY (1 year)','Contro SPY (1 anno)'), [["pf-beat", L('Beats SPY','Batte SPY'), d=>d.vs_spy!=null&&d.vs_spy>0],
+              ["pf-lag", L('Trails SPY','Fa peggio di SPY'), d=>d.vs_spy!=null&&d.vs_spy<0]]]];
+const PF_NUM = [["pn-r3m", L('3M return ≥','Rend. 3M ≥'), 'r3m', 1], ["pn-r1y", L('1Y return ≥','Rend. 1A ≥'), 'r1y', 1], ["pn-vol", L('Volatility ≤','Volatilità ≤'), 'vol', -1]];
+const AN_TOGS = [
+  [L('Analysis','Scheda'), [["an-has", L('With an analysis','Con una scheda'), d=>!!d.an],
+              ["an-fresh", L('Written in the last 30 days','Scritta negli ultimi 30 giorni'), d=>!!(d.an&&d.an.written&&(Date.now()-Date.parse(d.an.written+'T12:00:00Z'))/864e5<=30)]]],
+  [L('Criteria at full mark (1)','Criteri pieni (1)'), AN_CRIT.map(([k,l])=>["an-c-"+k, l, d=>d['an_'+k]===1, `${l.toLowerCase()} = 1`])],
+  [L('Portfolios','Portafogli'), [["an-cand", L('Candidate today','Candidato oggi'), d=>(d.an_cands||[]).some(x=>!x.near&&!x.held)],
+              ["an-held", L('Already held (●)','Già in portafoglio (●)'), d=>(d.an_cands||[]).some(x=>x.held)],
+              ["an-near", L('Just outside the entry zone','Appena fuori dalla zona'), d=>(d.an_cands||[]).some(x=>x.near)]]],
+  [L('Last CLAUDE decision','Ultima decisione CLAUDE'), [["an-buy", L('BUY','COMPRA'), d=>!!(d.an&&d.an.verdict&&d.an.verdict.verdict==='COMPRA'), L('last CLAUDE decision: buy','ultima decisione CLAUDE: compra')],
+              ["an-skip", L('SKIP','SCARTA'), d=>!!(d.an&&d.an.verdict&&d.an.verdict.verdict==='SCARTA'), L('last CLAUDE decision: skip','ultima decisione CLAUDE: scarta')]]]];
+const XTOG = Object.fromEntries([...PF_TOGS, ...AN_TOGS].flatMap(g=>g[1]).map(([id,,f])=>[id,f]));
+const PF_IDS = PF_TOGS.flatMap(g=>g[1].map(x=>x[0])), AN_IDS = AN_TOGS.flatMap(g=>g[1].map(x=>x[0]));
+const togHtml = groups => groups.map(([t,items])=>`<span class="tgrp" data-t="${t}">${items.map(([id,l,,af])=>`<label class="tog" id="tt-${id}"${af?` data-af="${af}"`:''}><input type="checkbox" id="${id}">${l}</label>`).join('')}</span>`).join('');
+let FTAB = null;
+function setFtab(t){
+  FTAB = t;
+  document.querySelectorAll('#fpanel .fpage').forEach(p=>{ p.hidden = p.dataset.page!==t; });
+  renderFtabs();
+}
+function tabCount(t){
+  const on = id => { const e=document.getElementById(id); return !!(e && e.checked); };
+  if(t==='perf') return PF_IDS.filter(on).length + PF_NUM.filter(([id])=>document.getElementById(id).value!=='').length;
+  if(t==='analysis') return AN_IDS.filter(on).length + (+document.getElementById('n-ans').value>0 ? 1 : 0) + (document.getElementById('f-pf').value ? 1 : 0);
+  const sec = document.getElementById("f-sector").value ? 1 : 0;
+  return sec + KEYS.filter(k=>+document.getElementById("n-"+k).value>0).length + (+document.getElementById("n-smart").value>0 ? 1 : 0)
+    + Object.keys(TOGS).filter(id=>!XTOG[id]&&on(id)).length;
+}
+function renderFtabs(){
+  const el = document.getElementById('ftabs'); if(!el || !document.getElementById('n-ans')) return;
+  const stockOk = CLS==='stock' || CLS==='all', anOk = stockOk && Object.keys(ANX).length>0;
+  const tabs = [['factors', L('Factors','Fattori'), stockOk], ['perf', 'Performance', true], ['analysis', L('Analysis','Analisi'), anOk]];
+  const cur = tabs.find(x=>x[0]===FTAB);
+  if(!cur || !cur[2]){ FTAB = !stockOk ? 'perf' : VIEW==='perf' ? 'perf' : VIEW==='analysis' && anOk ? 'analysis' : 'factors';
+    document.querySelectorAll('#fpanel .fpage').forEach(p=>{ p.hidden = p.dataset.page!==FTAB; }); }
+  el.innerHTML = tabs.map(([t,l,ok])=>{ const n = tabCount(t);
+    return `<span class="mchip ${FTAB===t?'on':''} ${ok?'':'dis'}" ${ok?`onclick="event.stopPropagation();setFtab('${t}')"`:''}>${l}${n?`<small>${n}</small>`:''}</span>`; }).join('');
+}
 const TOGS = {"lt-good":"ltg","lt-wait":"ltw","lt-trap":"ltt","sm-congress":"cong","sm-insider":"ins","sm-buyback":"bb","sm-short":"short","mv-up":"up",
               "mv-down":"down","ea-soon":"earn","ea-done":"reported","ea-filed":"filed"};
+Object.keys(XTOG).forEach(id=>{ TOGS[id] = id; });   // i pulsanti di performance e analisi: chiave = id
 function readState(){
-  const st = {sec: document.getElementById("f-sector").value,
+  const st = {sec: document.getElementById("f-sector").value, pf: document.getElementById("f-pf").value,
               q: (document.getElementById("search").value||"").trim().toUpperCase(),
               mins: {}, minSmart: +document.getElementById("n-smart").value};   // soglia bonus smart money
   KEYS.forEach(k=> st.mins[k] = +document.getElementById("n-"+k).value);
   for(const [id,key] of Object.entries(TOGS)) st[key] = document.getElementById(id).checked;
+  st.pn = PF_NUM.map(([id,,k,dir])=>{ const v=document.getElementById(id).value; return v==='' ? null : [k, (+v)/100, dir]; }).filter(Boolean);
+  st.ans = +document.getElementById('n-ans').value;
   return st;
 }
 function passes(d, st){
   if(st.q && !((d.ticker||"").toUpperCase().includes(st.q) || (d.name||"").toUpperCase().includes(st.q))) return false;
-  if(d.cls && d.cls!=='stock') return true;       // ETF: solo la ricerca (i filtri sono sui fattori delle societa')
+  // performance: vale per azioni ed ETF; analisi: solo i titoli con una scheda
+  for(const id of PF_IDS) if(st[id] && !XTOG[id](d)) return false;
+  for(const [k,v,dir] of (st.pn||[])) if(d[k]==null || (dir>0 ? d[k] < v : d[k] > v)) return false;
+  const anOn = st.ans>0 || !!st.pf || AN_IDS.some(id=>st[id]);
+  if(anOn && !d.an) return false;
+  if(st.pf && !(d.pf_in && d.pf_in.has(st.pf))) return false;
+  if(st.ans>0 && !(d.an_score>=st.ans)) return false;
+  for(const id of AN_IDS) if(st[id] && !XTOG[id](d)) return false;
+  if(d.cls && d.cls!=='stock') return true;       // ETF: niente filtri sui fattori delle societa'
   if(st.sec && d.sector!==st.sec) return false;
   // LONG TERM: i giudizi accesi valgono in OR (un titolo ha un solo giudizio)
   if(st.ltg || st.ltw || st.ltt){
@@ -608,7 +778,8 @@ function renderMeta(){
   const lab = sortKey==='rank' ? (CPOS ? L('In the portfolio order','Nell\'ordine del portafoglio') : L('Ranked by factor score','Ordinati per score dei fattori'))
     : sortKey==='ticker' ? L('Sorted by ticker','Ordinati per ticker')
     : L('Sorted by ','Ordinati per ') + ((PCOLS.find(c=>c[0]===sortKey)||[])[1] || (STATS.find(c=>c[0]===sortKey)||[])[1]
-        || {score:'score', smartmoney:'smart money', lt_rank:'long term'}[sortKey] || sortKey)
+        || {score:'score', smartmoney:'smart money', lt_rank:'long term', an_score:L("Claude's rating",'voto di Claude'), an_ncand:L('candidate portfolios','portafogli candidati'), an_next:L('next results','prossimi risultati'), an_written:L('analysis date','data della scheda')}[sortKey]
+        || ((AN_CRIT.find(c=>'an_'+c[0]===sortKey)||[])[1]) || sortKey)
       + (sortDir<0 ? L(', highest first',', dal più alto') : L(', lowest first',', dal più basso'));
   const when = VIEW==='perf' ? (UPD.perf ? L(`prices of ${UPD.perf}`,`prezzi del ${UPD.perf}`) : '')
                              : (UPD.rank ? L(`updated ${UPD.rank}`,`aggiornato al ${UPD.rank}`) : '');
@@ -617,7 +788,8 @@ function renderMeta(){
 function render(){
   const st = readState();
   renderMeta();
-  const src = PF || CLS==='stock' ? viewData() : CLS==='all' ? [...viewData(), ...ETFS] : ETFS.filter(e=>e.cls===CLS);
+  let src = PF || CLS==='stock' ? viewData() : CLS==='all' ? [...viewData(), ...ETFS] : ETFS.filter(e=>e.cls===CLS);
+  if(VIEW==='analysis') src = src.filter(d=>d.an);
   const rows = src.filter(d=>passes(d, st));
   updateToggles(st);
   // ORDINAMENTO: ticker alfabetico, gli altri numerici (null in fondo). score usa `score` (=score_100).
@@ -648,7 +820,11 @@ function render(){
     const g = CPOS[d.ticker] ? (CPOS[d.ticker].grp || '') : '~';
     if(g === lastGrp || (g === '' && lastGrp === null && !CITEMS.some(i=>i.grp))) { lastGrp = g; return ''; }
     lastGrp = g;
-    return `<tr class="cgrp"><td colspan="${ncols()}">${g === '~' ? L('HELD, NO LONGER A CANDIDATE','IN PORTAFOGLIO, NON PIÙ CANDIDATO') : (IT ? secName(g) : g).toUpperCase()}</td></tr>`;
+    // nota del gruppo (SECTOR REBOUND UPSIDE: ETF, RSI14, z e stato del settore), solo per la lista di oggi
+    const nt = !isPast() && PF && PF.candidates && PF.candidates.notes && PF.candidates.notes[g];
+    const st = nt && {oversold: L('OVERSOLD: the top 3 are bought at the next open','IPERVENDUTO: i primi 3 si comprano alla prossima apertura'), near: L('NEAR THE THRESHOLD','VICINO ALLA SOGLIA'), held: L('ALREADY HELD: no new signal until the exit','GIÀ IN PORTAFOGLIO: nessun nuovo segnale fino all\'uscita')}[nt.state];
+    const note = nt ? ` <span style="font-weight:400;color:var(--dim)">&middot; ${nt.etf} &middot; RSI14 ${nt.rsi ?? '-'} &middot; z ${nt.z ?? '-'}${st ? ` &middot; <b style="color:var(--text)">${st}</b>` : ''}</span>` : '';
+    return `<tr class="cgrp"><td colspan="${ncols()}">${g === '~' ? L('HELD, NO LONGER A CANDIDATE','IN PORTAFOGLIO, NON PIÙ CANDIDATO') : (IT ? secName(g) : g).toUpperCase()}${note}</td></tr>`;
   };
   const rkCell = d => {
     if(!CPOS) return `<td class="rk">${d.rank ?? '-'}</td>`;
@@ -659,7 +835,8 @@ function render(){
   const ch = chPf(), ent = ch ? ch.entry : PF && PF.candidates && PF.candidates.entry, kp = ch ? ch.keep : PF && PF.candidates && PF.candidates.keep;
   const grouped = CITEMS.some(i=>i.grp), when = isPast() ? L(`on ${CDATE}`,`il ${CDATE}`) : L('now','oggi');
   const exitRule = ch && ch.rules ? ch.rules.exit : L('sold at the next rebalance','venduto al prossimo ribilancio');
-  const tIn = grouped ? L('IN: chosen in its sector, bought at the next rebalance if not held','IN: scelto nel suo settore, comprato al prossimo ribilancio se non è già in portafoglio')
+  const tIn = PF && PF.candidates && PF.candidates.event ? L('IN: the sector is oversold, bought at the next open if not held','IN: il settore è in ipervenduto, comprato alla prossima apertura se non è già in portafoglio')
+    : grouped ? L('IN: chosen in its sector, bought at the next rebalance if not held','IN: scelto nel suo settore, comprato al prossimo ribilancio se non è già in portafoglio')
     : L(`IN: among the first ${ent}, bought at the next rebalance if not held`,`IN: tra i primi ${ent}, comprato al prossimo ribilancio se non è già in portafoglio`);
   const tKeep = L(`KEEP: up to #${kp}: a holding here is not sold`,`KEEP: fino al #${kp}: un titolo in portafoglio qui non si vende`);
   const tHeld = L(`HELD: in the portfolio ${when}. Exit: ${exitRule}`,`HELD: in portafoglio ${when}. Uscita: ${exitRule}`);
@@ -676,7 +853,7 @@ function render(){
     <tr onclick="location.href='stock.html?t=${d.ticker}'">
       ${rkCell(d)}
       <td class="l"><span class="tk">${d.ticker}</span>${d.cls&&d.cls!=='stock'?`<span class="ccls">${CLS_ONE[d.cls]||d.cls}</span>`:''}${pfTags(d)}${earnBadge(d)}${reportedBadge(d)}${filedBadge(d)}<span class="nm">${esc(d.name||'')}${d.sector?' &middot; '+esc(secName(d.sector)):''}</span></td>
-      ${VIEW==='perf' ? PCOLS.map(([k])=>pctCell(d[k], k)).join('') : `<td class="sc">${d.score??'-'}${moverBadge(d)}</td>
+      ${VIEW==='analysis' ? anCells(d) : VIEW==='perf' ? PCOLS.map(([k])=>pctCell(d[k], k)).join('') : `<td class="sc">${d.score??'-'}${moverBadge(d)}</td>
       ${COL_KEYS.map(k=> k==='smartmoney' ? smartCell(d) : statCell(d[k])).join('')}${ltCell(d)}`}
     </tr>`).join('');
 }
@@ -699,9 +876,13 @@ function wireFilters(){
     let v=Math.max(0,Math.min(10, Math.round(+ns.value||0))); rs.value=v; fillSmart(); scheduleRender();
   });
   document.getElementById("f-sector").addEventListener("change", render);
+  document.getElementById("f-pf").addEventListener("change", render);
   document.getElementById("search").addEventListener("input", scheduleRender);
-  ["lt-good","lt-wait","lt-trap","sm-congress","sm-insider","sm-buyback","sm-short","mv-up","mv-down","ea-soon","ea-done","ea-filed"].forEach(id=>
-    document.getElementById(id).addEventListener("change", render));
+  Object.keys(TOGS).forEach(id=>document.getElementById(id).addEventListener("change", render));
+  PF_NUM.forEach(([id])=>document.getElementById(id).addEventListener("input", scheduleRender));
+  const ra=document.getElementById('r-ans'), na=document.getElementById('n-ans'), fillA=()=>{ ra.style.backgroundSize=(ra.value/5*100)+'% 100%'; };
+  ra.addEventListener('input', ()=>{ na.value=ra.value; fillA(); scheduleRender(); });
+  na.addEventListener('input', ()=>{ const v=Math.max(0,Math.min(5, Math.round((+na.value||0)*2)/2)); ra.value=v; fillA(); scheduleRender(); });
 }
 
 document.getElementById("reset").addEventListener("click", ()=>{
@@ -709,12 +890,15 @@ document.getElementById("reset").addEventListener("click", ()=>{
   // slider SMART torna a 0 (neutro: mostra tutti), non al minimo
   const rs=document.getElementById("r-smart"), ns=document.getElementById("n-smart");
   rs.value=0; ns.value=0; rs.style.backgroundSize="0% 100%";
-  document.getElementById("f-sector").value=""; document.getElementById("search").value="";
-  ["lt-good","lt-wait","lt-trap","sm-congress","sm-insider","sm-buyback","sm-short","mv-up","mv-down","ea-soon","ea-done","ea-filed"].forEach(id=>document.getElementById(id).checked=false);
+  document.getElementById("f-sector").value=""; document.getElementById("f-pf").value=""; document.getElementById("search").value="";
+  Object.keys(TOGS).forEach(id=>document.getElementById(id).checked=false);
+  PF_NUM.forEach(([id])=>{ document.getElementById(id).value=''; });
+  document.getElementById('r-ans').value=0; document.getElementById('n-ans').value=0; document.getElementById('r-ans').style.backgroundSize='0% 100%';
   render();
 });
 
 buildFilters();
+buildXFilters();
 wireFilters();
 
 // ─── MODALITA' PORTAFOGLIO (stocks.html?pf=<id>) ────────────────────────────────────────
@@ -817,18 +1001,18 @@ function renderPfPanel(){
   el.hidden = false;
   const held = PF.holdings.map(h=>h.ticker);
   const byTk = Object.fromEntries(DATA.map(d=>[d.ticker,d]));
-  const head = `<div class="pfhdr"><div><div class="pfey">${CPOS && isPast() ? L('Ranking','Classifica') : L('Current ranking','Classifica attuale')}</div>
+  const head = `<div class="pfhdr"><div><div class="pfey">${PF.candidates && PF.candidates.event ? L('Candidates to enter','Candidati ad entrare') : CPOS && isPast() ? L('Ranking','Classifica') : L('Current ranking','Classifica attuale')}</div>
     <div class="pfnm">${PF.name.split('—')[0].trim()}</div></div>
     <a class="pfback" href="portfolio.html?pf=${PF.id}">${L('Back to the portfolio','Torna al portafoglio')} &rarr;</a></div>`;
   if(CPOS){
     // data del ranking (con frecce per andare indietro e avanti) + le regole del portafoglio in ordine
     const ds = chDates(), cd = CDATE || PF.candidates.date, i = ds.indexOf(cd), last = ds.length-1;
-    const nav = ds.length ? `<div class="cdate"><span class="lb">${L('ranking of','classifica del')}</span>
+    const nav = ds.length ? `<div class="cdate"><span class="lb">${PF.candidates && PF.candidates.event ? L('candidates of','candidati del') : L('ranking of','classifica del')}</span>
         <span class="arr ${i<=0?'off':''}" title="${L('previous session','seduta precedente')}" onclick="setCDate(-1)">&#9664;</span>
         <select onchange="setCDate(this.value)">${ds.slice().reverse().map(d=>`<option value="${d}" ${d===cd?'selected':''}>${d}${d===ds[last]?L(' (latest)',' (ultima)'):''}</option>`).join('')}</select>
         <span class="arr ${i>=last?'off':''}" title="${L('next session','seduta successiva')}" onclick="setCDate(1)">&#9654;</span>
         ${i<last?`<span class="today" onclick="setCDate('${ds[last]}')">${L('back to latest',"torna all'ultima")}</span>`:''}</div>`
-      : `<div class="cdate"><span class="lb">${L('ranking of','classifica del')}</span> ${cd}</div>`;
+      : `<div class="cdate"><span class="lb">${PF.candidates && PF.candidates.event ? L('candidates of','candidati del') : L('ranking of','classifica del')}</span> ${cd}</div>`;
     const R = chPf() && chPf().rules;
     const rules = R ? `<div class="rgrid">
         <div class="rk">${L('FILTERS','FILTRI')}</div><div>${R.filters.map(x=>`<span class="rchip">${esc(x)}</span>`).join('')}</div>
@@ -883,6 +1067,7 @@ Promise.all([fetch('ranking.json?v='+Date.now()).then(r=>r.json()),
     ETFS = pj.rows.filter(r=>r.cls!=='stock').map(r=>Object.assign({sector:''}, r));
   }
   if(!CLS_LAB[CLS]) CLS = 'stock';
+  if(VIEW==='analysis') CLS = 'stock';
   if(CLS!=='stock' && CLS!=='all') VIEW = 'perf';
   if(VIEW==='perf' && !isStockCls()){ sortKey = 'r1y'; sortDir = -1; }
   renderModebar(); renderHead();
@@ -930,6 +1115,13 @@ Promise.all([fetch('ranking.json?v='+Date.now()).then(r=>r.json()),
   const sel = document.getElementById("f-sector");
   secs.forEach(s=>{ const o=document.createElement("option"); o.value=s; o.textContent=secName(s); sel.appendChild(o); });
 
+  // schede di analisi e portafogli dei titoli (vista ANALISI): arrivano dopo, la tabella si ridisegna
+  Promise.all([fetch('analysis/index.json?v='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null),
+               fetch('stock_portfolios.json?v='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([ax, sp])=>{
+    ANX = (ax && ax.stocks) || {}; SPF = sp || {held:{}, candidate:{}};
+    anAttach(); renderModebar();
+    if(VIEW==='analysis'){ if(!Object.keys(ANX).length) VIEW = 'factors'; else if(sortKey==='rank'){ sortKey = 'an_score'; sortDir = -1; } renderHead(); render(); }
+  });
   const pfId = new URLSearchParams(location.search).get("pf");
   if(!pfId){ render(); return; }
   // in modalita' portafoglio servono anche i suoi filtri e le sue posizioni
