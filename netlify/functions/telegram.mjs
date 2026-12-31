@@ -2,6 +2,7 @@
 // risposta subito senza un server sempre acceso. Gli iscritti stanno in Netlify Blobs: {chat_id: {pids: [...]}}.
 //   Telegram -> POST (header X-Telegram-Bot-Api-Secret-Token)   comandi e pulsanti
 //   giro notturno (src/notify/telegram_notify.py) -> GET ?subs=1 / POST ?subs=1 (header X-Secret)   iscritti / rimozioni
+//   valutazioni di Claude sul PC (run_eval.ps1)   -> POST ?evalbeat=1 (header X-Secret)  battito, letto da stale-watch
 // La chiave segreta e' derivata dal token (sha256), quindi non serve una seconda variabile: basta TELEGRAM_KEY
 // nelle variabili d'ambiente di Netlify. Di ogni utente si salva solo l'id della chat e i portafogli scelti.
 import { getStore } from "@netlify/blobs";
@@ -189,6 +190,17 @@ export default async (req) => {
       if (v && v.gaps) chats.push(b.key);
     }
     return Response.json(chats);
+  }
+  // 31/12 BATTITO DELLE VALUTAZIONI DI CLAUDE (chiesto dall'utente: sapere dopo le 13 se il giro sul PC e' andato):
+  // run_eval.ps1 lo manda all'inizio (started) e alla fine (ok / fail); stale-watch avvisa se manca. Nello store degli
+  // avvisi, non in "telegram" (li' ogni chiave e' una chat).
+  if (url.searchParams.has("evalbeat")) {
+    if (req.method !== "POST" || req.headers.get("x-secret") !== SECRET()) return new Response("forbidden", { status: 403 });
+    const b = await req.json();
+    const st = getStore({ name: "telegram-alerts", consistency: "strong" });
+    await st.setJSON("claude-eval", { status: String(b.status || ""), slot: String(b.slot || ""), day: String(b.day || ""),
+      at: new Date().toISOString() });
+    return Response.json({ ok: true });
   }
   if (url.searchParams.has("subs")) {                       // giro notturno: elenco iscritti / rimozioni
     if (req.headers.get("x-secret") !== SECRET()) return new Response("forbidden", { status: 403 });

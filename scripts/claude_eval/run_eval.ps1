@@ -10,6 +10,8 @@
 #   4. LO SCRIPT, non Claude: commit e push del SOLO data/claude_evaluations.json nel repo dei dati (publish_store,
 #      riprova dopo un pull se il push e' respinto); credenziali di Git Credential Manager gia' salvate su questo PC
 #   5. verdetti su Telegram (evaluations notify); avviso se restano titoli non valutati o qualcosa fallisce
+#   6. (31/12, chiesto dall'utente) giro del POMERIGGIO: messaggio su Telegram anche quando va tutto bene, e un
+#      battito (inizio/fine) alla funzione del bot: stale-watch su Netlify avvisa se il giro non parte o non finisce
 # Log in <copia>\..\stock_arena_eval_logs\.
 # Il PC resta sveglio finche' il giro non finisce (25/12: svegliato alle 8:02 dall'attivita', si era riaddormentato
 # durante il git pull ed era ripartito solo alle 13:39, quando l'utente l'ha aperto).
@@ -34,6 +36,13 @@ Add-Type -Namespace StockArena -Name Power -MemberDefinition '[DllImport("kernel
 function Send-Alert([string]$text) {
     python -c "import sys; from src.notify.telegram_notify import alert_admins; alert_admins(sys.argv[1])" $text
 }
+function Send-Beat([string]$status) {
+    python -c "import sys; from src.notify.telegram_notify import eval_beat; eval_beat(*sys.argv[1:4])" $status $slot $today
+}
+$slot = if ((Get-Date).Hour -ge 12) { "pm" } else { "am" }
+$today = Get-Date -Format "yyyy-MM-dd"
+$outcome = "fail"      # ok solo se il giro arriva in fondo; i fallimenti hanno gia' il loro avviso
+$summary = ""
 
 try {
     Set-Location $Repo
@@ -45,6 +54,7 @@ try {
         if ($line) { $env:TELEGRAM_KEY = ($line.Line -split "=", 2)[1].Trim().Trim('"') }
     }
 
+    Send-Beat "started"
     git pull --rebase --autostash
     if ($LASTEXITCODE -ne 0) { Send-Alert "Claude evaluations: git pull failed in the evaluation copy, nothing evaluated."; exit 1 }
     # 30/12: se la copia non ha ancora i dati in store\ (es. creata prima della divisione codice/dati del 26/12), li
@@ -58,7 +68,7 @@ try {
     if ($LASTEXITCODE -ne 0) { Send-Alert "Claude evaluations: git pull of the data repo failed in the evaluation copy, nothing evaluated."; exit 1 }
 
     $todo = python -m src.research.evaluations todo --open --json | ConvertFrom-Json
-    if (-not $todo -or @($todo).Count -eq 0) { Write-Output "niente da valutare"; exit 0 }
+    if (-not $todo -or @($todo).Count -eq 0) { Write-Output "niente da valutare"; $outcome = "ok"; $summary = "nothing to evaluate"; exit 0 }
     Write-Output ("da valutare: " + (@($todo) | ForEach-Object { "$($_.source) $($_.ticker) $($_.signal_date)" }) -join ", ")
 
     # claude.exe: quello installato (sul PATH) o il piu' recente dentro l'estensione di VS Code
@@ -88,13 +98,21 @@ try {
     $left = python -m src.research.evaluations todo --open --json | ConvertFrom-Json
     if ($left -and @($left).Count -gt 0) {
         Send-Alert ("Claude evaluations: still to evaluate " + ((@($left) | ForEach-Object { "$($_.ticker) ($($_.source))" }) -join ", ") + " - slots stay empty if not rated before the open.")
+        $summary = "$(@($todo).Count - @($left).Count) of $(@($todo).Count) evaluated, $(@($left).Count) still open (see the alert)"
+    } else {
+        $summary = "$(@($todo).Count) evaluated (verdicts in the messages above)"
     }
+    $outcome = "ok"
 }
 catch {
     Send-Alert ("Claude evaluations: the scheduled run failed (" + $_.Exception.Message + ").")
     exit 1
 }
 finally {
+    Send-Beat $outcome
+    if ($slot -eq "pm" -and $outcome -eq "ok") {
+        Send-Alert ([string][char]0x2705 + " <b>Claude evaluations</b>, run of $(Get-Date -Format HH:mm): OK, $summary.")
+    }
     [void][StockArena.Power]::SetThreadExecutionState([uint32]"0x80000000")
     Stop-Transcript | Out-Null
 }

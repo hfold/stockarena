@@ -251,6 +251,20 @@ def alert_admins(text: str) -> int:
     return n
 
 
+def eval_beat(status: str, slot: str, day: str) -> bool:
+    """31/12: battito del giro delle valutazioni di Claude sul PC (run_eval.ps1): status started|ok|fail, slot am|pm,
+    day = data locale. Lo legge stale-watch su Netlify, che avvisa se il giro del pomeriggio non parte o non finisce.
+    Non solleva mai."""
+    try:
+        token = _token()
+        _http(_site() + FN + "?evalbeat=1", body={"status": status, "slot": slot, "day": day},
+              headers={"X-Secret": _secret(token)}, method="POST")
+        return True
+    except BaseException as e:
+        print(f"  telegram: battito delle valutazioni non mandato ({e})")
+        return False
+
+
 def etoro_watchdog(today: str = None):
     """Testo dell'avviso se il giro eToro dell'ULTIMA SEDUTA non c'e' stato (data/etoro_status.json non e' di quel
     giorno: avvio da Netlify/GitHub fallito), None se tutto a posto o eToro spento."""

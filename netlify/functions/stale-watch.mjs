@@ -42,8 +42,52 @@ async function adminChats() {
   return chats;
 }
 
+// 31/12 VALUTAZIONI DI CLAUDE SUL PC (chiesto dall'utente: sapere dopo le 13 se il giro e' andato). run_eval.ps1 manda
+// un battito alla funzione del bot (?evalbeat=1): started all'inizio, ok / fail alla fine. Nei giorni del task (lun-ven,
+// ora di Roma): dalle 14 avvisa se il giro del pomeriggio non e' partito (PC spento o sospeso), dalle 15 se e' partito ma
+// non e' finito. Un avviso per tipo al giorno; ok e fail li comunica gia' il PC (messaggio o avviso).
+const EVAL_FROM = "2027-01-01";     // primo giorno col battito (il giro del 31/12 e' partito prima che esistesse)
+export function evalCheck(beat, now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric",
+    month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false, weekday: "short" })
+    .formatToParts(now).map(x => [x.type, x.value]));
+  const day = `${p.year}-${p.month}-${p.day}`, hour = Number(p.hour) % 24;
+  if (day < EVAL_FROM || ["Sat", "Sun"].includes(p.weekday) || hour < 14) return null;
+  const pm = beat && beat.day === day && beat.slot === "pm";
+  if (!pm) return { day, kind: "missing", text: `⚠️ <b>Claude evaluations</b>: the 13:00 run on the PC did not start today `
+    + `(${day}). Is the PC on? Signals not rated before the next open stay empty.` };
+  if (beat.status === "started" && hour >= 15) return { day, kind: "stuck", text: `⚠️ <b>Claude evaluations</b>: the 13:00 `
+    + `run started but has not finished after 2 hours (${day}). Check the PC or the log in stock_arena_eval_logs.` };
+  return null;
+}
+
+async function evalWatch(state) {
+  const e = evalCheck(await state.get("claude-eval", { type: "json" }));
+  if (!e) return null;
+  const sent = (await state.get("claude-eval-alert", { type: "json" })) || {};
+  if (sent[e.kind] === e.day) return null;
+  await state.setJSON("claude-eval-alert", { ...sent, [e.kind]: e.day });
+  return e.text;
+}
+
+async function send(text) {
+  const chats = await adminChats();
+  let n = 0;
+  for (const chat of chats) {
+    const r = await api("sendMessage", { chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true });
+    if (r.ok) n++; else console.log(`chat ${chat}: ${JSON.stringify(r).slice(0, 200)}`);
+  }
+  return [n, chats.length];
+}
+
 export default async () => {
   if (!TOKEN) return new Response("TELEGRAM_KEY missing", { status: 500 });
+  try {
+    const t = await evalWatch(getStore({ name: "telegram-alerts", consistency: "strong" }));
+    if (t) console.log(`valutazioni di Claude: avviso a ${(await send(t)).join("/")} chat`);
+  } catch (e) {
+    console.log(`controllo delle valutazioni non riuscito: ${e}`);
+  }
   let s;
   try {
     s = await (await fetch(`${SITE}/data_status.json?v=${Date.now()}`)).json();
@@ -64,14 +108,9 @@ export default async () => {
     text = `✅ <b>Data updated again</b>: prices now reach the close of ${c.last}.`;
   }
   if (!text) return new Response(c.stale ? "stale, already sent" : "ok");
-  const chats = await adminChats();
-  let n = 0;
-  for (const chat of chats) {
-    const r = await api("sendMessage", { chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true });
-    if (r.ok) n++; else console.log(`chat ${chat}: ${JSON.stringify(r).slice(0, 200)}`);
-  }
+  const [n, nchats] = await send(text);
   await state.setJSON("stale", c.stale ? { expected: c.expected, sent: new Date().toISOString() } : {});
-  console.log(`${c.stale ? "stale" : "back"}: ${n}/${chats.length} chat`);
+  console.log(`${c.stale ? "stale" : "back"}: ${n}/${nchats} chat`);
   return new Response(`sent ${n}`);
 };
 
