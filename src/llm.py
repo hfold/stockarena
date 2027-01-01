@@ -15,11 +15,22 @@ I modelli gpt-oss "ragionano" prima di rispondere: max_tokens deve lasciare spaz
 
 Uso:  from src.llm import chat_json
       res = chat_json([{"role": "user", "content": prompt}], tier="small")   # -> dict o None
+
+CLAUDE SUL PC (01/01/2027, deciso con l'utente): brief, voti degli 8-K e verifica dei buyback li fa Claude sul PC
+(src.orchestrate.pc_llm, dall'attivita' pianificata delle valutazioni), con l'abbonamento: niente chiave API.
+WHERE = "pc" -> il giro su GitHub salta questi passi (skip_here()); il codice di Groq/Gemini resta intatto e
+WHERE = "github" lo riaccende com'era. Sul PC LLM_PROVIDER=claude manda OGNI chiamata di chat_json a `claude -p`
+(senza strumenti, prompt di sistema minimo: ~900 token di contorno), qualunque fornitore chiedesse il chiamante.
 """
+import glob
 import json
 import os
 import re
+import shutil
 import ssl
+import subprocess
+import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -59,9 +70,18 @@ PROVIDERS = [
 ]
 GEMINI_CHECK = "gemini:gemini-3-flash-preview"
 EFFORT = {"small": "low", "large": "medium"}
+WHERE = "pc"                  # "pc": brief/8-K/buyback con Claude sul PC, saltati su GitHub; "github": come prima
+# modelli di Claude (alias di claude -p: seguono l'ultima versione). Il CONTROLLORE del brief (chi chiedeva Gemini)
+# e' Sonnet: un modello diverso da chi scrive, come era Gemini per gpt-oss.
+CLAUDE_MODELS = {"small": "opus", "large": "opus", "check": "sonnet"}
+CLAUDE_SYSTEM = "You are a JSON API. Reply with one valid JSON object only: no prose, no code fences."
 LAST_ERROR = None             # ultimo errore (fornitore, codice, messaggio): finisce nei file di stato
 LAST_MODEL = None             # "fornitore:modello" dell'ultima risposta riuscita (gli score lo registrano)
 LAST_USAGE = {}               # token dell'ultima risposta riuscita (prompt_tokens, completion_tokens, total_tokens)
+# REGISTRO DELLE CHIAMATE A CLAUDE (01/01/2027): con LLM_USAGE_LOG=<file> ogni tentativo di _chat_claude aggiunge una
+# riga JSON (passo LLM_STEP, modello, secondi, token, errore). pc_llm lo riassume in data/pc_llm_status.json: sul PC
+# non c'e' il log di GitHub Actions, la traccia di cosa e' andato storto resta cosi' anche nel repo dei dati.
+_USAGE_LOCK = threading.Lock()
 
 
 def _paid_policy(name: str) -> bool:
@@ -93,13 +113,62 @@ def _key(name: str) -> str | None:
     return None
 
 
+def claude_on() -> bool:
+    """Chiamate a Claude (claude -p) al posto di Groq/Gemini: solo sul PC, con LLM_PROVIDER=claude."""
+    return os.environ.get("LLM_PROVIDER") == "claude"
+
+
+def skip_here() -> bool:
+    """Il passo LLM (brief, 8-K, buyback) si salta qui: sul giro di GitHub quando lo fa Claude sul PC."""
+    return WHERE == "pc" and os.environ.get("GITHUB_ACTIONS") == "true"
+
+
 def available() -> list:
     """Nomi dei fornitori con una chiave configurata."""
+    if claude_on():
+        return ["claude"]
     return [p["name"] for p in PROVIDERS if not p.get("explicit") and _key(p["key"])]
 
 
 def has_gemini() -> bool:
+    if claude_on():                                  # il controllore c'e': Sonnet (CLAUDE_MODELS["check"])
+        return True
     return any(p["name"].startswith("gemini") and _key(p["key"]) for p in PROVIDERS)
+
+
+def _claude_exe() -> str | None:
+    """claude sul PATH o il piu' recente dentro l'estensione di VS Code (come run_eval.ps1)."""
+    exe = shutil.which("claude")
+    if exe:
+        return exe
+    found = glob.glob(os.path.expanduser(
+        "~/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude.exe"))
+    return max(found, key=os.path.getmtime) if found else None
+
+
+def _claude(messages: list, model: str, effort: str, timeout: int) -> tuple:
+    """Una chiamata a `claude -p` senza strumenti ne' impostazioni del progetto; (testo, usage, modello vero)."""
+    exe = _claude_exe()
+    if not exe:
+        raise RuntimeError("claude non trovato (PATH o estensione di VS Code)")
+    cmd = [exe, "-p", "--model", model, "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+           "--no-session-persistence", "--system-prompt", CLAUDE_SYSTEM, "--output-format", "json"]
+    if effort in ("low", "medium", "high"):
+        cmd += ["--effort", effort]
+    p = subprocess.run(cmd, input="\n\n".join(m["content"] for m in messages), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=timeout, cwd=tempfile.gettempdir())
+    try:
+        out = json.loads(p.stdout)
+    except Exception:
+        raise RuntimeError(f"claude uscita {p.returncode}: {(p.stderr or p.stdout).strip()[:1000]}")
+    if out.get("is_error") or out.get("subtype") != "success":
+        raise RuntimeError(f"claude: {str(out.get('result') or out.get('api_error_status') or out.get('subtype'))[:1000]}")
+    u = out.get("usage") or {}
+    tin = sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    used = next((m for m in (out.get("modelUsage") or {}) if not m.startswith("claude-haiku")), model)
+    return out.get("result") or "", {"prompt_tokens": tin, "completion_tokens": u.get("output_tokens"),
+                                     "total_tokens": tin + (u.get("output_tokens") or 0),
+                                     "cost_usd": out.get("total_cost_usd")}, used
 
 
 def _post(p: dict, key: str, body: dict, timeout: int) -> dict:
@@ -152,6 +221,8 @@ def chat_json(messages: list, tier: str = "small", max_tokens: int = 4000, timeo
     fast = os.environ.get("LLM_FAST") == "1"
     if fast:
         tries, timeout = 1, min(timeout, 20)
+    if claude_on():
+        return _chat_claude(messages, tier, timeout, tries, log, effort, model, meta)
     if not available():
         LAST_ERROR = meta["error"] = "nessuna chiave LLM configurata (GROQ_API_KEY / OPENROUTER_API_KEY)"
     if model:
@@ -226,3 +297,47 @@ def chat_json(messages: list, tier: str = "small", max_tokens: int = 4000, timeo
                 if not fast:
                     time.sleep(3 * (k + 1))
     return None
+
+
+def _chat_claude(messages, tier, timeout, tries, log, effort, model, meta) -> dict | None:
+    """chat_json con Claude: chi chiedeva Gemini (il controllore) ha Sonnet, tutti gli altri Opus. Stesse regole
+    di risposta (il primo oggetto JSON nel testo), stessi LAST_* e meta."""
+    global LAST_ERROR, LAST_MODEL, LAST_USAGE
+    want = CLAUDE_MODELS["check"] if (model or "").startswith("gemini") else CLAUDE_MODELS.get(tier, "opus")
+    for k in range(max(tries, 2)):                   # almeno 2: una risposta senza JSON di solito si sistema
+        t0, usage, used = time.time(), {}, want
+        try:
+            text, usage, used = _claude(messages, want, effort, max(timeout, 600))
+            m = re.search(r"\{.*\}", text, re.DOTALL)
+            if not m:
+                raise ValueError(f"risposta senza JSON: {text[:300]!r}")
+            res = json.loads(m.group())
+            LAST_MODEL, LAST_USAGE = f"claude:{used}", usage
+            meta.update(model=LAST_MODEL, usage=usage, error=None)
+            _usage_log(used, time.time() - t0, usage, None)
+            if log:
+                print(f"  [llm claude] {used} {time.time() - t0:.0f}s, token {usage.get('prompt_tokens')} -> "
+                      f"{usage.get('completion_tokens')}", flush=True)
+            return res
+        except Exception as e:
+            LAST_ERROR = meta["error"] = f"claude {type(e).__name__}: {str(e)[:300]}"
+            _usage_log(used, time.time() - t0, usage, f"{type(e).__name__}: {str(e)[:1000]}")
+            if log:                                  # nel log il messaggio intero, nei file di stato 300 caratteri
+                print(f"  [llm claude] {type(e).__name__}: {str(e)[:1000]} (tentativo {k + 1})", flush=True)
+            time.sleep(5 * (k + 1))
+    return None
+
+
+def _usage_log(model: str, seconds: float, usage: dict, error: str | None):
+    """Una riga nel registro LLM_USAGE_LOG, se c'e' (vedi _USAGE_LOCK). Mai un errore per colpa del registro."""
+    path = os.environ.get("LLM_USAGE_LOG")
+    if not path:
+        return
+    row = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "step": os.environ.get("LLM_STEP") or "?", "model": model,
+           "seconds": round(seconds, 1), "in": (usage or {}).get("prompt_tokens") or 0,
+           "out": (usage or {}).get("completion_tokens") or 0, "error": error}
+    try:
+        with _USAGE_LOCK, open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except Exception:
+        pass

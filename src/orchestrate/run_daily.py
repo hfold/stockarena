@@ -38,6 +38,7 @@ import datetime
 
 
 from src.paths import ROOT_DIR   # tutti i sotto-processi girano da qui (per importare 'src')
+from src import llm              # llm.skip_here(): brief e 8-K fatti da Claude sul PC (01/01/2027)
 
 
 def sync_memory():
@@ -121,6 +122,72 @@ def _snap_asof(day: str):
         return json.load(open(os.path.join(ROOT_DIR, "web", "daily", f"{day}.json"), encoding="utf-8")).get("market_asof")
     except Exception:
         return None
+
+
+def release_block(py: str, llm_errors: list, rebuild: bool = True):
+    """4e: voti degli 8-K (giorni rimasti incompleti, giorno prima, buchi recenti, poi l'ultimo giorno). Dal giro
+    quotidiano e, con llm.WHERE = "pc", da Claude sul PC (src.orchestrate.pc_llm, rebuild=False: i portafogli AI li
+    rifa' il giro di esportazione su GitHub). Gli errori finiscono in llm_errors."""
+    # giorni precedenti con titoli rimasti senza voto (data/release_pending.json): si rifanno solo quelli
+    try:
+        _pend = json.load(open(os.path.join(ROOT_DIR, "data", "release_pending.json"), encoding="utf-8"))
+    except Exception:
+        _pend = {}
+    def _pend_msg(d=None):                  # titoli rimasti senza voto, per la mail di GitHub
+        try:
+            allp = json.load(open(os.path.join(ROOT_DIR, "data", "release_pending.json"), encoding="utf-8"))
+        except Exception:
+            allp = {}
+        d = d or (max(allp) if allp else None)   # senza giorno: il piu' recente rimasto incompleto
+        left = list(allp.get(d) or [])
+        return (f"{d}: {len(left)} comunicati 8-K senza voto ({', '.join(left[:15])}) -> giorno NON pubblicato, "
+                "portafogli AI senza quel giorno; il giro dopo rifa' solo quelli") if left else "vedi il log dello step"
+    _redo = sorted(_pend)[-3:]               # al massimo gli ultimi 3 giorni: piu' vecchi non servono piu'
+    # RICONTROLLO DEL GIORNO PRIMA (04/11): un 8-K che al momento del giro non era ancora nell'elenco EDGAR non
+    # risulta "fallito", semplicemente manca (LNT il 30/10). Rifacendo il giorno precedente si valutano SOLO i
+    # titoli senza nessun voto (i voti gia' pubblicati restano), con l'orario di adesso: niente retroattivi.
+    try:
+        _days = sorted(glob.glob(os.path.join(ROOT_DIR, "web", "daily", "2*.json")))
+        _prev = os.path.basename(_days[-2])[:10] if len(_days) >= 2 else None
+    except Exception:
+        _prev = None
+    if _prev and _prev not in _redo:
+        _redo.append(_prev)
+    # BUCHI NELLE ULTIME GIORNATE (10/12): anche le giornate piu' vecchie del giorno prima con 8-K senza voto
+    # (giro saltato, elenco EDGAR incompleto allora). Voto con l'orario di adesso: niente ingressi retroattivi.
+    try:
+        from src.brief.release_score import incomplete_days
+        _gaps = incomplete_days([os.path.basename(p)[:10] for p in _days[-11:-1]])
+        if _gaps:
+            print(f"  release score: giornate con 8-K senza voto da completare: {_gaps}")
+        _redo += [d for d in _gaps if d not in _redo]
+    except Exception as e:
+        print(f"  [WARN] controllo dei buchi nei voti 8-K non riuscito: {e}")
+    for _d in sorted(_redo):
+        if not step(f"4e Comunicati 8-K da completare del {_d}", [py, "-m", "src.brief.release_score", "--day", _d]):
+            llm_errors.append({"step": f"4e release score {_d}", "error": _pend_msg(_d)})
+    if not step("4e Aspetti dai comunicati 8-K (LLM)", [py, "-m", "src.brief.release_score"]):
+        print("  [WARN] release score incompleto: il giorno non e' pubblicato, portafogli AI senza i voti di oggi")
+        llm_errors.append({"step": "4e release score", "error": _pend_msg()})
+    # 4f. I portafogli AI usano gli score: ricostruiti DOPO il news score del giorno. Non bloccante.
+    elif rebuild and not step("4f AI portfolio con gli score di oggi", [py, "-m", "src.portfolio.ai_news_portfolio"]):
+        print("  [WARN] ai_news_portfolio fallito: restano gli stati del passo 2l")
+    # avviso del fornitore (modello ritirato, Groq giu'): messaggio chiaro nella mail
+    _alf = os.path.join(ROOT_DIR, "data", "release_alert.json")
+    try:
+        llm_errors.append({"step": "4e release score", "error": json.load(open(_alf, encoding="utf-8"))["error"]})
+        os.remove(_alf)
+    except Exception:
+        pass
+    # titoli pubblicati come NON valutati (2 giri falliti): il giorno e' uscito, ma l'avviso arriva lo stesso
+    _skp = os.path.join(ROOT_DIR, "data", "release_skipped.json")
+    try:
+        for _d, _tks in json.load(open(_skp, encoding="utf-8")).items():
+            llm_errors.append({"step": f"4e release score {_d}", "error": f"{len(_tks)} comunicati 8-K pubblicati "
+                               f"come NON valutati dopo 2 giri falliti ({', '.join(_tks)}): i portafogli AI non li comprano"})
+        os.remove(_skp)
+    except Exception:
+        pass
 
 
 def main():
@@ -346,6 +413,9 @@ def main():
         # 4d. BRIEF LLM sui dati della pagina NEWS (~1-2 minuti l'uno). Uno per pagina: una pagina che ce l'ha gia'
         # (giro di recupero) non si rifa' (spesa LLM inutile). La pagina del lunedi' ha l'edizione weekend. NON
         # bloccante: senza chiave o con il fornitore giu' la pagina resta con i soli dati.
+        if _built and llm.skip_here():         # 01/01/2027: il brief lo fa Claude sul PC (src.orchestrate.pc_llm)
+            print(f"\n>> 4d Brief LLM {', '.join(_built)}: lo fa Claude sul PC (llm.WHERE = 'pc'), qui si salta")
+            _built = []
         for _d in _built:
             if os.path.exists(os.path.join(ROOT_DIR, "data", "briefs", f"{_d}.json")):
                 print(f"\n>> 4d Brief LLM {_d}: gia' fatto per la seduta {_snap_asof(_d)}, non si rifa'")
@@ -360,67 +430,11 @@ def main():
     # 4e. ASPETTI dai COMUNICATI UFFICIALI (8-K su EDGAR) di ogni societa' con un 8-K rilevante (LLM che
     # estrae numeri e fatti, confronti nel codice). Dal 30/10 sostituisce il news score sulle notizie
     # (troppo rumore, deciso con l'utente). Storicizzato in data/release_scores.csv. NON bloccante.
-    if os.path.exists(os.path.join(ROOT_DIR, "web", "daily", "index.json")):
-        # giorni precedenti con titoli rimasti senza voto (data/release_pending.json): si rifanno solo quelli
-        try:
-            _pend = json.load(open(os.path.join(ROOT_DIR, "data", "release_pending.json"), encoding="utf-8"))
-        except Exception:
-            _pend = {}
-        def _pend_msg(d=None):                  # titoli rimasti senza voto, per la mail di GitHub
-            try:
-                allp = json.load(open(os.path.join(ROOT_DIR, "data", "release_pending.json"), encoding="utf-8"))
-            except Exception:
-                allp = {}
-            d = d or (max(allp) if allp else None)   # senza giorno: il piu' recente rimasto incompleto
-            left = list(allp.get(d) or [])
-            return (f"{d}: {len(left)} comunicati 8-K senza voto ({', '.join(left[:15])}) -> giorno NON pubblicato, "
-                    "portafogli AI senza quel giorno; il giro dopo rifa' solo quelli") if left else "vedi il log dello step"
-        _redo = sorted(_pend)[-3:]               # al massimo gli ultimi 3 giorni: piu' vecchi non servono piu'
-        # RICONTROLLO DEL GIORNO PRIMA (04/11): un 8-K che al momento del giro non era ancora nell'elenco EDGAR non
-        # risulta "fallito", semplicemente manca (LNT il 30/10). Rifacendo il giorno precedente si valutano SOLO i
-        # titoli senza nessun voto (i voti gia' pubblicati restano), con l'orario di adesso: niente retroattivi.
-        try:
-            _days = sorted(glob.glob(os.path.join(ROOT_DIR, "web", "daily", "2*.json")))
-            _prev = os.path.basename(_days[-2])[:10] if len(_days) >= 2 else None
-        except Exception:
-            _prev = None
-        if _prev and _prev not in _redo:
-            _redo.append(_prev)
-        # BUCHI NELLE ULTIME GIORNATE (10/12): anche le giornate piu' vecchie del giorno prima con 8-K senza voto
-        # (giro saltato, elenco EDGAR incompleto allora). Voto con l'orario di adesso: niente ingressi retroattivi.
-        try:
-            from src.brief.release_score import incomplete_days
-            _gaps = incomplete_days([os.path.basename(p)[:10] for p in _days[-11:-1]])
-            if _gaps:
-                print(f"  release score: giornate con 8-K senza voto da completare: {_gaps}")
-            _redo += [d for d in _gaps if d not in _redo]
-        except Exception as e:
-            print(f"  [WARN] controllo dei buchi nei voti 8-K non riuscito: {e}")
-        for _d in sorted(_redo):
-            if not step(f"4e Comunicati 8-K da completare del {_d}", [py, "-m", "src.brief.release_score", "--day", _d]):
-                llm_errors.append({"step": f"4e release score {_d}", "error": _pend_msg(_d)})
-        if not step("4e Aspetti dai comunicati 8-K (LLM)", [py, "-m", "src.brief.release_score"]):
-            print("  [WARN] release score incompleto: il giorno non e' pubblicato, portafogli AI senza i voti di oggi")
-            llm_errors.append({"step": "4e release score", "error": _pend_msg()})
-        # 4f. I portafogli AI usano gli score: ricostruiti DOPO il news score del giorno. Non bloccante.
-        elif not step("4f AI portfolio con gli score di oggi", [py, "-m", "src.portfolio.ai_news_portfolio"]):
-            print("  [WARN] ai_news_portfolio fallito: restano gli stati del passo 2l")
-        # avviso del fornitore (modello ritirato, Groq giu'): messaggio chiaro nella mail
-        _alf = os.path.join(ROOT_DIR, "data", "release_alert.json")
-        try:
-            llm_errors.append({"step": "4e release score", "error": json.load(open(_alf, encoding="utf-8"))["error"]})
-            os.remove(_alf)
-        except Exception:
-            pass
-        # titoli pubblicati come NON valutati (2 giri falliti): il giorno e' uscito, ma l'avviso arriva lo stesso
-        _skp = os.path.join(ROOT_DIR, "data", "release_skipped.json")
-        try:
-            for _d, _tks in json.load(open(_skp, encoding="utf-8")).items():
-                llm_errors.append({"step": f"4e release score {_d}", "error": f"{len(_tks)} comunicati 8-K pubblicati "
-                                   f"come NON valutati dopo 2 giri falliti ({', '.join(_tks)}): i portafogli AI non li comprano"})
-            os.remove(_skp)
-        except Exception:
-            pass
+    # 01/01/2027: con llm.WHERE = "pc" i voti li da' Claude sul PC (src.orchestrate.pc_llm): qui si salta tutto il 4e
+    if llm.skip_here():
+        print("\n>> 4e Aspetti dai comunicati 8-K (LLM): li fa Claude sul PC (llm.WHERE = 'pc'), qui si salta")
+    elif os.path.exists(os.path.join(ROOT_DIR, "web", "daily", "index.json")):
+        release_block(py, llm_errors)
     # 4e-bis. COMUNICATI VOTATI e NOTIZIE per la pagina del titolo (18/12): 8-K di ogni societa' coi voti
     # del passo 4e -> web/releases/<TICKER>.json, articoli dei 30 giorni -> web/tnews/. Non bloccante: la pagina mostra l'ultimo export riuscito.
     if not step("4e Export comunicati e notizie per titolo (releases/, tnews/)", [py, "-m", "src.export.export_releases"]):

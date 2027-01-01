@@ -300,9 +300,15 @@ def run_checks() -> Report:
         try:
             pend = pd.read_csv(p)
             oldest = pd.to_datetime(pend["filed"], errors="coerce").min()
-            r.check(False, f"buyback: {len(pend)} candidati IN ATTESA di verifica LLM (il piu' vecchio del "
-                           f"{oldest.date() if pd.notna(oldest) else '?'}): controlla GROQ_API_KEY e i log",
-                    blocking=False)
+            from src import llm
+            # 01/01/2027: con la verifica di Claude sul PC l'attesa e' normale fino al giro del PC (8:00/13:00 dei
+            # giorni feriali): avviso solo se un candidato aspetta da piu' di 5 giorni
+            late = pd.isna(oldest) or (pd.Timestamp.now() - oldest).days > 5
+            if llm.WHERE != "pc" or late:
+                r.check(False, f"buyback: {len(pend)} candidati IN ATTESA di verifica LLM (il piu' vecchio del "
+                               f"{oldest.date() if pd.notna(oldest) else '?'}): "
+                               + ("il giro di Claude sul PC non li verifica, guarda i suoi log" if llm.WHERE == "pc"
+                                  else "controlla GROQ_API_KEY e i log"), blocking=False)
         except Exception as e:
             r.check(False, f"buyback_pending illeggibile ({e})", blocking=False)
 

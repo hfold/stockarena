@@ -19,13 +19,18 @@ on:
     # 5h dopo la chiusura: margine ampio perche' yfinance abbia consolidato la sessione.
     # 02/12: alle 01:15 UTC EDGAR non ha ancora pubblicato l'indice del giorno prima (esce alle ~22:02 di New York =
     # 03:02 UTC d'inverno): il giro principale e' alle 04:00 UTC, il recupero alle 07:00 (anche se manca l'indice EDGAR).
-    - cron: "0 4 * * 1-6"
+    # 01/01/2027 (deciso con l'utente): tolto, il giro principale lo avvia solo Netlify alle 04:00 UTC (puntuale).
+    # - cron: "0 4 * * 1-6"
     # GIRO DI RECUPERO (17/11, si opera davvero): riparte SOLO se il giro delle 01:15 ha lasciato i prezzi indietro
     # (manca la seduta attesa dal calendario NYSE, o un titolo detenuto / in un ordine non ha prezzo: Yahoo a volte
     # risponde vuoto e un secondo tentativo dopo qualche ora va). Altrimenti esce in un minuto senza toccare nulla.
     # UNO SOLO alle 04:15 UTC (18/11, deciso con l'utente): con i ritardi di GitHub parte gia' a meta' giornata
     # (13:00 UTC), un terzo alle 07:15 arriverebbe a ridosso o dopo l'apertura (14:30 UTC): inutile.
-    - cron: "0 7 * * 1-6"
+    # 01/01/2027: UNICA riserva, un'ora dopo l'avvio di Netlify (04:00 UTC) e al minuto 17 (GitHub sconsiglia l'ora
+    # esatta, dove i ritardi sono peggiori). Il "0 7" partiva alle 14:53-17:31 UTC, dopo l'apertura; il "0 4" alle
+    # 11:29-12:44. Giro di recupero: se Netlify non e' partito mancano i prezzi della seduta e fa il giro intero,
+    # altrimenti esce in un minuto. Netlify non avvia piu' il recupero delle 07:00.
+    - cron: "17 5 * * 1-6"
   workflow_dispatch:          # avvio manuale dalla tab Actions
     inputs:
       no_push:
@@ -35,10 +40,12 @@ on:
       # AVVIO DA NETLIFY (01/12): netlify/functions/dispatch-daily.mjs avvia il giro all'orario giusto (i cron di GitHub
       # partono con 7-9 ore di ritardo) con mode=main alle 04:00 UTC e mode=recovery alle 07:00 UTC. Dalla tab Actions: full.
       # mode=etoro (dispatch-etoro.mjs, 10-40 minuti dopo l'apertura): SOLO gli ordini del conto demo eToro.
+      # mode=export (01/01/2027): avviato dal PC dopo brief e voti degli 8-K fatti da Claude (src.orchestrate.pc_llm):
+      # run_daily --skip-refresh, cioe' portafogli, pagine e prossima apertura rifatti coi dati appena pubblicati.
       mode:
-        description: "full = giro completo sempre; main = come il cron delle 04:00; recovery = solo se mancano dati; etoro = solo ordini eToro demo"
+        description: "full = giro completo sempre; main = come il cron delle 04:00; recovery = solo se mancano dati; etoro = solo ordini eToro demo; export = senza refresh (dopo Claude sul PC)"
         type: choice
-        options: [full, main, recovery, etoro]
+        options: [full, main, recovery, etoro, export]
         default: full
 
 # Un solo run per volta: due run concorrenti scriverebbero sugli stessi CSV e si
@@ -97,6 +104,7 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then
             if [ "${{ github.event.schedule }}" = "0 4 * * 1-6" ]; then MODE=main; else MODE=recovery; fi
           fi
+          # (il cron "17 5" e' il recupero: non e' "0 4 * * 1-6", quindi MODE=recovery)
           [ -z "$MODE" ] && MODE=full
           if [ "$MODE" = "main" ]; then
             GEN=$(python -c "import json;print(json.load(open('web/data_status.json')).get('generated','')[:10])" 2>/dev/null || true)
@@ -111,6 +119,9 @@ jobs:
             echo "etoro=true" >> "$GITHUB_OUTPUT"
           elif [ "$MODE" = "recovery" ]; then
             python -m src.orchestrate.data_status --need-recovery | tee /dev/stderr | grep '^run=' >> "$GITHUB_OUTPUT"
+          elif [ "$MODE" = "export" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "args=--skip-refresh" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
@@ -137,7 +148,7 @@ jobs:
           ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
           EDGAR_UA: ${{ secrets.EDGAR_UA }}                   # contatto chiesto dalla SEC ("email progetto"), fuori dal codice
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}           # serie macro FRED via API (27/12: il CSV pubblico non risponde)
-        run: python -m src.orchestrate.run_daily
+        run: python -m src.orchestrate.run_daily ${{ steps.need.outputs.args }}
 
       # GIRO "SOLO eToro" (01/12): eToro esegue anche fuori orario e non accetta ordini programmati per l'apertura, quindi
       # gli ordini del conto demo partono da qui, avviato da Netlify 10-40 minuti dopo l'apertura. Legge gli ordini gia'

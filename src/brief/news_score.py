@@ -105,6 +105,8 @@ MODELS = ["openai/gpt-oss-120b"]
 def _rotation() -> list:
     """Combinazioni fornitore:modello da alternare: i due modelli sulla prima chiave Groq e, se c'e', anche
     sulla seconda (GROQ_API_KEY_2: quota separata, stessi modelli)."""
+    if llm.claude_on():                  # Claude sul PC (01/01/2027): un solo "fornitore", chat_json lo smista
+        return [f"claude:{llm.CLAUDE_MODELS['large']}"]
     # tutte le chiavi Groq configurate (groq, groq2, groq3, ...): aggiungerne una non richiede codice nuovo
     keys = [p["name"] for p in llm.PROVIDERS if p["name"].startswith("groq") and llm._key(p["key"])]
     return [f"{k}:{m}" for m in MODELS for k in keys]

@@ -801,7 +801,8 @@ def build(day: str = None, tickers: list = None, scored_at: str = None, rescore:
                     json.dump(cache, open(CACHE, "w", encoding="utf-8"), indent=0)
 
     # una chiave sola (la Groq a pagamento, 250k token al minuto): piu' thread sulla stessa, un 8-K ~5.5k token
-    n_threads = len(rot) if len(rot) > 1 else SINGLE_KEY_THREADS
+    # Claude sul PC (01/01/2027): 4 processi claude -p in parallelo (~20 s l'uno), niente quote al minuto
+    n_threads = len(rot) if len(rot) > 1 else 4 if llm.claude_on() else SINGLE_KEY_THREADS
     threads = [threading.Thread(target=worker, args=(k,)) for k in range(n_threads)]
     for t in threads:
         t.start()

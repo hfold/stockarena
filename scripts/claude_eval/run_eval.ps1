@@ -1,6 +1,6 @@
 # run_eval.ps1 - VALUTAZIONI PIANIFICATE dei portafogli CLAUDE (25/12/2026, chiesto dall'utente).
 #
-# Lanciato dall'Utilita' di pianificazione di Windows nei giorni feriali (8:00 e 13:00, vedi register_task.ps1), in una
+# Lanciato dall'Utilita' di pianificazione di Windows dal lunedi' al sabato alle 7:00 (dal 01/01/2027, vedi register_task.ps1), in una
 # COPIA SEPARATA del repo (non nella cartella di lavoro):
 #   1. git pull del codice (repo pubblico) e dei dati (repo privato in store/, dal 26/12; data/ e' un collegamento a
 #      store/data, vedi scripts/setup_store.ps1)
@@ -10,8 +10,12 @@
 #   4. LO SCRIPT, non Claude: commit e push del SOLO data/claude_evaluations.json nel repo dei dati (publish_store,
 #      riprova dopo un pull se il push e' respinto); credenziali di Git Credential Manager gia' salvate su questo PC
 #   5. verdetti su Telegram (evaluations notify); avviso se restano titoli non valutati o qualcosa fallisce
-#   6. (31/12, chiesto dall'utente) giro del POMERIGGIO: messaggio su Telegram anche quando va tutto bene, e un
-#      battito (inizio/fine) alla funzione del bot: stale-watch su Netlify avvisa se il giro non parte o non finisce
+#   6. (31/12, chiesto dall'utente) messaggio su Telegram anche quando va tutto bene, e un battito (inizio/fine) alla
+#      funzione del bot: stale-watch su Netlify avvisa se il giro non parte o non finisce. Dal 01/01/2027 un solo giro
+#      al giorno (lun-sab 7:00, register_task.ps1): il messaggio arriva dopo quello, qualunque ora sia
+#   7. (01/01/2027, chiesto dall'utente) PRIMA delle valutazioni: brief, voti degli 8-K e verifica dei buyback con
+#      Claude al posto di Groq/Gemini (src.orchestrate.pc_llm), pubblicati nel repo dei dati; poi il giro "export" su
+#      GitHub rifa' pagine e portafogli. Serve GITHUB_KEY (key.env) per avviarlo; i suoi errori arrivano su Telegram
 # Log in <copia>\..\stock_arena_eval_logs\.
 # Il PC resta sveglio finche' il giro non finisce (25/12: svegliato alle 8:02 dall'attivita', si era riaddormentato
 # durante il git pull ed era ripartito solo alle 13:39, quando l'utente l'ha aperto).
@@ -48,10 +52,13 @@ try {
     Set-Location $Repo
     $env:PYTHONIOENCODING = "utf-8"
     $env:PYTHONPATH = "."
-    # chiave Telegram dal key.env della cartella di lavoro (non si copia il file, non si stampa)
+    # chiavi Telegram e GitHub e contatto per EDGAR (8-K) dal key.env della cartella di lavoro (non si copia il file,
+    # non si stampano)
     if (Test-Path $KeySource) {
-        $line = Select-String -Path $KeySource -Pattern "^\s*TELEGRAM_KEY\s*=" | Select-Object -First 1
-        if ($line) { $env:TELEGRAM_KEY = ($line.Line -split "=", 2)[1].Trim().Trim('"') }
+        foreach ($name in @("TELEGRAM_KEY", "GITHUB_KEY", "EDGAR_UA")) {
+            $line = Select-String -Path $KeySource -Pattern "^\s*$name\s*=" | Select-Object -First 1
+            if ($line) { Set-Item -Path "env:$name" -Value ($line.Line -split "=", 2)[1].Trim().Trim('"') }
+        }
     }
 
     Send-Beat "started"
@@ -67,8 +74,18 @@ try {
     git -C store pull --rebase --autostash
     if ($LASTEXITCODE -ne 0) { Send-Alert "Claude evaluations: git pull of the data repo failed in the evaluation copy, nothing evaluated."; exit 1 }
 
+    # 7. news e comunicati con Claude (brief, 8-K, buyback): gli errori li manda pc_llm stesso su Telegram
+    $newsFile = Join-Path $logDir "${stamp}_news.json"
+    python -m src.orchestrate.pc_llm --summary $newsFile
+    $news = "news: not run"
+    if (Test-Path $newsFile) {
+        $n = Get-Content $newsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        $news = "news: " + $(if (@($n.done).Count) { (@($n.done) -join ", ") } else { "nothing new" }) +
+                $(if (@($n.errors).Count) { ", $(@($n.errors).Count) errors (see the alert)" } else { "" }) + " in $($n.seconds)s"
+    }
+
     $todo = python -m src.research.evaluations todo --open --json | ConvertFrom-Json
-    if (-not $todo -or @($todo).Count -eq 0) { Write-Output "niente da valutare"; $outcome = "ok"; $summary = "nothing to evaluate"; exit 0 }
+    if (-not $todo -or @($todo).Count -eq 0) { Write-Output "niente da valutare"; $outcome = "ok"; $summary = "$news; nothing to evaluate"; exit 0 }
     Write-Output ("da valutare: " + (@($todo) | ForEach-Object { "$($_.source) $($_.ticker) $($_.signal_date)" }) -join ", ")
 
     # claude.exe: quello installato (sul PATH) o il piu' recente dentro l'estensione di VS Code
@@ -98,9 +115,9 @@ try {
     $left = python -m src.research.evaluations todo --open --json | ConvertFrom-Json
     if ($left -and @($left).Count -gt 0) {
         Send-Alert ("Claude evaluations: still to evaluate " + ((@($left) | ForEach-Object { "$($_.ticker) ($($_.source))" }) -join ", ") + " - slots stay empty if not rated before the open.")
-        $summary = "$(@($todo).Count - @($left).Count) of $(@($todo).Count) evaluated, $(@($left).Count) still open (see the alert)"
+        $summary = "$news; $(@($todo).Count - @($left).Count) of $(@($todo).Count) evaluated, $(@($left).Count) still open (see the alert)"
     } else {
-        $summary = "$(@($todo).Count) evaluated (verdicts in the messages above)"
+        $summary = "$news; $(@($todo).Count) evaluated (verdicts in the messages above)"
     }
     $outcome = "ok"
 }
@@ -110,8 +127,8 @@ catch {
 }
 finally {
     Send-Beat $outcome
-    if ($slot -eq "pm" -and $outcome -eq "ok") {
-        Send-Alert ([string][char]0x2705 + " <b>Claude evaluations</b>, run of $(Get-Date -Format HH:mm): OK, $summary.")
+    if ($outcome -eq "ok") {
+        Send-Alert ([string][char]0x2705 + " <b>Claude on the PC</b>, run of $(Get-Date -Format HH:mm): OK, $summary.")
     }
     [void][StockArena.Power]::SetThreadExecutionState([uint32]"0x80000000")
     Stop-Transcript | Out-Null

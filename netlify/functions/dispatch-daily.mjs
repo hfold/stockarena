@@ -2,7 +2,9 @@
 // alle 08:53-09:49 dal 25/11 al 30/11, il 01/12 alle 11:50 non ancora) e a volte vengono saltati: questa funzione
 // pianificata di Netlify avvia "daily refresh" con l'API di GitHub (workflow_dispatch) all'orario giusto.
 //   04:00 UTC -> mode=main      giro principale (salta da solo se il giro di oggi c'e' gia' stato)
-//   07:00 UTC -> mode=recovery  giro di recupero (gira solo se mancano prezzi o l'indice EDGAR del giorno prima)
+// 01/01/2027 (deciso con l'utente, troppi giri): tolto l'avvio delle 07:00 UTC (mode=recovery). Il recupero lo fa il
+// solo cron di riserva di GitHub ("17 5" UTC, in pratica parte ore dopo): rifa' il giro se il principale non
+// c'e' stato o mancano prezzi, altrimenti esce in un minuto.
 // 02/12: prima era alle 01:15, ma EDGAR pubblica l'indice dei depositi del giorno alle ~22:02 di New York (03:02 UTC
 // d'inverno, 02:02 d'estate; nel 2026 il piu' tardi dei giorni normali alle 03:31 UTC): il giro dell'1/12 l'aveva
 // mancato (0 Form 4, 0 8-K, voti degli 8-K falliti).
@@ -31,4 +33,4 @@ export default async () => {
   return new Response(`dispatch ${mode}: ${r.status}`, { status: r.status === 204 ? 200 : 502 });
 };
 
-export const config = { schedule: "0 4,7 * * 1-6" };
+export const config = { schedule: "0 4 * * 1-6" };

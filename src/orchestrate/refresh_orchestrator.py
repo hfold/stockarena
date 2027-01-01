@@ -202,6 +202,36 @@ def update_buyback(ciks: set, c2t: dict, today: datetime.date, lookback: int):
     # cache candidati per la verifica LLM (sovrascrive: nuovi di questo run + eventuali in attesa)
     cand.to_csv(BUYBACK_CACHE, index=False)
     print(f"  Buyback: {len(rows)} candidati nuovi + {len(pending)} in attesa -> verifica LLM")
+    from src import llm
+    if llm.skip_here():
+        # 01/01/2027: la verifica la fa Claude sul PC (src.orchestrate.pc_llm -> verify_pending): qui i candidati
+        # restano in attesa, come quando la verifica falliva, e nello storico entrano solo dopo il giudizio
+        cand.to_csv(BUYBACK_PENDING, index=False)
+        with open(BUYBACK_VERIFY_STATUS, "w") as f:
+            json.dump({"run": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                       "ok": None, "providers": ["claude sul PC"], "candidates": int(len(cand))}, f, indent=2)
+        print(f"  Buyback: {len(cand)} candidati in attesa della verifica di Claude sul PC")
+        return
+    _verify_and_store(cand)
+
+
+def verify_pending() -> int | None:
+    """Verifica dei candidati buyback IN ATTESA (data/buyback_pending.csv) e aggiunta allo storico dei confermati.
+    La usa Claude sul PC (src.orchestrate.pc_llm). Numero di candidati giudicati, None se non ce n'erano."""
+    if not os.path.exists(BUYBACK_PENDING):
+        return None
+    cand = pd.read_csv(BUYBACK_PENDING)
+    if not len(cand):
+        os.remove(BUYBACK_PENDING)
+        return None
+    cand.to_csv(BUYBACK_CACHE, index=False)
+    print(f"  Buyback: {len(cand)} candidati in attesa -> verifica LLM")
+    return len(cand) if _verify_and_store(cand) else 0
+
+
+def _verify_and_store(cand: pd.DataFrame) -> bool:
+    """Verifica LLM dei candidati (gia' in BUYBACK_CACHE) e aggiunta allo storico dei confermati. False se la
+    verifica e' fallita (i candidati restano in attesa)."""
     ok = False
     try:
         from src.collect import verify_buyback_llm as vb
@@ -223,7 +253,7 @@ def update_buyback(ciks: set, c2t: dict, today: datetime.date, lookback: int):
         # attesa e si riverificano al prossimo run. checks.py segnala se l'attesa si allunga.
         cand.to_csv(BUYBACK_PENDING, index=False)
         print(f"  ATTENZIONE: {len(cand)} candidati buyback IN ATTESA di verifica ({BUYBACK_PENDING})")
-        return
+        return False
     if os.path.exists(BUYBACK_PENDING):
         os.remove(BUYBACK_PENDING)
     # gli annunci confermati dall'LLM (musd non azzerato) -> APPENDI allo storico
@@ -247,6 +277,7 @@ def update_buyback(ciks: set, c2t: dict, today: datetime.date, lookback: int):
         print(f"  Buyback: {len(confirmed[~dup])} nuovi, {len(out)} annunci nello storico")
     except Exception as e:
         print(f"  ATTENZIONE: append storico buyback fallito ({e})")
+    return True
 
 
 _in_selfcheck = [False]   # guardia: selfcheck_calendar() esegue la suite, non deve rientrare
