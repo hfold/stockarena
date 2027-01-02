@@ -2,14 +2,18 @@
 etoro_plan_portfolio.py — Portafoglio ETORO (26/12/2026; piano rifatto il 30/12 con l'utente): il conto vero su eToro.
 
 PIANO (dinamico, deciso dall'utente il 30/12; conto in dollari, 1.073,78 $, primi acquisti META e MSCI il 4/1/2027, insieme ai ribilanci degli altri portafogli): si monitorano i candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR
-REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) e i titoli si scelgono di volta in volta con le schede di
+REBOUND UPSIDE, QUALITY, SMART POST EARNING, CYBER REBOUND UPSIDE al posto di STRONG MOMENTUM dal 2/1/2027, scelta
+dell'utente) e i titoli si scelgono di volta in volta con le schede di
 analisi (web/analysis/<TICKER>.json): quale titolo, quanto metterci e quando uscire si decidono caso per caso. Nessuna
 regola fissa da simulare: il portafoglio e' il REGISTRO delle scelte, data/etoro_picks.json, aggiornato in sessione.
 
   data/etoro_picks.json: {"capital": 1073.78, "currency": "USD", "watch": [id dei portafogli monitorati],
                           "trades": [{"ticker", "source" (id del portafoglio da cui viene), "buy_date" (apertura
                                       dell'acquisto), "amount" (quanto si investe, nella valuta del conto),
-                                      "sell_date" (apertura della vendita, null se aperta), "why_en", "why_it"}]}
+                                      "sell_date" (apertura della vendita, null se aperta), "why_en", "why_it"}],
+                          "waiting": [scelte decise ma non ancora comprate, con la condizione d'ingresso (entry_en/it):
+                                      non entrano nel conto; quando si compra passano in trades con la buy_date]}
+  02/01/2027: META e MSCI, previsti per il 4/1, messi in attesa dall'utente (livelli tecnici d'ingresso).
 
 Il conto: acquisto e vendita all'apertura delle date indicate, valutazione alla chiusura, frazioni di azione,
 commissione FEE per ordine. Il conto e' in dollari: niente cambio (gli euro sono stati convertiti una volta sola). Formato dello stato
@@ -30,9 +34,10 @@ START = "2027-01-04"          # 30/12: primi acquisti (META, MSCI) all'apertura 
 PICKS = data("etoro_picks.json")
 FEE = 1.0                      # per ordine (eToro, azioni USA)
 BENCHMARK = "SPY"
-WATCH = ["contrarian_aggr", "sectorrebound", "quality", "postearning", "aggressive"]   # i portafogli monitorati
+WATCH = ["contrarian_aggr", "sectorrebound", "quality", "postearning", "cyberrebound"]   # i portafogli monitorati
 NAMES = {"contrarian_aggr": "MOMENTUM PULLBACK", "sectorrebound": "SECTOR REBOUND UPSIDE", "quality": "QUALITY",
-         "postearning": "SMART POST EARNING", "aggressive": "STRONG MOMENTUM"}
+         "postearning": "SMART POST EARNING", "cyberrebound": "CYBER REBOUND UPSIDE",
+         "aggressive": "STRONG MOMENTUM"}   # STRONG MOMENTUM monitorato fino al 2/1/2027: il nome resta per lo storico
 
 
 def load_picks() -> dict:

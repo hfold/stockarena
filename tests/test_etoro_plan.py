@@ -34,6 +34,13 @@ class TestEtoroPlan(unittest.TestCase):
         st = self._sim([{"ticker": "AAA", "buy_date": "2027-01-04", "amount": 5000}], capital=1000)
         self.assertAlmostEqual(st["positions"]["AAA"]["shares"], 999 / 10.0, places=6)
 
+    def test_waiting_picks_not_bought(self):
+        # in attesa (02/01/2027): decise ma non comprate, il conto resta in cassa
+        st = EP.simulate({"capital": 1000, "trades": [], "waiting": [{"ticker": "AAA", "amount": 500, "entry_it": "x"}]},
+                         self.cache, lambda t, d: self.opens.get((t, d)))
+        self.assertEqual(st["positions"], {})
+        self.assertEqual(st["history"][-1]["value"], 1000)
+
     def test_empty_register(self):
         st = self._sim([])
         self.assertEqual(st["positions"], {})

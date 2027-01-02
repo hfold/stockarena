@@ -581,6 +581,28 @@ PORTFOLIOS = [
         "event_driven": True,
     },
     {
+        # CYBER REBOUND UPSIDE (cyber_rebound_portfolio, 02/01/2027, categoria THEMATIC): i titoli cyber dell'S&P 500 sopra
+        # la media a 200 sedute, comprati quando XLK e' in ipervenduto, i 5 con l'upside piu' alto, tenuti 63 sedute
+        "id": "cyberrebound", "name": "CYBER REBOUND UPSIDE — Cybersecurity Leaders Bought When Tech Is Oversold", "benchmark": "SPY",
+        "desc": {
+            "philosophy": "<b>A theme portfolio that waits for its moment</b>: cybersecurity keeps growing faster than the "
+                "rest of software, but the stocks are volatile and holding them means living with deep drops (-48% at worst "
+                "since 2016). Here they are bought only when <b>the whole tech sector has been sold too hard</b>, and only "
+                "the ones <b>still in their long-term uptrend</b>, then held for three months. Rebuilt on the prices of "
+                "2016-2026, the same entry made about 21% a year with a worst drawdown of -19%, invested a third of the "
+                "time. The oversold signal of the cyber ETFs themselves (HACK, CIBR) gave no edge: a sell-off of the whole "
+                "sector passes, one of the theme alone often goes on.",
+            "entry": "When <b>XLK</b> closes with <b>RSI14 below 30</b> or more than <b>2.5 standard deviations below its "
+                "20-day average</b>, buy at the next open the cybersecurity stocks of the S&P 500 (PANW, CRWD, FTNT, OKTA, "
+                "GEN, AKAM, FFIV) that close <b>above their 200-day average</b>, the <b>highest upside first</b>, up to "
+                "<b>3 positions</b>. An equal share of half the account per stock.",
+            "exit": "Each stock is sold at the next open after <b>63 sessions</b> (about three months). No stop, no exit on "
+                "the RSI: on the history both cut the gain without cutting the drawdown.",
+        },
+        "start": "2026-09-01",
+        "event_driven": True,
+    },
+    {
         # SECTOR REBOUND CLAUDE (sector_rebound_claude_portfolio, 24/12): i giri di SECTOR REBOUND UPSIDE, ma compra solo
         # i titoli che Claude ha valutato COMPRA prima dell'apertura (data/claude_evaluations.json). Event-driven.
         "id": "sectorreboundclaude", "name": "SECTOR REBOUND CLAUDE — The Same Bounces, Each Stock Checked by Claude", "benchmark": "SPY",
@@ -841,12 +863,14 @@ PORTFOLIOS = [
             "philosophy": "No fixed rule: the candidates of "
                 "five portfolios are watched &mdash; MOMENTUM PULLBACK (dips in a trend), SECTOR REBOUND UPSIDE (stocks of a "
                 "sector sold too hard), QUALITY (the most solid businesses), SMART POST EARNING (smart money right after the "
-                "results) and STRONG MOMENTUM (fast growers in a strong trend) &mdash; and each stock is chosen case by case "
+                "results) and CYBER REBOUND UPSIDE (cybersecurity leaders bought when tech is oversold; it replaced STRONG "
+                "MOMENTUM on 2 January 2027) &mdash; and each stock is chosen case by case "
                 "with its <b>analysis</b> (numbers, technical levels, the statistics of its events, news, macro). The plan is "
                 "dynamic: it changes as the analyses and the results teach something.",
             "entry": "A stock is bought when its analysis makes the case: which stock, how much and when are decided each "
                 "time, among the candidates of the five portfolios. Bought at the open, fractions of a "
-                "share allowed. Starts on <b>4 January 2027</b> with META and MSCI, together with the monthly rebalances of the other portfolios.",
+                "share allowed. The first picks, META and MSCI, were due on 4 January 2027; on 2 January they were put <b>on hold</b> "
+                "until they reach their entry levels.",
             "exit": "Decided with the analysis of each stock: the exit it sets (a date such as the day before the results, "
                 "a price level, or the exit of the portfolio it came from), reviewed when the facts change.",
         },
@@ -1006,6 +1030,14 @@ def _rules() -> dict:
                                    "positions, most oversold sectors first)",
                             "exit": f"the {srp.PER_SECTOR} names are sold together at the next open when the ETF RSI14 is "
                                     f"back above {erp.RSI_OUT} or after {erp.MAX_HOLD} sessions"}
+    from src.portfolio import cyber_rebound_portfolio as cyb
+    out["cyberrebound"] = {"filters": [f"{cyb.SIGNAL_ETF} RSI14 < {erp.RSI_IN} or {abs(erp.Z_IN):g} st.dev. below its "
+                                       "20-day average",
+                                       f"stock above its {cyb.MA_LONG}-day average",
+                                       "cybersecurity stocks of the S&P 500: " + ", ".join(cyb.UNIVERSE)],
+                           "order": "UPSIDE, highest first",
+                           "buy": f"up to {cyb.MAX_POS} positions at the next open after the signal",
+                           "exit": f"each stock sold at the next open after {cyb.HOLD} sessions"}
     out["longterm_all"] = {"filters": ["BUSINESS CHECK verdict: GOOD BUSINESS, FAIR PRICE"],
                            "order": "discount to the estimated value, cheapest first",
                            "buy": "every name that passes, at the start and at the first session of each month",

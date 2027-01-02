@@ -230,6 +230,8 @@ def plan(day: str = None) -> list:
             out.append(("close", t["ticker"], None))
     if not out:
         print(f"registro ETORO: nessun ordine per il {day}")
+    for w in picks.get("waiting", []):        # in attesa: nessun ordine, solo il promemoria della condizione
+        print(f"  in attesa {w['ticker']} ({float(w.get('amount', 0)):.0f} $): {w.get('entry_it', '')[:160]}")
     for side, tk, amt in out:
         print(f"  {side:5} {tk}" + (f"  {amt:.2f} $" if amt else "") + f"   -> python -m src.execute.etoro_real --{side} {tk}"
               + (f" --amount {amt:.0f}" if amt else "") + "   (prova a vuoto; poi --confirm)")

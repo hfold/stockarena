@@ -28,10 +28,10 @@ from src.rank import price_cache
 from src.export.texts_it import BLEND_IT
 
 OUT = web("recap.json")
-PIDS = ["core", "balanced_dip", "aggressive", "smartmoney", "smartdip", "smartdef", "smartevent", "postearning", "regime", "regime_dip", "sectoretf", "etfrebound", "sectorrebound", "sectorreboundlr", "multimom", "trendfollow", "quality", "longterm", "longterm_all", "contrarian", "contrarian_aggr", "momdrop", "minvar"]
+PIDS = ["core", "balanced_dip", "aggressive", "smartmoney", "smartdip", "smartdef", "smartevent", "postearning", "regime", "regime_dip", "sectoretf", "etfrebound", "sectorrebound", "sectorreboundlr", "cyberrebound", "multimom", "trendfollow", "quality", "longterm", "longterm_all", "contrarian", "contrarian_aggr", "momdrop", "minvar"]
 NAMES = {"core": "BALANCED BEST", "balanced_dip": "BALANCED DIP", "aggressive": "STRONG MOMENTUM", "smartmoney": "SMART VALUE", "smartdip": "SMART DIP", "smartdef": "SMART DEF",
          "bigmovers": "BIG MOVERS", "smartevent": "SMART LIVE", "postearning": "SMART POST EARNING",
-         "regime": "SECTOR MOMENTUM VALUE", "regime_dip": "SECTOR MOMENTUM DIP", "sectoretf": "ETF MOMENTUM", "etfrebound": "ETF REBOUND", "sectorrebound": "SECTOR REBOUND UPSIDE", "sectorreboundlr": "SECTOR REBOUND DEF", "sectorreboundclaude": "SECTOR REBOUND CLAUDE", "momentumpullbackclaude": "MOMENTUM PULLBACK CLAUDE", "qualityclaude": "QUALITY CLAUDE", "postearningclaude": "SMART POST EARNING CLAUDE", "regimeclaude": "SECTOR MOMENTUM VALUE CLAUDE", "aggressiveclaude": "STRONG MOMENTUM CLAUDE", "contrarianclaude": "CONTRARIAN CLAUDE", "regimedipclaude": "SECTOR MOMENTUM DIP CLAUDE", "aieventsclaude": "AI SHAREHOLDER CLAUDE", "claudeblend": "CLAUDE", "best4": "BEST 4", "etoroplan": "ETORO", "multimom": "MULTI-ASSET MOMENTUM", "trendfollow": "TREND FOLLOWING",
+         "regime": "SECTOR MOMENTUM VALUE", "regime_dip": "SECTOR MOMENTUM DIP", "sectoretf": "ETF MOMENTUM", "etfrebound": "ETF REBOUND", "sectorrebound": "SECTOR REBOUND UPSIDE", "sectorreboundlr": "SECTOR REBOUND DEF", "cyberrebound": "CYBER REBOUND UPSIDE", "sectorreboundclaude": "SECTOR REBOUND CLAUDE", "momentumpullbackclaude": "MOMENTUM PULLBACK CLAUDE", "qualityclaude": "QUALITY CLAUDE", "postearningclaude": "SMART POST EARNING CLAUDE", "regimeclaude": "SECTOR MOMENTUM VALUE CLAUDE", "aggressiveclaude": "STRONG MOMENTUM CLAUDE", "contrarianclaude": "CONTRARIAN CLAUDE", "regimedipclaude": "SECTOR MOMENTUM DIP CLAUDE", "aieventsclaude": "AI SHAREHOLDER CLAUDE", "claudeblend": "CLAUDE", "best4": "BEST 4", "etoroplan": "ETORO", "multimom": "MULTI-ASSET MOMENTUM", "trendfollow": "TREND FOLLOWING",
          "quality": "QUALITY", "longterm": "SOLID AND FAIR 10", "longterm_all": "SOLID AND FAIR ALL",
          "contrarian": "CONTRARIAN", "contrarian_aggr": "MOMENTUM PULLBACK", "momdrop": "MOMENTUM DROP", "minvar": "MIN VARIANCE",
          "ainews": "AI CONVICTION", "aireported": "AI POST EARNING",
@@ -443,6 +443,7 @@ CATEGORIES = {
     "claude":   ["sectorreboundclaude", "momentumpullbackclaude", "qualityclaude", "postearningclaude",
                  "regimeclaude", "regimedipclaude", "aieventsclaude", "aggressiveclaude", "contrarianclaude"],   # 24/12: i portafogli controllati da Claude (fuori dai blend: ALL e BEST)
     "long":     ["longterm", "longterm_all"],
+    "theme":    ["cyberrebound"],   # 02/01/2027 THEMATIC: portafogli su un tema (fuori dal blend BEST, resta in ALL)
     "event":    ["postearning", "ainews", "aireported", "aievents", "aimovers"],
 }
 # 25/12 (deciso con l'utente): i portafogli CLAUDE restano fuori dai blend (ALL e BEST); hanno il loro blend CLAUDE, un conto
@@ -569,7 +570,7 @@ def main():
         if cand == "best":     # il migliore di ogni categoria adesso: rendimento del conto dall'inizio, all'ultima seduta
             cand = []
             for cat, ids in CATEGORIES.items():
-                if cat == "claude":
+                if cat in ("claude", "theme"):
                     continue
                 rk = sorted(((r, p) for p in ids if p in I.columns and (r := _ret(p)) is not None), reverse=True)
                 if rk:

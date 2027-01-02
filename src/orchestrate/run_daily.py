@@ -304,6 +304,11 @@ def main():
     if not step("2j4 Forward test sector rebound stocks", [py, "-m", "src.portfolio.sector_rebound_portfolio"]):
         print("  [WARN] sector_rebound_portfolio fallito: proseguo senza")
 
+    # 2j4e. CYBER REBOUND UPSIDE (02/01/2027, THEMATIC): titoli cyber dell'S&P sopra la media a 200, comprati quando XLK e'
+    # in ipervenduto, 63 sedute (idempotente). NON bloccante
+    if not step("2j4e Forward test cyber rebound", [py, "-m", "src.portfolio.cyber_rebound_portfolio"]):
+        print("  [WARN] cyber_rebound_portfolio fallito: proseguo senza")
+
     # 2j4b. SECTOR REBOUND DEF: stesso segnale, i 3 titoli del settore col LOW-RISK piu' alto (13/11). NON bloccante
     if not step("2j4b Forward test sector rebound defensive", [py, "-m", "src.portfolio.sector_rebound_defensive_portfolio"]):
         print("  [WARN] sector_rebound_defensive_portfolio fallito: proseguo senza")

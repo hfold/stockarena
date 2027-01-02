@@ -394,6 +394,22 @@ PORTFOLIO_IT = {
         "exit": "I 3 titoli di un settore vengono venduti insieme all'apertura successiva quando l'<b>RSI14 "
             "dell'ETF torna sopra 50</b> oppure dopo <b>21 sedute</b>.",
     },
+    "cyberrebound": {
+        "tagline": "I leader della cybersecurity comprati quando la tecnologia è in ipervenduto",
+        "philosophy": "<b>Un portafoglio tematico che aspetta il suo momento</b>: la cybersecurity continua a crescere più "
+            "del resto del software, ma i titoli sono volatili e tenerli vuol dire sopportare cali profondi (-48% al "
+            "peggio dal 2016). Qui si comprano solo quando <b>tutta la tecnologia è stata venduta troppo</b>, e solo "
+            "quelli <b>ancora nel loro trend di lungo periodo</b>, poi si tengono tre mesi. Ricostruito sui prezzi del "
+            "2016-2026, lo stesso ingresso ha reso circa il 21% l'anno con un calo massimo del -19%, investito un terzo "
+            "del tempo. L'ipervenduto degli ETF cyber (HACK, CIBR) non dava nessun vantaggio: una vendita di tutto il "
+            "settore passa, una del solo tema spesso continua.",
+        "entry": "Quando <b>XLK</b> chiude con <b>RSI14 sotto 30</b> o più di <b>2.5 deviazioni standard sotto la sua "
+            "media a 20 giorni</b>, compra all'apertura successiva i titoli di cybersecurity dell'S&P 500 (PANW, CRWD, "
+            "FTNT, OKTA, GEN, AKAM, FFIV) che chiudono <b>sopra la loro media a 200 giorni</b>, <b>prima quelli con più "
+            "upside</b>, fino a <b>3 posizioni</b>. Quota uguale di metà del conto per titolo.",
+        "exit": "Ogni titolo viene venduto all'apertura dopo <b>63 sedute</b> (circa tre mesi). Niente stop, niente "
+            "uscita sull'RSI: sullo storico entrambi tagliavano il guadagno senza ridurre il calo.",
+    },
     "sectorreboundclaude": {
         "tagline": "Gli stessi rimbalzi, ogni titolo controllato da Claude",
         "philosophy": "<b>Le scelte automatiche di SECTOR REBOUND UPSIDE, controllate una per una</b>: la regola compra i "
@@ -538,13 +554,15 @@ PORTFOLIO_IT = {
         "tagline": "Un portafoglio replicato su eToro: cinque portafogli monitorati, titoli scelti con le analisi",
         "philosophy": "Nessuna regola fissa: si seguono i candidati di "
             "cinque portafogli (MOMENTUM PULLBACK, storni nel trend; SECTOR REBOUND UPSIDE, titoli di un settore venduto troppo; "
-            "QUALITY, le aziende più solide; SMART POST EARNING, lo smart money subito dopo i risultati; STRONG MOMENTUM, chi "
-            "cresce in fretta in un trend forte) e ogni titolo si sceglie caso per caso con la sua <b>analisi</b> (numeri, livelli "
+            "QUALITY, le aziende più solide; SMART POST EARNING, lo smart money subito dopo i risultati; CYBER REBOUND UPSIDE, "
+            "i leader della cybersecurity comprati quando la tecnologia è in ipervenduto, al posto di STRONG MOMENTUM dal 2 "
+            "gennaio 2027) e ogni titolo si sceglie caso per caso con la sua <b>analisi</b> (numeri, livelli "
             "tecnici, statistiche sui suoi eventi, notizie, macro). Il piano è dinamico: cambia man mano che le analisi e i "
             "risultati insegnano qualcosa.",
         "entry": "Un titolo si compra quando la sua analisi lo giustifica: quale, quanto e quando si decidono ogni volta, fra i "
-            "candidati dei cinque portafogli. Acquisto all'apertura, frazioni di azione ammesse. Parte il "
-            "<b>4 gennaio 2027</b> con META e MSCI, insieme ai ribilanci mensili degli altri portafogli.",
+            "candidati dei cinque portafogli. Acquisto all'apertura, frazioni di azione ammesse. Le prime scelte, META e "
+            "MSCI, erano previste per il 4 gennaio 2027; il 2 gennaio sono state messe <b>in attesa</b> dei loro livelli "
+            "d'ingresso.",
         "exit": "Decisa con l'analisi di ogni titolo: l'uscita che indica (una data, come il giorno prima dei risultati, un livello "
             "di prezzo o l'uscita del portafoglio da cui viene), rivista quando cambiano i fatti.",
     },

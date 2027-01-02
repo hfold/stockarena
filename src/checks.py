@@ -136,7 +136,7 @@ def run_checks() -> Report:
         if universo is not None:
             for pid in ["core", "aggressive", "smartmoney", "smartdef", "bigmovers", "smartevent",
                         "contrarian", "contrarian_aggr", "momdrop", "minvar", "postearning", "regime",
-                        "quality", "longterm", "longterm_all", "regime_dip", "sectoretf", "etfrebound", "sectorrebound", "sectorreboundlr", "sectorreboundclaude", "momentumpullbackclaude", "qualityclaude", "postearningclaude", "regimeclaude", "regimedipclaude", "aieventsclaude", "aggressiveclaude", "contrarianclaude", "claudeblend", "best4", "etoroplan", "multimom", "trendfollow", "smartdip", "balanced_dip", "ainews", "aireported", "aievents", "aimovers"]:
+                        "quality", "longterm", "longterm_all", "regime_dip", "sectoretf", "etfrebound", "sectorrebound", "sectorreboundlr", "cyberrebound", "sectorreboundclaude", "momentumpullbackclaude", "qualityclaude", "postearningclaude", "regimeclaude", "regimedipclaude", "aieventsclaude", "aggressiveclaude", "contrarianclaude", "claudeblend", "best4", "etoroplan", "multimom", "trendfollow", "smartdip", "balanced_dip", "ainews", "aireported", "aievents", "aimovers"]:
                 p = data(f"portfolio_state_{pid}.json")
                 if os.path.exists(p):
                     universo |= set(json.load(open(p)).get("positions", {}))
@@ -388,7 +388,7 @@ def run_checks() -> Report:
 
     # ── FORWARD TEST (storico senza date duplicate) ──
     for pid in ["core", "aggressive", "smartmoney", "smartdef", "bigmovers", "smartevent", "contrarian",
-                "contrarian_aggr", "momdrop", "minvar", "postearning", "regime", "quality", "longterm", "longterm_all", "regime_dip", "smartdip", "balanced_dip", "ainews", "aireported", "aievents", "aimovers"]:
+                "contrarian_aggr", "momdrop", "minvar", "postearning", "regime", "quality", "longterm", "longterm_all", "regime_dip", "smartdip", "balanced_dip", "ainews", "aireported", "aievents", "aimovers", "cyberrebound"]:
         p = data(f"portfolio_state_{pid}.json")
         if os.path.exists(p):
             st = json.load(open(p))

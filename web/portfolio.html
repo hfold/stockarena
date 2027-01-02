@@ -16,7 +16,11 @@
 /* scelta del portafoglio: categorie (a segmenti) e i portafogli della categoria, col rendimento */
 .pick{display:flex;flex-direction:column;gap:10px;padding:2px 0 14px}
 .pick .r1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.pick .tools{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pick .tools{margin-left:auto;display:flex;gap:8px;align-items:center;flex:none}
+/* 02/01/2027: categorie e Telegram/Confronta sulla stessa riga; se le categorie non ci stanno scorrono (solo da 700px in su) */
+@media(min-width:700px){ .pick .r1{flex-wrap:nowrap} .pick .mchips{flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .pick .mchips::-webkit-scrollbar{display:none} .pick .mchip{padding:5px 9px}
+  .pick .mchips.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)} }
 .pfrow{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}   /* una riga a scorrimento, sfuma a destra */
 .pfrow.end{-webkit-mask-image:none;mask-image:none}
@@ -231,7 +235,7 @@ let cmpSel = [], cmpInit = false, cmpPop = null, cmpWin = '3m';   // periodo del
 let cmpHold = 'open';   // TITOLI del confronto (25/12, richiesta dell'utente): posizioni aperte, chiuse o tutte, anche per 'In comune'
 // portafogli LIVE (entrano sull'evento del giorno): niente link al ranking filtrato; ETF: non sono nel ranking
 const LIVE_IDS = ["smartevent","postearning","ainews","aireported","aievents","aimovers","momdrop"];
-const NORANK_IDS = ["sectoretf","etfrebound","sectorrebound","sectorreboundlr","sectorreboundclaude","momentumpullbackclaude","qualityclaude","postearningclaude","regimeclaude","regimedipclaude","aieventsclaude","aggressiveclaude","contrarianclaude","claudeblend","etoroplan","multimom","trendfollow"];
+const NORANK_IDS = ["sectoretf","etfrebound","sectorrebound","sectorreboundlr","cyberrebound","sectorreboundclaude","momentumpullbackclaude","qualityclaude","postearningclaude","regimeclaude","regimedipclaude","aieventsclaude","aggressiveclaude","contrarianclaude","claudeblend","etoroplan","multimom","trendfollow"];
 
 // ───────────── formati ─────────────
 const short = p => p.name.split('—')[0].trim();
@@ -250,8 +254,8 @@ const fracOf = p => ((p && p.perf_live) || {}).frac || 0.5;
 const accRule = p => p && p.id === 'etoroplan' ? L('a portfolio replicated on eToro: $1,074 (EUR 1,000 converted), each stock and amount chosen with its analysis, $1 per order', 'un portafoglio replicato su eToro: 1.074 $ (1.000 euro convertiti), titoli e importi scelti con le analisi, $1 per ordine') : fracOf(p) >= 1 ? L('the whole account split among the open positions', 'tutto il conto diviso fra le posizioni aperte')
   : L('half of the capital split among the open positions', 'metà del capitale divisa fra le posizioni aperte');
 const accTip = p => p && p.id === 'etoroplan'
-  ? L('A portfolio replicated on eToro, $1,074 (EUR 1,000 converted at the 0.75% fee): the stocks come from the candidates of five portfolios (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) and each one, with its amount, is chosen with its analysis. $1 per order. The account is in dollars, so there is no exchange rate.',
-      'Un portafoglio replicato su eToro, 1.074 $ (1.000 euro convertiti con lo 0,75%): i titoli vengono dai candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, STRONG MOMENTUM) e ognuno, con il suo importo, si sceglie con la sua analisi. $1 per ordine. Il conto è in dollari, quindi niente cambio.')
+  ? L('A portfolio replicated on eToro, $1,074 (EUR 1,000 converted at the 0.75% fee): the stocks come from the candidates of five portfolios (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, CYBER REBOUND UPSIDE) and each one, with its amount, is chosen with its analysis. $1 per order. The account is in dollars, so there is no exchange rate.',
+      'Un portafoglio replicato su eToro, 1.074 $ (1.000 euro convertiti con lo 0,75%): i titoli vengono dai candidati di cinque portafogli (MOMENTUM PULLBACK, SECTOR REBOUND UPSIDE, QUALITY, SMART POST EARNING, CYBER REBOUND UPSIDE) e ognuno, con il suo importo, si sceglie con la sua analisi. $1 per ordine. Il conto è in dollari, quindi niente cambio.')
   : fracOf(p) >= 1
   ? L('Account of $100,000: at every entry or exit the whole capital is split equally among the open positions (the ones already held are resized at the open). Used for the monthly portfolios, which always hold 5 names or more. No costs.',
       'Conto da $100.000: a ogni ingresso o uscita tutto il capitale viene diviso in parti uguali fra le posizioni aperte (quelle già in portafoglio vengono riportate alla stessa quota all\'apertura). Vale per i portafogli mensili, che hanno sempre 5 titoli o più. Senza costi.')
@@ -279,6 +283,9 @@ const GROUPS = [
   {cls:'long', title:'LONG TERM', ids:['longterm','longterm_all'],
    tip:L('Quality businesses bought below their estimated value and kept for years. The signal is the BUSINESS CHECK of the stock page (checks on 10 years of annual reports and a value from the cash the company generates), not the score. IN: at the first session of each month — SOLID AND FAIR 10 buys the 10 names rated GOOD BUSINESS, FAIR PRICE with QUALITY of at least 70, most discounted first; SOLID AND FAIR ALL buys every one of them. OUT: at the monthly rebalance, when a name is no longer GOOD BUSINESS, FAIR PRICE.',
      'Aziende di qualità comprate sotto il loro valore stimato e tenute per anni. Il segnale è il BUSINESS CHECK della pagina del titolo (controlli su 10 anni di bilanci e un valore dalla cassa che l\'azienda genera), non lo score. DENTRO: alla prima seduta di ogni mese SOLID AND FAIR 10 compra i 10 titoli giudicati GOOD BUSINESS, FAIR PRICE con QUALITY almeno 70, i più scontati per primi; SOLID AND FAIR ALL li compra tutti. FUORI: al ribilancio mensile, quando un titolo non è più GOOD BUSINESS, FAIR PRICE.')},
+  {cls:'theme', title:'THEMATIC', ids:['cyberrebound'],
+   tip:L('Portfolios on a theme of the MACRO THEMES page, with an entry rule tested on the theme\'s history: the goal is not to beat holding the theme, but to get most of its gain with much smaller drops. CYBER REBOUND UPSIDE buys the cybersecurity stocks of the S&P 500 still in their uptrend (above the 200-day average) when the whole tech sector (XLK) is oversold, highest upside first, up to 3; each one is sold after 63 sessions.',
+     'Portafogli su un tema della pagina MACRO THEMES, con una regola d\'ingresso provata sulla storia del tema: l\'obiettivo non è battere chi tiene il tema, ma prenderne buona parte del guadagno con cali molto più piccoli. CYBER REBOUND UPSIDE compra i titoli di cybersecurity dell\'S&P 500 ancora nel loro trend (sopra la media a 200 giorni) quando tutta la tecnologia (XLK) è in ipervenduto, prima quelli con più upside, fino a 3; ognuno si vende dopo 63 sedute.')},
   {cls:'event', title:'LIVE EVENTS AI', ids:['postearning','ainews','aireported','aievents','aimovers'],
    tip:L('IN: the very session the event fires, any day of the month. SMART POST EARNING: a fresh smart-money signal right after the results, unless the 8-K shows a negative. AI portfolios: an LLM reads each company\'s official filing (SEC 8-K) and the code rates it aspect by aspect; they buy when the filing has no negative aspect. OUT: SMART POST EARNING when the signal fades, AI POST EARNING after 20 sessions, the other AI ones after 10.',
      'DENTRO: la seduta stessa in cui scatta l\'evento, qualsiasi giorno del mese. SMART POST EARNING: un nuovo segnale smart money subito dopo i risultati, salvo un aspetto negativo nell\'8-K. Portafogli AI: un modello linguistico legge il documento ufficiale della società (8-K della SEC) e il codice lo valuta aspetto per aspetto; comprano quando non c\'è nessun aspetto negativo. FUORI: SMART POST EARNING quando il segnale si spegne, AI POST EARNING dopo 20 sedute, gli altri AI dopo 10.')},
@@ -292,7 +299,7 @@ const BLEND_TIP = L('A blend treats its portfolios as one equal-weight portfolio
   'Un blend tratta i suoi portafogli come un unico portafoglio a pesi uguali, ribilanciato ogni mese: rendimento e rischio combinati, e se le strategie si diversificano a vicenda. I portafogli CLAUDE ne restano fuori: il blend CLAUDE li tiene tutti e quattro in un conto vero ($100.000 divisi fra le posizioni aperte), BEST 4 fa lo stesso coi quattro portafogli che controllano, senza Claude.');
 const isAllTab = t => t.blend != null && RECAP.blends[t.blend].id === 'all';
 // colore di categoria nel confronto: tinta per categoria, il migliore della categoria il piu' marcato
-const CAT_HUE = {smart:45, balanced:172, defense:268, monthly:212, etf:14, long:130, event:322, claude:95};
+const CAT_HUE = {smart:45, balanced:172, defense:268, monthly:212, etf:14, long:130, event:322, claude:95, theme:190};
 function pfColor(id){
   const night = document.documentElement.dataset.mode === 'night';
   for(const c of CATS){ if(c.cls === 'blend') continue; const k = c.tabs.findIndex(t => PF[t.idx].id === id); if(k < 0) continue;
@@ -397,6 +404,15 @@ function renderPick(){
     const on = fr.querySelector('a.on'), fade = () => fr.classList.toggle('end', fr.scrollLeft + fr.clientWidth >= fr.scrollWidth - 2);
     if(on && (on.offsetLeft + on.offsetWidth > fr.scrollLeft + fr.clientWidth || on.offsetLeft < fr.scrollLeft)) fr.scrollLeft = on.offsetLeft - fr.offsetLeft - 24;
     fr.addEventListener('scroll', fade, {passive: true}); fade();
+  }
+  // categorie a scorrimento (da 700px): sfumatura a destra finche' ce ne sono altre fuori vista; la categoria aperta in vista
+  const mc = document.querySelector('.pick .mchips');
+  if(mc){
+    const more = () => mc.classList.toggle('more', mc.scrollLeft + mc.clientWidth < mc.scrollWidth - 2);
+    const onc = mc.querySelector('.mchip.on');
+    if(onc && onc.offsetLeft + onc.offsetWidth > mc.scrollLeft + mc.clientWidth) mc.scrollLeft = onc.offsetLeft - mc.offsetLeft - 24;
+    mc.addEventListener('scroll', more, {passive: true}); more();
+    if(!window._mcRs){ window._mcRs = true; addEventListener('resize', () => { const m = document.querySelector('.pick .mchips'); if(m) m.classList.toggle('more', m.scrollLeft + m.clientWidth < m.scrollWidth - 2); }); }
   }
 }
 // barra fissa: sezioni della vista + nome del portafoglio aperto con le frecce
@@ -546,6 +562,7 @@ function renderPF(p){
   // CANDIDATI AD ENTRARE (29/12): gli event-driven che hanno una lista (SMART POST EARNING, SECTOR REBOUND UPSIDE)
   const evc = p.candidates && p.candidates.event;
   const evTip = {postearning: L('Candidates: the companies reporting results in the next 30 days, by date. One enters only if smart money appears right after its results', 'Candidati: le aziende che pubblicano i risultati nei prossimi 30 giorni, per data. Ne entra una solo se dopo i risultati compare lo smart money'),
+    cyberrebound: L('Candidates: the cybersecurity stocks of the S&P 500, highest upside first. When XLK turns oversold, the ones above their 200-day average enter, up to 3 positions', "Candidati: i titoli di cybersecurity dell'S&P 500, prima quelli con più upside. Quando XLK va in ipervenduto entrano quelli sopra la media a 200 giorni, fino a 3 posizioni"),
     sectorrebound: L('Candidates: every sector, the closest to oversold first, with its 5 highest-upside names. The top 3 enter when the sector ETF turns oversold', "Candidati: tutti i settori, dal più vicino all'ipervenduto, coi 5 titoli a upside più alto. I primi 3 entrano quando l'ETF del settore va in ipervenduto")};
   const rankLink = evc || (!LIVE_IDS.includes(p.id) && !NORANK_IDS.includes(p.id))
     ? `<a class="lnk" href="stocks.html?pf=${p.id}" title="${attr(evc ? (evTip[p.id] || L('Candidates to enter the portfolio', 'Candidati ad entrare nel portafoglio')) : p.filters ? L("Today's ranking with this portfolio's filters: which holdings still pass them", 'La classifica di oggi coi filtri di questo portafoglio: quali titoli li passano ancora') : L("Where this portfolio's holdings stand in today's ranking", 'Dove sono i titoli di questo portafoglio nella classifica di oggi'))}">${evc ? L('Candidates to enter', 'Candidati ad entrare') : L("Today's ranking", 'Classifica di oggi')} &rarr;</a>` : '';
