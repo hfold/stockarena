@@ -27,6 +27,8 @@ from src.paths import data
 
 CACHE = data("prices_daily.csv")
 OPEN_CACHE = data("prices_open_daily.csv")   # prezzi di APERTURA, popolati on-demand (vedi sotto)
+HLO_CACHE = data("prices_hlo.csv")            # apertura/massimo/minimo come rapporti sulla chiusura (candele, vedi sotto)
+HLO_SESSIONS = 530                            # ~2 anni + margine: quanto mostra il grafico della pagina titolo
 FULL_YEARS = 6            # storia completa al primo popolamento (per la compression 6y)
 
 
@@ -392,6 +394,11 @@ def update(tickers: list[str], verbose: bool = True) -> pd.DataFrame:
         if verbose:
             print(f"  price_cache: {cache.shape[1]} ticker x {cache.shape[0]} giorni "
                   f"(ultimo {cache.index.max().date()}) in {time.time()-t0:.0f}s", flush=True)
+        if CACHE == data("prices_daily.csv"):          # candele del grafico: mai un motivo per fermare il giro
+            try:
+                update_hlo(list(cache.columns), verbose=verbose)
+            except Exception as e:
+                print(f"  [WARN] candele (apertura/massimo/minimo) non aggiornate ({e})", flush=True)
     return cache
 
 
@@ -520,6 +527,87 @@ def load_fixes() -> pd.DataFrame:
     if not os.path.exists(FIXES):
         return pd.DataFrame(columns=["ticker", "date", "kind", "found_on"])
     return pd.read_csv(FIXES)
+
+
+# ── CANDELE: APERTURA / MASSIMO / MINIMO (01/01/2027, chiesto dall'utente) ──────────────────────────────────────
+# Il grafico della pagina titolo disegna candele (giorno / settimana / mese): servono apertura, massimo e minimo di
+# ogni seduta, che il cache principale (solo Close) non ha. Si salvano come RAPPORTI SULLA CHIUSURA dello stesso
+# giorno (o/c, h/c, l/c): un rapporto non cambia con gli aggiustamenti per split e dividendi, quindi resta giusto anche
+# quando fix_splits riscala le chiusure passate o Yahoo rettifica la storia; il prezzo si ricostruisce moltiplicando
+# per la chiusura del cache principale. Colonne "<TK>.o", "<TK>.h", "<TK>.l"; ~2 anni; incrementale come update()
+# (riscarica l'ultimo giorno). Solo per il grafico: nessun calcolo dei portafogli lo usa.
+# Dal 01/01/2027 anche "<TK>.v", il VOLUME (azioni scambiate, come lo da' Yahoo): barre sotto le candele.
+
+def _hlo_frame(px: pd.DataFrame, tickers: list) -> pd.DataFrame:
+    """Da un yf.download (tutti i campi) ai rapporti o/c, h/c, l/c per ticker, puliti: il massimo comprende
+    apertura e chiusura, il minimo idem (Yahoo a volte li da' appena fuori per gli aggiustamenti); rapporti
+    assurdi (fuori 0.5-2) diventano vuoti. Piu' il volume (.v), se Yahoo lo da'."""
+    if px is None or not len(px):
+        return pd.DataFrame()
+    if not isinstance(px.columns, pd.MultiIndex):           # un solo ticker: colonne semplici
+        px = pd.concat({f: px[[f]].rename(columns={f: tickers[0]}) for f in ("Open", "High", "Low", "Close", "Volume")
+                        if f in px.columns}, axis=1)
+    px.index = pd.to_datetime(px.index).tz_localize(None)
+    out = {}
+    c = px["Close"]
+    for tk in c.columns:
+        cl = c[tk]
+        o, h, l = px["Open"][tk] / cl, px["High"][tk] / cl, px["Low"][tk] / cl
+        h = pd.concat([h, o, pd.Series(1.0, index=cl.index)], axis=1).max(axis=1, skipna=False)
+        l = pd.concat([l, o, pd.Series(1.0, index=cl.index)], axis=1).min(axis=1, skipna=False)
+        bad = ~((o > 0.5) & (o < 2) & (h < 2) & (l > 0.5))
+        for k, s in (("o", o), ("h", h), ("l", l)):
+            out[f"{tk}.{k}"] = s.mask(bad).round(5)
+        if "Volume" in px.columns.get_level_values(0):
+            v = px["Volume"][tk]
+            out[f"{tk}.v"] = v.where(v > 0).mask(cl.isna())
+    return pd.DataFrame(out).dropna(how="all")
+
+
+def load_hlo() -> pd.DataFrame:
+    if os.path.exists(HLO_CACHE):
+        df = pd.read_csv(HLO_CACHE, index_col=0, parse_dates=True)
+        df.index = pd.to_datetime(df.index).tz_localize(None)
+        return df
+    return pd.DataFrame()
+
+
+def _download_hlo(tickers: list, **kw) -> pd.DataFrame:
+    got = []
+    for i in range(0, len(tickers), 200):
+        chunk = list(tickers[i:i + 200])
+        px = yf.download(chunk, interval="1d", auto_adjust=True, progress=False, threads=True, **kw)
+        got.append(_hlo_frame(px, chunk))
+    got = [g for g in got if len(g)]
+    return pd.concat(got, axis=1) if got else pd.DataFrame()
+
+
+def update_hlo(tickers: list, verbose: bool = True) -> pd.DataFrame:
+    """Aggiorna il cache delle candele: ticker nuovi con 2 anni, gli altri dall'ultimo giorno salvato."""
+    t0 = time.time()
+    hlo = load_hlo()
+    # "nuovo" anche chi ha la colonna vuota (download fallito la prima volta, es. LEN il 01/01/2027): riprova i 2 anni
+    # chi non ha ancora la colonna del volume (cache creato prima del 01/01/2027 sera) riscarica i 2 anni una volta
+    have = {c[:-2] for c in hlo.columns if c.endswith(".o") and hlo[c].notna().any() and f"{c[:-2]}.v" in hlo.columns} \
+        if len(hlo) else set()
+    new = [t for t in tickers if t not in have]
+    parts = []
+    if new:
+        parts.append(_download_hlo(new, period="2y"))
+    old = [t for t in tickers if t in have]
+    if old:
+        parts.append(_download_hlo(old, start=hlo.index.max().strftime("%Y-%m-%d")))
+    for p in parts:
+        if len(p):
+            hlo = p if not len(hlo) else p.combine_first(hlo)      # i valori appena scaricati hanno la precedenza
+    if not len(hlo):
+        return hlo
+    hlo = hlo[hlo.index <= _last_close()].sort_index().tail(HLO_SESSIONS)
+    hlo.to_csv(HLO_CACHE)
+    if verbose:
+        print(f"  price_cache: candele {sum(1 for c in hlo.columns if c.endswith('.o'))} ticker x {len(hlo)} giorni "
+              f"({len(new)} nuovi) in {time.time() - t0:.0f}s", flush=True)
+    return hlo
 
 
 def _last_close() -> pd.Timestamp:

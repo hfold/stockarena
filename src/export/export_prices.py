@@ -11,6 +11,11 @@ da' — vedere QUANDO e' arrivato il segnale rispetto al movimento del prezzo.
 
 Finestra: 2 anni di chiusure giornaliere. Il frontend filtra per periodo (1m/3m/6m/1y/2y)
 tagliando la coda, senza altri fetch.
+
+CANDELE (01/01/2027): "hlo" = [apertura, massimo, minimo] di ogni seduta come scarto dalla chiusura in punti base
+(interi: 35 = +0.35%), tre liste allineate a "close" (null dove manca). Da price_cache.HLO_CACHE; la pagina le
+raggruppa per giorno / settimana / mese. Interi in punti base invece di prezzi: ~3 caratteri contro ~6.
+"vol" = volume di ogni seduta in MIGLIAIA di azioni (interi, null dove manca), allineato a "close".
 """
 import json
 import os
@@ -255,6 +260,26 @@ def etf_signals(cache) -> dict:
     return out
 
 
+def _hlo_payload(hlo: pd.DataFrame, tk: str, idx) -> list | None:
+    """[[apertura], [massimo], [minimo]] in punti base dalla chiusura, allineati a idx; None se il titolo non ce l'ha."""
+    if not len(hlo) or f"{tk}.o" not in hlo.columns:
+        return None
+    part = hlo[[f"{tk}.o", f"{tk}.h", f"{tk}.l"]].reindex(idx)
+    if part.notna().all(axis=1).sum() < 2:
+        return None
+    return [[int(round((v - 1) * 1e4)) if pd.notna(v) else None for v in part[c].values] for c in part.columns]
+
+
+def _vol_payload(hlo: pd.DataFrame, tk: str, idx) -> list | None:
+    """Volume in migliaia di azioni allineato a idx; None se il titolo non ce l'ha."""
+    if not len(hlo) or f"{tk}.v" not in hlo.columns:
+        return None
+    v = hlo[f"{tk}.v"].reindex(idx)
+    if v.notna().sum() < 2:
+        return None
+    return [int(round(x / 1000)) if pd.notna(x) else None for x in v.values]
+
+
 def main():
     cache = price_cache.load()
     if not len(cache):
@@ -268,6 +293,7 @@ def main():
     smh = _smart_history()
     spy = price_cache.series(cache, "SPY").tail(SESSIONS)
     sec_etf, etf_sig = sector_etfs(), etf_signals(cache)
+    hlo = price_cache.load_hlo()
 
     # calendario condiviso: le sedute sono le stesse per tutti i ticker, quindi le scrivo
     # una volta sola invece di ripeterle in 505 file
@@ -310,6 +336,12 @@ def main():
                 # posizioni per 3 valori sarebbe quasi tutto null. si0 = da dove parte.
                 payload["si0"] = val[0]
                 payload["score"] = [sc.get(win[i]) for i in range(val[0], val[-1] + 1)]
+        cand = _hlo_payload(hlo, tk, s.index)
+        if cand:
+            payload["hlo"] = cand
+        vol = _vol_payload(hlo, tk, s.index)
+        if vol:
+            payload["vol"] = vol
         if sec_etf.get(tk):
             payload["etf"] = sec_etf[tk]       # la serie e' nel file dell'ETF (prices/<ETF>.json), caricato dalla pagina
         if tk in etf_sig:

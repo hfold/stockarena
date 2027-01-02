@@ -139,11 +139,47 @@ html[data-family="paper"] .tile:first-child{border-left:none;padding-left:0}
 .seg{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px}
 .seg span{font-size:12.5px;padding:4px 11px;border-radius:999px;color:var(--text2);cursor:pointer;user-select:none}
 .seg span.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.seg span.dis{opacity:.35;cursor:default}
 html[data-family="paper"] .seg span.on{background:var(--text);color:var(--bg);box-shadow:none}
 .tg{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .tg .chip{cursor:pointer;user-select:none}
 .tg .chip.off{opacity:.45}
 .tg .chip .sw{width:14px;height:3px;border-radius:2px;display:inline-block}
+/* menu a tendina del grafico (01/01/2027): Confronta e Indicatori al posto della fila di pulsanti */
+.dd{position:relative;display:inline-block}
+.ddb{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 11px;border-radius:999px;border:1px solid var(--line);cursor:pointer;user-select:none;color:var(--text2);white-space:nowrap}
+.ddb:hover,.dd.open .ddb{color:var(--text);border-color:var(--muted)}
+.ddb .n{font-weight:700;color:var(--text)}
+.ddb .ar{font-size:10px;opacity:.7}
+/* 02/01/2027: il menu aperto non copre piu' il grafico, si apre nella scheda sotto i pulsanti e lo spinge giu' */
+#ddp:empty{display:none}
+#ddp{display:flex;flex-wrap:wrap;gap:4px 18px;margin:2px 0 10px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:6px}
+#ddp .ddcol{display:flex;flex-direction:column;min-width:0}
+#ddp.row{flex-direction:row} #ddp.row .ddcol{flex-direction:row;flex-wrap:wrap}
+/* riga con i dati della candela sotto il mouse (al posto del riquadro sopra il grafico); senza mouse, l'ultima */
+#chinfo{font-size:12px;color:var(--muted);min-height:18px;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:0 12px;font-variant-numeric:tabular-nums}
+#chinfo b{color:var(--text);font-weight:600}
+#chinfo .pos{color:var(--pos);font-weight:600} #chinfo .neg{color:var(--neg);font-weight:600}
+#chinfo .sw{width:10px;height:3px;border-radius:2px;display:inline-block;vertical-align:3px;margin-right:4px}
+@media (max-width:560px){ #chinfo{min-height:34px} }
+.ddi{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:7px;font-size:13px;cursor:pointer;user-select:none;color:var(--text2);white-space:nowrap}
+.ddi:hover{background:var(--surface)}
+.ddi .ck{width:14px;height:14px;flex:none;border:1px solid var(--muted);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:transparent}
+.ddi.on{color:var(--text)} .ddi.on .ck{background:var(--text);border-color:var(--text);color:var(--bg)}
+.ddi .sw{width:16px;height:3px;border-radius:2px;display:inline-block;flex:none}
+.ddh{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 9px 3px}
+.ddsep{height:1px;background:var(--line);margin:5px 4px}
+.mar{display:flex;align-items:center;gap:8px;padding:4px 9px;font-size:13px;color:var(--text2);white-space:nowrap}
+.mar .ck{width:14px;height:14px;flex:none;border:1px solid var(--muted);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:transparent;cursor:pointer}
+.mar .ck.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+.mar .sw{width:16px;height:3px;border-radius:2px;display:inline-block;flex:none}
+.mar select,.mar input{font:inherit;font-size:12.5px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:2px 4px}
+.mar input{width:54px}
+.mar .u{color:var(--muted);font-size:12px}
+.mar .x{margin-left:auto;cursor:pointer;color:var(--muted);font-size:17px;line-height:1;padding:0 3px}
+.mar .x:hover{color:var(--neg)}
+.mar.add{cursor:pointer;color:var(--accent);padding:6px 9px;border-radius:7px}
+.mar.add:hover{background:var(--surface)}
 #chart svg{width:100%;height:auto;display:block;overflow:visible}
 #chart rect.hv{cursor:crosshair}
 .chempty{color:var(--muted);text-align:center;padding:40px}
@@ -573,7 +609,8 @@ Promise.all([fetch('ranking.json?v='+Date.now()).then(r=>r.json()),
       <div class="sxh"><h2>${L('Price','Prezzo')}</h2><span class="sub" id="pxsub">${pxSub(null, d.sector)}</span></div>
       <div class="card boxed">
         <div class="ctl"><div class="seg" id="pfbar"></div><div class="tg" id="toggles"></div></div>
-        <div id="chart"></div>
+        <div id="ddp" onclick="event.stopPropagation()"></div><div id="chinfo"></div>
+        <div id="chart" onmouseleave="chInfo()"></div>
         <div class="chnote" id="chnote"></div>
         <div class="eyebrow subh">${L('Market view','Il mercato')} <span class="d">&middot; ${L(`against the median of ${esc(d.sector||'its sector')} in the S&amp;P 500`,`rispetto alla mediana del settore ${esc(secName(d.sector||''))} nell'S&amp;P 500`)}</span></div>
         <div class="minis mv">${mvBoxes(d, j.stocks)}</div>
@@ -1036,7 +1073,8 @@ function notRanked(){
         <div class="px"><span class="p" id="pxn"></span><span class="d1" id="d1"></span><div class="asof" id="asof"></div></div></div>
       <div class="verdict"><span class="t">${why}</span></div>
       <section class="sx" id="price"><div class="card boxed"><div class="ctl"><div class="seg" id="pfbar"></div><div class="tg" id="toggles"></div></div>
-        <div id="chart"></div><div class="chnote" id="chnote"></div></div></section>
+        <div id="ddp" onclick="event.stopPropagation()"></div><div id="chinfo"></div>
+        <div id="chart" onmouseleave="chInfo()"></div><div class="chnote" id="chnote"></div></div></section>
       <section class="sx" id="filings"></section>
       <section class="sx" id="news"></section>`;
     loadChart(ticker);
@@ -1045,8 +1083,10 @@ function notRanked(){
 }
 
 // ── GRAFICO ────────────────────────────────────────────────────────────────────────────────────────────────────
-let CH=null, PERIOD=3, SIGDATA=[], SEL={a:null,b:null,dragging:false}, VIEW={};
-let SHOW={spy:false, etf:true, ma:false, rsi:false};  // di default solo prezzo e settore
+let CH=null, PERIOD=3, SIGDATA=[], SEL={a:null,b:null,dragging:false}, VIEW={}, IV=null, IVUSER=false;
+// 01/01/2027 (chiesto dall'utente): tolti dai pulsanti "media 20 giorni e -2.5 sigma dell'ETF" e "RSI 14 del titolo";
+// l'RSI del titolo si accende dal riquadro sotto; medie, Bollinger, 52 settimane e volume: vedi INDICATORI TECNICI
+let SHOW={spy:false, etf:true, rsi:true, rsie:true, boll:false, hl52:false, vol:false, vp:false};  // di default prezzo e settore; RSI di settore e titolo
 function toggleShow(k){ SHOW[k]=!SHOW[k]; drawChart(); }
 function rsi14(a){
   const out=new Array(a.length).fill(null), al=1/14; let up=null, dn=null, prev=null;
@@ -1157,6 +1197,132 @@ function pxSub(etf, sector){
   return L(`against the S&amp;P 500 and the sector ETF${w}, rebased to the stock`,`confrontato con l'S&amp;P 500 e l'ETF del settore${w}, riportati al prezzo del titolo`);
 }
 const PERIODS=IT?[[0.25,'1S'],[1,'1M'],[3,'3M'],[6,'6M'],[12,'1A'],[24,'2A']]:[[0.25,'1W'],[1,'1M'],[3,'3M'],[6,'6M'],[12,'1Y'],[24,'2Y']];
+// CANDELE (01/01/2027, chiesto dall'utente): il prezzo e' disegnato a candele, raggruppate per giorno / settimana /
+// mese. Apertura, massimo e minimo di ogni seduta arrivano in prices/<tk>.json "hlo" (punti base dalla chiusura);
+// dove mancano l'apertura e' la chiusura precedente e massimo/minimo i due estremi. Finche' l'utente non sceglie,
+// la durata segue il periodo (fino a 6 mesi giornaliere, 1-2 anni settimanali); le durate che darebbero meno di due
+// candele sono spente. Confronti, RSI, segnali e misura col trascinamento restano sulle sedute giornaliere.
+const IVS=IT?[['d','G','Candele giornaliere'],['w','S','Candele settimanali'],['m','M','Candele mensili']]
+            :[['d','D','Daily candles'],['w','W','Weekly candles'],['m','M','Monthly candles']];
+const ivAuto=p=>p>=12?'w':'d', ivOk=(k,p)=>k==='d'||(k==='w'?p>=1:p>=3);
+const weekKey=d=>{ const t=new Date(d+'T12:00:00Z'); t.setUTCDate(t.getUTCDate()-(t.getUTCDay()+6)%7); return t.toISOString().slice(0,10); };
+function candles(close, dates, hlo, prev, vol){
+  const key=d=>IV==='m'?d.slice(0,7):IV==='w'?weekKey(d):d, out=[]; let g=null, pc=prev;
+  close.forEach((c,i)=>{ if(c==null) return;
+    const at=k=>hlo&&hlo[k]&&hlo[k][i]!=null?c*(1+hlo[k][i]/1e4):null, v=vol?vol[i]:null;
+    const o=at(0)??(pc??c), h=Math.max(at(1)??c,o,c), l=Math.min(at(2)??c,o,c), k=key(dates[i]); pc=c;
+    if(!g||g.k!==k){ g={k,i0:i,i1:i,o,h,l,c,v}; out.push(g); }
+    else { g.i1=i; g.h=Math.max(g.h,h); g.l=Math.min(g.l,l); g.c=c; if(v!=null) g.v=(g.v??0)+v; }
+  });
+  return out;
+}
+// ── INDICATORI TECNICI (01/01/2027, chiesto dall'utente) ────────────────────────────────────────────────────────
+// Tutti sulle sedute GIORNALIERE della storia del file (2 anni), poi tagliati al periodo: la durata delle candele cambia
+// solo il disegno del prezzo. Sul prezzo: medie 50 e 200 con gli incroci, Bollinger (20, 2 sigma), massimo e minimo a
+// 52 settimane, volume. Nel riquadro sotto, uno a scelta: RSI 14, MACD (12, 26, 9), Stocastico (14, 3, 3), ATR 14 in %
+// del prezzo, forza relativa contro l'ETF del settore (titolo / ETF, 100 a inizio periodo).
+// I test (Portafogli settoriali, 12/11) dicono che l'analisi tecnica sui singoli titoli non prevede i rendimenti:
+// servono a leggere il grafico (momento d'ingresso, stop), non come segnali dei portafogli.
+let PANEL='rsi', DDOPEN=null;
+// MEDIE MOBILI scelte dall'utente (01/01/2027, chiesto dall'utente): tipo (SMA semplice / EMA esponenziale), sedute
+// (2-250: il file ha 2 anni di storia), accesa o no; fino a 5, salvate nel browser (localStorage 'sa-mas'), valgono per
+// tutti i titoli. Di partenza SMA 50 e SMA 200, spente. Il colore segue la posizione nell'elenco.
+const MA_MAX=5, MA_TOK=['--c-ma','--text','--warn','--accent','--c-spy'];
+let MAS=(()=>{ try{ const v=JSON.parse(localStorage.getItem('sa-mas'));
+  if(Array.isArray(v)&&v.length<=MA_MAX&&v.every(m=>(m.t==='sma'||m.t==='ema')&&m.k>=2&&m.k<=250)) return v; }catch(e){}
+  return [{t:'sma',k:50,on:false},{t:'sma',k:200,on:false}]; })();
+function maSave(){ try{ localStorage.setItem('sa-mas', JSON.stringify(MAS)); }catch(e){} drawChart(); }
+function maSet(i,f,v){ if(f==='k'){ v=Math.round(+v); if(!(v>=2&&v<=250)){ drawChart(); return; } } MAS[i][f]=v; if(f!=='on') MAS[i].on=true; maSave(); }
+function maAdd(){ if(MAS.length>=MA_MAX) return; const used=new Set(MAS.map(m=>m.k));
+  MAS.push({t:'ema', k:[20,100,10,150,30].find(x=>!used.has(x))||20, on:true}); maSave(); }
+function maDel(i){ MAS.splice(i,1); maSave(); }
+function maArr(t,k){ CH.mac=CH.mac||{}; const key=t+k; return CH.mac[key]||(CH.mac[key]=t==='ema'?emaArr(CH.close,k):smaArr(CH.close,k)); }
+const maName=m=>`${m.t.toUpperCase()} ${m.k}`;
+function setPanel(k){ PANEL=k; drawChart(); }
+function ddToggle(id, evt){ evt.stopPropagation(); DDOPEN=DDOPEN===id?null:id; drawChart(); }
+document.addEventListener('click', e=>{ if(DDOPEN&&!e.target.closest('#toggles .dd')&&!e.target.closest('#ddp')){ DDOPEN=null; drawChart(); } });
+function smaArr(a,k){                 // media semplice a k sedute, null finche' la finestra non e' piena e senza buchi
+  const out=new Array(a.length).fill(null), ps=[0], pn=[0];
+  a.forEach((v,i)=>{ ps.push(ps[i]+(v??0)); pn.push(pn[i]+(v==null?1:0)); });
+  for(let i=k-1;i<a.length;i++) if(pn[i+1]===pn[i+1-k]) out[i]=(ps[i+1]-ps[i+1-k])/k;
+  return out;
+}
+function emaArr(a,k){                 // media esponenziale, partenza dalla media semplice dei primi k valori
+  const out=new Array(a.length).fill(null), al=2/(k+1); let e=null, m=0, s=0;
+  a.forEach((v,i)=>{ if(v==null) return; if(e==null){ s+=v; m++; if(m===k){ e=s/k; out[i]=e; } return; } e+=al*(v-e); out[i]=e; });
+  return out;
+}
+function TA(){                        // serie giornaliere derivate, una volta per titolo (CH nuovo a ogni loadChart)
+  if(CH.ta) return CH.ta;
+  const c=CH.close, hb=CH.hlo, n=c.length, O=[], Hi=[], Lo=[];
+  for(let i=0;i<n;i++){ const v=c[i], pc=i?c[i-1]:null;
+    if(v==null){ O.push(null); Hi.push(null); Lo.push(null); continue; }
+    const at=k=>hb&&hb[k]&&hb[k][i]!=null?v*(1+hb[k][i]/1e4):null, o=at(0)??(pc??v);
+    O.push(o); Hi.push(Math.max(at(1)??v,o,v)); Lo.push(Math.min(at(2)??v,o,v)); }
+  const e12=emaArr(c,12), e26=emaArr(c,26), macd=c.map((_,i)=>e12[i]!=null&&e26[i]!=null?e12[i]-e26[i]:null);
+  const sig=emaArr(macd,9), hist=macd.map((v,i)=>v!=null&&sig[i]!=null?v-sig[i]:null);
+  const raw=c.map((v,i)=>{ if(i<13||v==null) return null; let h=-Infinity, l=Infinity;
+    for(let j=i-13;j<=i;j++){ if(Hi[j]==null) return null; h=Math.max(h,Hi[j]); l=Math.min(l,Lo[j]); }
+    return h>l?(v-l)/(h-l)*100:50; });
+  const K=smaArr(raw,3), D=smaArr(K,3);
+  const atr=new Array(n).fill(null); let a=null, m=0, s=0;           // ATR di Wilder
+  for(let i=1;i<n;i++){ if(c[i]==null||c[i-1]==null) continue;
+    const tr=Math.max(Hi[i]-Lo[i], Math.abs(Hi[i]-c[i-1]), Math.abs(Lo[i]-c[i-1]));
+    if(a==null){ s+=tr; m++; if(m===14){ a=s/14; atr[i]=a; } } else { a+=(tr-a)/14; atr[i]=a; } }
+  const bb=band20(c,2), vol=CH.vol||null;
+  return CH.ta={O,Hi,Lo,macd,sig,hist,K,D,atr,
+    bbM:bb.map(b=>b[0]), bbU:bb.map(b=>b[1]), bbL:bb.map(b=>b[0]!=null?b[0]-2*b[2]:null),
+    vol, vol20:vol?smaArr(vol,20):null};
+}
+const fmtVol=k=>k==null?'-':k>=1e6?(k/1e6).toFixed(1)+L(' bn',' mld'):k>=1e3?(k/1e3).toFixed(1)+L(' M',' mln'):Math.round(k)+L(' K',' mila');
+const pctS=v=>`${v>=0?'+':''}${v.toFixed(1)}%`;
+function candleTip(i){
+  const d=VIEW.dates, g=(VIEW.cds||[]).find(x=>i>=x.i0&&i<=x.i1); if(!g) return `<b>$${VIEW.close[i].toFixed(2)}</b> <span class="d">${d[i]}</span>`;
+  const r=(g.c/g.o-1)*100, f=v=>v.toFixed(2), ta=TA(), j=VIEW.off+g.i1;
+  let h=`<b>$${f(g.c)}</b> <span class="${r>=0?'pos':'neg'}">${r>=0?'+':''}${r.toFixed(2)}%</span> <span class="d">${g.i0===g.i1?d[g.i0]:`${d[g.i0]} &rarr; ${d[g.i1]}`}</span>`
+    +`<br><span class="d">${L('Open','Apertura')} ${f(g.o)} &middot; ${L('High','Massimo')} ${f(g.h)} &middot; ${L('Low','Minimo')} ${f(g.l)}</span>`;
+  if(g.v!=null){ const a=ta.vol20&&ta.vol20[j]; h+=`<br><span class="d">Volume ${fmtVol(g.v)}${a?` (${(g.v/(a*(g.i1-g.i0+1))).toFixed(1)}&times; ${L('the 20-day average','la media a 20 giorni')})`:''}</span>`; }
+  const mv=(VIEW.mas||[]).filter(m=>m.a[g.i1]!=null);
+  if(mv.length) h+=`<br><span class="d">${mv.map(m=>`${maName(m)} ${f(m.a[g.i1])} (${L('price','prezzo')} ${pctS((g.c/m.a[g.i1]-1)*100)})`).join(' &middot; ')}</span>`;
+  return h;
+}
+// riga sopra il grafico (02/01/2027): data, apertura/massimo/minimo/chiusura, volume, distanza dalle medie, settore
+// ipervenduto. Senza argomento mostra l'ultima candela del periodo
+function chInfo(i){
+  const el=document.getElementById('chinfo'), d=VIEW.dates; if(!el||!d||!d.length) return;
+  if(i==null){ i=d.length-1; xhHide(); }
+  const g=(VIEW.cds||[]).find(x=>i>=x.i0&&i<=x.i1), f=v=>v.toFixed(2);
+  if(!g){ el.innerHTML=`<span>${d[i]}</span><span><b>$${f(VIEW.close[i])}</b></span>`; return; }
+  const r=(g.c/g.o-1)*100, ta=TA(), j=VIEW.off+g.i1, p=[];
+  p.push(`<span>${g.i0===g.i1?d[g.i0]:`${d[g.i0].slice(5)} &rarr; ${d[g.i1].slice(5)}`}</span>`);
+  p.push(`<span>${L('O','A')} <b>${f(g.o)}</b> ${L('H','Max')} <b>${f(g.h)}</b> ${L('L','Min')} <b>${f(g.l)}</b> ${L('C','C')} <b>${f(g.c)}</b> <span class="${r>=0?'pos':'neg'}">${pctS(r)}</span></span>`);
+  if(g.v!=null){ const a=ta.vol20&&ta.vol20[j]; p.push(`<span>Vol <b>${fmtVol(g.v)}</b>${a?` (${(g.v/(a*(g.i1-g.i0+1))).toFixed(1)}&times;)`:''}</span>`); }
+  (VIEW.mas||[]).filter(m=>m.a[g.i1]!=null).forEach(m=>p.push(`<span><span class="sw" style="background:${m.c}"></span>${maName(m)} <b>${f(m.a[g.i1])}</b> <span class="${g.c>=m.a[g.i1]?'pos':'neg'}">${pctS((g.c/m.a[g.i1]-1)*100)}</span></span>`));
+  if(CH.sec&&SHOW.etf&&CH.sec.days.has(d[i])){ const jj=CH.dates.slice(CH.i0).indexOf(d[i]), rr=jj>=0?CH.sec.rsi[jj]:null;
+    p.push(`<span style="color:var(--c-sec);font-weight:600">${L(`${CH.sec.t} oversold`,`${CH.sec.t} ipervenduto`)}${rr!=null?` (RSI ${rr.toFixed(0)})`:''}</span>`); }
+  el.innerHTML=p.join('');
+}
+// MIRINO (02/01/2027): linea verticale sulla candela sotto il mouse (attraversa anche il riquadro sotto) con la data
+// sull'asse, linea orizzontale all'altezza del mouse con il prezzo sull'asse di sinistra. Solo sul grafico del prezzo
+// c'e' la linea orizzontale; nel riquadro sotto solo la verticale
+function xhMove(i, evt, hz=true){
+  const g=document.getElementById('xh'), X=VIEW.xh; if(!g||!X) return;
+  const q=id=>document.getElementById(id), svg=g.ownerSVGElement, pt=svg.createSVGPoint(); pt.x=evt.clientX; pt.y=evt.clientY;
+  const p=pt.matrixTransform(svg.getScreenCTM().inverse());
+  const d=VIEW.dates, cd=(VIEW.cds||[]).find(c=>i>=c.i0&&i<=c.i1), cx=(cd?(X.x(cd.i0)+X.x(cd.i1))/2:X.x(i)).toFixed(1);
+  q('xhv').setAttribute('x1',cx); q('xhv').setAttribute('x2',cx);
+  const lab=cd&&cd.i0!==cd.i1?`${d[cd.i0].slice(5)} \u2192 ${d[cd.i1].slice(5)}`:d[i], tw=lab.length*6.7+12;
+  const lx=Math.min(Math.max(+cx-tw/2,X.padL),X.W-X.padR-tw);
+  q('xhdt').textContent=lab; q('xhdt').setAttribute('x',(lx+tw/2).toFixed(1));
+  q('xhdb').setAttribute('x',lx.toFixed(1)); q('xhdb').setAttribute('width',tw.toFixed(1));
+  const on=hz&&p.y>=X.top&&p.y<=X.bot, py=p.y.toFixed(1);
+  q('xhp').setAttribute('display',on?'inline':'none');
+  if(on){ q('xhh').setAttribute('y1',py); q('xhh').setAttribute('y2',py);
+    q('xhpb').setAttribute('y',(p.y-8.5).toFixed(1)); q('xhpt').setAttribute('y',(p.y+4).toFixed(1));
+    const v=X.inv(p.y); q('xhpt').textContent=v>=1000?v.toFixed(0):v.toFixed(2); }
+  g.setAttribute('display','inline');
+}
+function xhHide(){ const g=document.getElementById('xh'); if(g) g.setAttribute('display','none'); }
 function loadChart(tk){
   Promise.all([fetch('prices/_dates.json?v='+Date.now()).then(r=>r.json()), fetch(`prices/${tk}.json?v=`+Date.now()).then(r=>r.ok?r.json():null)])
   .then(([dates,s])=>{
@@ -1182,15 +1348,26 @@ function loadChart(tk){
     }).catch(()=>{});
   }).catch(()=>{ document.getElementById('chart').innerHTML=`<div class="chempty">${L('Price history unavailable.','Storico dei prezzi non disponibile.')}</div>`; });
 }
-function renderPfbar(){ document.getElementById('pfbar').innerHTML=PERIODS.map(([m,l])=>`<span class="${m===PERIOD?'on':''}" onclick="setPeriod(${m})">${l}</span>`).join(''); }
-function setPeriod(m){ PERIOD=m; SEL={a:null,b:null,dragging:false}; renderPfbar(); drawChart(); }
+function renderPfbar(){
+  const pf=document.getElementById('pfbar');
+  pf.innerHTML=PERIODS.map(([m,l])=>`<span class="${m===PERIOD?'on':''}" onclick="setPeriod(${m})">${l}</span>`).join('');
+  if(!IV||!ivOk(IV,PERIOD)) IV=ivAuto(PERIOD);
+  let iv=document.getElementById('ivbar');
+  if(!iv){ iv=document.createElement('div'); iv.className='seg'; iv.id='ivbar'; pf.after(iv); }
+  iv.innerHTML=IVS.map(([k,l,t])=>ivOk(k,PERIOD)?`<span class="${k===IV?'on':''}" title="${t}" onclick="setIv('${k}')">${l}</span>`
+    :`<span class="dis" title="${t}: ${L('period too short','periodo troppo corto')}">${l}</span>`).join('');
+}
+function setPeriod(m){ PERIOD=m; if(!IVUSER||!ivOk(IV,m)) IV=ivAuto(m); SEL={a:null,b:null,dragging:false}; renderPfbar(); drawChart(); }
+function setIv(k){ IV=k; IVUSER=true; renderPfbar(); drawChart(); }
 function selStart(i,evt){ SEL={a:i,b:i,dragging:true}; evt.preventDefault(); drawChart(); }
 function selMove(i,evt){
   const {dates:d, close:c}=VIEW; if(!d) return;
-  if(!SEL.dragging){ const os=osoldHtml(d[i]); if(os) showTip(evt,`<b>$${c[i].toFixed(2)}</b> <span class="d">${d[i]}</span><br>${os}`); else showVal(evt,'$'+c[i].toFixed(2),d[i]); return; }
+  xhMove(i,evt);
+  if(!SEL.dragging){ hideTip(); chInfo(i); return; }
+  chInfo(i);
   if(i!==SEL.b){ SEL.b=i; drawChart(); }
   const [i0,i1]=SEL.a<SEL.b?[SEL.a,SEL.b]:[SEL.b,SEL.a];
-  if(i0===i1){ showVal(evt,'$'+c[i].toFixed(2),d[i]); return; }
+  if(i0===i1){ showTip(evt, candleTip(i)); return; }
   const r=(c[i1]/c[i0]-1)*100;
   const cmp=(a,lab)=>a&&a[i0]&&a[i1]?(()=>{ const x=(a[i1]/a[i0]-1)*100; return `<br>${lab} ${x>=0?'+':''}${x.toFixed(2)}% <span class="d">(${L('stock','titolo')} ${r-x>=0?'+':''}${(r-x).toFixed(1)} pt)</span>`; })():'';
   showTip(evt, `${esc((ticker||'').toUpperCase())} <b>${r>=0?'+':''}${r.toFixed(2)}%</b>${VIEW.etf?cmp(VIEW.etf,CH.sec.t):''}${VIEW.spy?cmp(VIEW.spy,'S&amp;P 500'):''}
@@ -1366,40 +1543,102 @@ addEventListener('themechange', ()=>{ if(CMP.pb) cmpChart(); });
 
 function drawChart(){
   renderTrend();
-  const T={price:tok('--c-price'), fill:tok('--c-fill'), spy:tok('--c-spy'), sec:tok('--c-sec'), ma:tok('--c-ma'), grid:tok('--c-grid'),
+  const T={price:tok('--c-price'), spy:tok('--c-spy'), sec:tok('--c-sec'), ma:tok('--c-ma'), grid:tok('--c-grid'),
     muted:tok('--muted'), text:tok('--text'), pos:tok('--pos'), neg:tok('--neg'), lo:tok('--c-zone-lo'), hi:tok('--c-zone-hi'),
     surf:tok('--surface'), font:tok('--f-body')};
   SIGDATA=[];
   // disegno alla dimensione vera (1 unita' = 1 px): larghezza del riquadro, altezza dallo spazio della finestra, cosi'
   // titolo, pulsanti e grafico entrano insieme nello schermo (prima 860x424 ingrandito: ~550 px su uno schermo largo)
   const W=Math.max(320,document.getElementById('chart').clientWidth||860), padL=44, padR=8, padT=14, padB=24, GAP=12;
-  const H=Math.round(Math.min(440,Math.max(300,innerHeight-250))), SH=Math.round(H*.24), PH=H-GAP-SH;
-  const n=Math.max(2,Math.min(CH.close.length,Math.round(PERIOD*21)));
-  const close=CH.close.slice(-n), dates=CH.dates.slice(CH.i0).slice(-n);
-  const spy=CH.spy&&SHOW.spy?CH.spy.slice(-n):null, etf=CH.sec&&SHOW.etf?CH.sec.close.slice(-n):null;
-  VIEW={dates,close,spy,etf};
+  const narrow=W<560;                 // telefono: i valori del riquadro sotto vanno su una seconda riga
+  const H=Math.round(Math.min(470,Math.max(320,innerHeight-230))), SH=Math.round(H*(narrow?.36:.28)), PH=H-GAP-SH;
+  const n=Math.max(2,Math.min(CH.close.length,Math.round(PERIOD*21))), off=CH.close.length-n, S=a=>a?a.slice(-n):null;
+  const close=S(CH.close), dates=CH.dates.slice(CH.i0).slice(-n);
+  const spy=CH.spy&&SHOW.spy?S(CH.spy):null, etf=CH.sec&&SHOW.etf?S(CH.sec.close):null;
+  VIEW={dates,close,spy,etf,off};
   if(close.length<2){ document.getElementById('chart').innerHTML=`<div class="chempty">${L('Not enough data for this period.','Dati insufficienti per questo periodo.')}</div>`; return; }
+  const ta=TA();
   const reb=a=>{ if(!a) return null; const f=a.findIndex(v=>v!=null); if(f<0) return null; const k=close[f]/a[f]; return a.map(v=>v==null?null:v*k); };
   const spyR=reb(spy), etfR=reb(etf);
-  // media 20 e fascia -2.5 dev.st. dell'ETF, riportate con lo STESSO fattore della linea dell'ETF: moltiplicare per una
-  // costante non cambia la distanza del prezzo dalla media in deviazioni standard, quindi le tacche restano dove la linea esce
-  let ma=null, maLo=null;
-  if(CH.sec&&SHOW.ma){ const ec=CH.sec.close.slice(-n), f=ec.findIndex(v=>v!=null);
-    if(f>=0){ const k=close[f]/ec[f]; ma=CH.sec.ma.slice(-n).map(v=>v==null?null:v*k); maLo=CH.sec.lo.slice(-n).map(v=>v==null?null:v*k); } }
-  const all=[...close,...(spyR||[]),...(etfR||[]),...(ma||[]),...(maLo||[])].filter(v=>v!=null);
-  const mn=Math.min(...all), mx=Math.max(...all), pd=(mx-mn)*0.08||1, lo=mn-pd, hi=mx+pd;
-  const x=i=>padL+(W-padL-padR)*i/(close.length-1);
+  if(!IV) IV=ivAuto(PERIOD);
+  const volOn=SHOW.vol&&!!ta.vol;
+  const cds=candles(close, dates, CH.hlo?CH.hlo.map(S):null, off>0?CH.close[off-1]:null, volOn?S(ta.vol):null);
+  VIEW.cds=cds;
+  const maOn=MAS.map((m,i)=>({...m,c:tok(MA_TOK[i])})).filter(m=>m.on).map(m=>({...m,a:S(maArr(m.t,m.k))}));
+  VIEW.mas=maOn;
+  const bbU=SHOW.boll?S(ta.bbU):null, bbL=SHOW.boll?S(ta.bbL):null, bbM=SHOW.boll?S(ta.bbM):null;
+  // massimo e minimo delle ultime 252 sedute (52 settimane) a oggi, dai massimi e minimi di giornata
+  let h52=null, l52=null;
+  if(SHOW.hl52){ const H5=ta.Hi.slice(-252).filter(v=>v!=null), L5=ta.Lo.slice(-252).filter(v=>v!=null);
+    if(H5.length){ h52=Math.max(...H5); l52=Math.min(...L5); } }
+  const all=[...cds.map(g=>g.h),...cds.map(g=>g.l),...(spyR||[]),...(etfR||[]),...maOn.flatMap(m=>m.a),...(bbU||[]),...(bbL||[]),
+    ...(h52!=null?[h52,l52]:[])].filter(v=>v!=null);
+  const mn=Math.min(...all), mx=Math.max(...all), pd=(mx-mn)*0.08||1, hi=mx+pd, lo=mn-pd-(volOn?(mx-mn)*.28:0);  // col volume, spazio in basso
+  // una fascia per seduta, la seduta al centro: le candele del bordo non finiscono sotto l'asse
+  const slot=(W-padL-padR)/close.length, x=i=>padL+slot*(i+.5), bw=slot;
   const y=v=>PH-padB-(PH-padT-padB)*(v-lo)/(hi-lo);
   const txt=(xx,yy,s,anchor,extra)=>`<text x="${xx}" y="${yy}" fill="${T.muted}" font-family="${T.font}" font-size="11.5" text-anchor="${anchor||'start'}" ${extra||''}>${s}</text>`;
-  const pth=(sv,clr,w,dash,yf)=>{ let d='',pen=false; sv.forEach((v,i)=>{ if(v==null){pen=false;return;} d+=(pen?'L':'M')+x(i).toFixed(1)+' '+(yf||y)(v).toFixed(1)+' '; pen=true; });
-    return `<path d="${d}" fill="none" stroke="${clr}" stroke-width="${w}" stroke-dasharray="${dash||''}" stroke-linejoin="round" stroke-linecap="round"/>`; };
+  const pth=(sv,clr,w,dash,yf,extra)=>{ let d='',pen=false; sv.forEach((v,i)=>{ if(v==null){pen=false;return;} d+=(pen?'L':'M')+x(i).toFixed(1)+' '+(yf||y)(v).toFixed(1)+' '; pen=true; });
+    return `<path d="${d}" fill="none" stroke="${clr}" stroke-width="${w}" stroke-dasharray="${dash||''}" stroke-linejoin="round" stroke-linecap="round" ${extra||''}/>`; };
   let grid='';
-  for(let g=0;g<=4;g++){ const v=lo+(hi-lo)*g/4, yy=y(v);
+  for(let g=0;g<=4;g++){ const v=(volOn?mn-pd:lo)+(hi-(volOn?mn-pd:lo))*g/4, yy=y(v);
     grid+=`<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W-padR}" y2="${yy.toFixed(1)}" stroke="${T.grid}" stroke-width="1"/>`+txt(padL-8,(yy+4).toFixed(1),v.toFixed(0),'end'); }
-  const line=close.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
-  const area=line+` L${x(close.length-1).toFixed(1)} ${PH-padB} L${padL} ${PH-padB} Z`;
+  const cw=g=>Math.max(1,Math.min(30,(g.i1-g.i0+1)*slot*.7)), cxOf=g=>(x(g.i0)+x(g.i1))/2;
+  const cdl=cds.map(g=>{ const cx=cxOf(g), w=cw(g), col=g.c>=g.o?T.pos:T.neg;
+    const yt=y(Math.max(g.o,g.c)), yb=y(Math.min(g.o,g.c));
+    return `<line x1="${cx.toFixed(1)}" y1="${y(g.h).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${y(g.l).toFixed(1)}" stroke="${col}" stroke-width="1"/>`
+      +`<rect x="${(cx-w/2).toFixed(1)}" y="${yt.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1,yb-yt).toFixed(1)}" fill="${col}"/>`; }).join('');
+  // VOLUME: barre nel 22% basso del riquadro (scala propria), colore della candela; media a 20 giorni con le giornaliere
+  let volSvg='';
+  if(volOn){ const vb=PH-padB, vh=(PH-padT-padB)*.22, vmax=Math.max(...cds.map(g=>g.v||0))||1, vy=v=>vb-vh*v/vmax;
+    volSvg=cds.map(g=>g.v==null?'':`<rect x="${(cxOf(g)-cw(g)/2).toFixed(1)}" y="${vy(g.v).toFixed(1)}" width="${cw(g).toFixed(1)}" height="${(vb-vy(g.v)).toFixed(1)}" fill="${g.c>=g.o?T.pos:T.neg}" opacity=".3"/>`).join('');
+    if(IV==='d') volSvg+=pth(S(ta.vol20),T.muted,1.2,'',vy,'opacity=".8"'); }
+  // BOLLINGER: fascia fra le due bande, bande tratteggiate, media a 20 punteggiata
+  let boll='';
+  if(bbU){ let up='', dn=''; const idx=bbU.map((v,i)=>v!=null&&bbL[i]!=null?i:-1).filter(i=>i>=0);
+    if(idx.length>1){ up=idx.map((i,k)=>(k?'L':'M')+x(i).toFixed(1)+' '+y(bbU[i]).toFixed(1)).join(' '); dn=idx.slice().reverse().map(i=>'L'+x(i).toFixed(1)+' '+y(bbL[i]).toFixed(1)).join(' ');
+      boll=`<path d="${up} ${dn} Z" fill="${T.muted}" opacity=".08"/>`+pth(bbU,T.muted,1,'4 3')+pth(bbL,T.muted,1,'4 3')+pth(bbM,T.muted,1,'1 3'); } }
+  // MEDIE MOBILI e INCROCI fra la piu' corta e la piu' lunga accese (con SMA 50 e 200: golden cross e death cross)
+  let mas=maOn.map(m=>pth(m.a,m.c,1.7,'',null,'stroke-opacity=".85"')).join(''), crosses='';
+  const bySpan=[...maOn].sort((p,q)=>p.k-q.k), fa=bySpan[0], sl=bySpan[bySpan.length-1];
+  if(maOn.length>1&&fa.k!==sl.k){ const A=fa.a, B=sl.a;
+    for(let i=1;i<n;i++){ const a0=A[i-1], b0=B[i-1], a1=A[i], b1=B[i]; if([a0,b0,a1,b1].some(v=>v==null)) continue;
+      if((a0-b0)*(a1-b1)<0){ const up=a1>b1, t=up?L(`Bullish cross: the ${maName(fa)} moves above the ${maName(sl)}`,`Incrocio rialzista: la ${maName(fa)} passa sopra la ${maName(sl)}`)
+                                         :L(`Bearish cross: the ${maName(fa)} moves below the ${maName(sl)}`,`Incrocio ribassista: la ${maName(fa)} passa sotto la ${maName(sl)}`);
+        crosses+=`<path d="M${x(i).toFixed(1)} ${(y(b1)+(up?-9:9)).toFixed(1)} l-5 ${up?-8:8} h10 Z" fill="${up?T.pos:T.neg}" stroke="${T.surf}" stroke-width="1.5"
+          onmousemove="showTip(evt,'<b>${t}</b><br><span class=d>${dates[i]}</span>')" onmouseleave="hideTip()"/>`; } } }
+  // MASSIMO E MINIMO A 52 SETTIMANE: linee orizzontali con la distanza dal prezzo
+  let hl='';
+  if(h52!=null){ const last=close[close.length-1];
+    for(const [v,lab] of [[h52,L('52-wk high','max 52 sett.')],[l52,L('52-wk low','min 52 sett.')]]){
+      const yy=y(v), below=v===h52&&yy<padT+22;
+      hl+=`<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W-padR}" y2="${yy.toFixed(1)}" stroke="${T.muted}" stroke-width="1" stroke-dasharray="1 3"/>`
+        +txt(padL+6,(below?yy+13:yy-4).toFixed(1),`${lab} ${v.toFixed(2)} (${pctS((last/v-1)*100)})`,'start',`font-size="11" stroke="${T.surf}" stroke-width="3" paint-order="stroke"`); } }
+  // PROFILO DEI VOLUMI (02/01/2027): scambi del periodo per fascia di prezzo, barre orizzontali dal bordo destro.
+  // Dalle sedute giornaliere (anche con candele settimanali/mensili): il volume di ogni seduta e' diviso in parti
+  // uguali sul suo intervallo minimo-massimo. POC = fascia con piu' scambi; area di valore = fasce attorno al POC con
+  // il 70% del volume (barre piu' scure)
+  let vpSvg='', vpPoc=null;
+  if(SHOW.vp&&ta.vol){ const Hs=S(ta.Hi), Ls=S(ta.Lo), Vs=S(ta.vol), NB=narrow?18:26;
+    const okI=Vs.map((v,i)=>v!=null&&v>0&&Hs[i]!=null&&Ls[i]!=null?i:-1).filter(i=>i>=0);
+    if(okI.length>4){ const pmin=Math.min(...okI.map(i=>Ls[i])), pmax=Math.max(...okI.map(i=>Hs[i])), bs=(pmax-pmin)/NB||1, B=new Array(NB).fill(0);
+      for(const i of okI){ const h=Hs[i], l=Ls[i], v=Vs[i];
+        if(h-l<bs*1e-6){ B[Math.min(NB-1,Math.floor((l-pmin)/bs))]+=v; continue; }
+        const b0=Math.max(0,Math.floor((l-pmin)/bs)), b1=Math.min(NB-1,Math.floor((h-pmin)/bs));
+        for(let b=b0;b<=b1;b++){ const ov=Math.min(h,pmin+(b+1)*bs)-Math.max(l,pmin+b*bs); if(ov>0) B[b]+=v*ov/(h-l); } }
+      const tot=B.reduce((a,b)=>a+b,0), poc=B.indexOf(Math.max(...B)); let a=poc, b=poc, acc=B[poc];
+      while(acc<tot*.7&&(a>0||b<NB-1)){ const dn=a>0?B[a-1]:-1, up=b<NB-1?B[b+1]:-1; if(up>=dn){ b++; acc+=B[b]; } else { a--; acc+=B[a]; } }
+      const maxW=(W-padL-padR)*.24, bmax=B[poc]||1;
+      vpSvg=B.map((v,k)=>{ if(!v) return ''; const y1=y(pmin+(k+1)*bs), y0=y(pmin+k*bs), w=maxW*v/bmax, inVa=k>=a&&k<=b;
+        const lo_=(pmin+k*bs).toFixed(2), hi_=(pmin+(k+1)*bs).toFixed(2);
+        return `<rect x="${(W-padR-w).toFixed(1)}" y="${(y1+.5).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1,y0-y1-1).toFixed(1)}" fill="${k===poc?T.text:T.muted}" opacity="${k===poc?.45:inVa?.3:.14}"/>`; }).join('');
+      vpPoc=pmin+(poc+.5)*bs;
+      const yp=y(vpPoc);
+      vpSvg+=`<line x1="${padL}" y1="${yp.toFixed(1)}" x2="${W-padR}" y2="${yp.toFixed(1)}" stroke="${T.text}" stroke-width="1" stroke-dasharray="6 4" opacity=".55"/>`
+        +txt(W-padR-4,(yp-4).toFixed(1),`POC ${vpPoc.toFixed(2)}`,'end',`font-size="11" fill="${T.text}" stroke="${T.surf}" stroke-width="3" paint-order="stroke"`);
+      VIEW.vp={poc:vpPoc, val:pmin+a*bs, vah:pmin+(b+1)*bs}; } }
   let osold='';
-  if(CH.sec&&SHOW.etf&&CH.sec.days.size){ const ind=CH.sec.ind||{};
+  if(CH.sec&&SHOW.etf&&CH.sec.days.size){
     osold=dates.map((d,i)=>CH.sec.days.has(d)?`<rect x="${(x(i)-1.5).toFixed(1)}" y="${PH-padB-6}" width="3" height="6" rx="1" fill="${T.sec}"
       onmousemove="showTip(evt,osoldHtml('${d}')+'<br><span class=d>${d}</span>')" onmouseleave="hideTip()"/>`:'').join(''); }
   const first=dates[0], last=dates[dates.length-1], shown=(CH.signals||[]).filter(s=>s.date>=first&&s.date<=last), seen={};
@@ -1407,7 +1646,6 @@ function drawChart(){
     const c=tok(SIGTOK[s.type]||'--muted'), dup=seen[i]||0; seen[i]=dup+1; const k=SIGDATA.push(s)-1;
     return `<line x1="${x(i).toFixed(1)}" y1="${padT}" x2="${x(i).toFixed(1)}" y2="${PH-padB}" stroke="${c}" stroke-width="1" opacity=".35" stroke-dasharray="2 3"/>
       <circle cx="${x(i).toFixed(1)}" cy="${(y(close[i])-dup*11).toFixed(1)}" r="4.5" fill="${c}" stroke="${T.surf}" stroke-width="2" onmousemove="showSig(evt,${k})" onmouseleave="hideTip()"${s.type==='earnings'?` onclick="goRelease('${s.date}')"`:''}/>`; }).join('');
-  const bw=(W-padL-padR)/Math.max(close.length-1,1);
   const hover=close.map((v,i)=>`<rect class="hv" x="${(x(i)-bw/2).toFixed(1)}" y="${padT}" width="${bw.toFixed(1)}" height="${(PH-padT-padB).toFixed(1)}" fill="transparent"
       onmousedown="selStart(${i},evt)" onmousemove="selMove(${i},evt)" onmouseleave="hideTip()"/>`).join('');
   let selBox='';
@@ -1415,35 +1653,113 @@ function drawChart(){
     selBox=`<rect x="${x(i0).toFixed(1)}" y="${padT}" width="${(x(i1)-x(i0)).toFixed(1)}" height="${(PH-padT-padB).toFixed(1)}" fill="${col}" opacity=".08" pointer-events="none"/>`; }
   const lab=[0,Math.floor(close.length/2),close.length-1].map(i=>txt(x(i).toFixed(1),PH-6,dates[i],i===0?'start':i===close.length-1?'end':'middle')).join('');
   const chg=(close[close.length-1]/close[0]-1)*100;
-  // RSI 14 sotto, scala propria 0-100
-  const top=PH+GAP, bot=top+SH-6, sy=v=>bot-(bot-top-6)*v/100;
-  const rsOn=SHOW.rsi||!CH.sec, rs=CH.rsi.slice(-n), re=CH.sec&&SHOW.etf&&CH.sec.rsi?CH.sec.rsi.slice(-n):null;
-  const rg=[30,50,70].map(v=>`<line x1="${padL}" y1="${sy(v).toFixed(1)}" x2="${W-padR}" y2="${sy(v).toFixed(1)}" stroke="${T.grid}" stroke-width="1" ${v!==50?'stroke-dasharray="3 3"':''}/>`+txt(padL-8,(sy(v)+4).toFixed(1),v,'end')).join('');
-  const zone=`<rect x="${padL}" y="${sy(30).toFixed(1)}" width="${W-padL-padR}" height="${(sy(0)-sy(30)).toFixed(1)}" fill="${T.lo}"/>
-    <rect x="${padL}" y="${sy(100).toFixed(1)}" width="${W-padL-padR}" height="${(sy(70)-sy(100)).toFixed(1)}" fill="${T.hi}"/>`;
-  const rh=rs.map((v,i)=>`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${top}" width="${bw.toFixed(1)}" height="${SH}" fill="transparent"
-      onmousemove="showVal(evt,'${[re&&re[i]!=null?CH.sec.t+' RSI '+re[i].toFixed(0):'',rsOn&&v!=null?ticker+' RSI '+v.toFixed(0):''].filter(Boolean).join(' · ')||'RSI -'}','${dates[i]}')" onmouseleave="hideTip()"/>`).join('');
-  const lv=rs[rs.length-1], le=re?re[re.length-1]:null;
+
+  // ── RISQUADRO SOTTO: un indicatore a scelta (linguette in alto a sinistra) ──
+  if(PANEL==='rs'&&!CH.sec) PANEL='rsi';
+  const top=PH+GAP, bot=top+SH-6, pT=top+(narrow?36:20);
+  const TABS=[['rsi','RSI 14'],['macd','MACD'],['stoch',L('Stochastic','Stocastico')],['atr','ATR 14'],...(CH.sec?[['rs',`vs ${CH.sec.t}`]]:[])];
+  let tx=padL, tabs='';
+  for(const [k,l] of TABS){ const w=Math.round(l.length*6.4+16), on=k===PANEL;
+    tabs+=`<g onclick="setPanel('${k}')" style="cursor:pointer"><rect x="${tx}" y="${top}" width="${w}" height="17" rx="8.5" fill="${on?T.surf:'transparent'}" stroke="${on?T.muted:'transparent'}"/>
+      <text x="${tx+w/2}" y="${top+12.5}" font-size="11" text-anchor="middle" fill="${on?T.text:T.muted}" font-weight="${on?700:500}">${l}</text></g>`;
+    tx+=w+4; }
+  const legX=W-padR, legY=narrow?top+31:top+12.5;
+  const hl2=(v,lab,dash)=>`<line x1="${padL}" y1="${v.toFixed(1)}" x2="${W-padR}" y2="${v.toFixed(1)}" stroke="${T.grid}" stroke-width="1" ${dash?'stroke-dasharray="3 3"':''}/>`+(lab!=null?txt(padL-8,(v+4).toFixed(1),lab,'end'):'');
+  let pan='', leg='', val=()=>'';
+  const lastOf=a=>{ for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i]; return null; };
+  const f0=v=>v==null?'-':v.toFixed(0), f2=v=>v==null?'-':v.toFixed(2);
+  if(PANEL==='rsi'||PANEL==='stoch'){
+    const sy=v=>bot-(bot-pT)*v/100, [a,b]=PANEL==='rsi'?[30,70]:[20,80];
+    pan=`<rect x="${padL}" y="${sy(a).toFixed(1)}" width="${W-padL-padR}" height="${(sy(0)-sy(a)).toFixed(1)}" fill="${T.lo}"/>
+      <rect x="${padL}" y="${sy(100).toFixed(1)}" width="${W-padL-padR}" height="${(sy(b)-sy(100)).toFixed(1)}" fill="${T.hi}"/>`
+      +[a,50,b].map(v=>hl2(sy(v),v,v!==50)).join('');
+    if(PANEL==='rsi'){
+      // due pulsanti nella legenda: RSI del settore (ETF) e RSI del titolo, accesi di default, ognuno si spegne da solo
+      const re=CH.sec&&CH.sec.rsi?S(CH.sec.rsi):null, rs=S(CH.rsi), rsOn=SHOW.rsi||!re, reOn=re&&SHOW.rsie;
+      pan+=(reOn?pth(re,T.sec,1.7,'',sy):'')+(rsOn?pth(rs,T.price,1.5,'5 3',sy):'');
+      const pill=(xr,k,on,col,lab,v,tip)=>{ const w=Math.max(56,(lab.length+5)*7+14);
+        return [w,`<g onclick="toggleShow('${k}')" style="cursor:pointer"><title>${tip}</title>
+          <rect x="${xr-w}" y="${legY-12}" width="${w}" height="16" rx="8" fill="${T.surf}" stroke="${on?col:T.grid}"/>
+          <text x="${xr-w/2}" y="${legY}" font-size="11" text-anchor="middle" fill="${on?col:T.muted}" font-weight="600">${on?`&#10003; ${lab} ${f0(v)}`:`+ ${lab}`}</text></g>`]; };
+      if(re){
+        const [w1,p1]=pill(legX,'rsi',rsOn,T.price,ticker,lastOf(rs),L('show / hide the RSI of the stock',"mostra / nascondi l'RSI del titolo"));
+        const [,p2]=pill(legX-w1-8,'rsie',reOn,T.sec,CH.sec.t,lastOf(re),L('show / hide the RSI of the sector ETF',"mostra / nascondi l'RSI dell'ETF del settore"));
+        leg=p2+p1;
+      } else leg=`<text x="${legX}" y="${legY}" font-size="11.5" text-anchor="end" font-weight="600" fill="${T.price}">${ticker} ${f0(lastOf(rs))}</text>`;
+      val=i=>[reOn&&re[i]!=null?`${CH.sec.t} RSI ${f0(re[i])}`:'',rsOn&&rs[i]!=null?`${ticker} RSI ${f0(rs[i])}`:''].filter(Boolean).join(' &middot; ')||'RSI -';
+    } else {
+      const K=S(ta.K), D=S(ta.D);
+      pan+=pth(K,T.price,1.6,'',sy)+pth(D,T.ma,1.4,'4 3',sy);
+      leg=`<text x="${legX}" y="${legY}" font-size="11.5" text-anchor="end" font-weight="600"><tspan fill="${T.price}">%K ${f0(lastOf(K))}</tspan><tspan fill="${T.ma}">  &middot;  %D ${f0(lastOf(D))}</tspan></text>`;
+      val=i=>`%K ${f0(K[i])} &middot; %D ${f0(D[i])}`;
+    }
+  } else if(PANEL==='macd'){
+    const M=S(ta.macd), G=S(ta.sig), Hh=S(ta.hist), m=Math.max(...[...M,...G,...Hh].filter(v=>v!=null).map(Math.abs))||1, mid=(pT+bot)/2;
+    const sy=v=>mid-(v/m)*(bot-pT)/2;
+    pan=hl2(sy(0),'0')+Hh.map((v,i)=>v==null?'':`<rect x="${(x(i)-bw*.35).toFixed(1)}" y="${Math.min(sy(v),sy(0)).toFixed(1)}" width="${Math.max(1,bw*.7).toFixed(1)}" height="${Math.abs(sy(v)-sy(0)).toFixed(1)}" fill="${v>=0?T.pos:T.neg}" opacity=".45"/>`).join('')
+      +pth(M,T.price,1.6,'',sy)+pth(G,T.ma,1.4,'4 3',sy);
+    leg=`<text x="${legX}" y="${legY}" font-size="11.5" text-anchor="end" font-weight="600"><tspan fill="${T.price}">MACD ${f2(lastOf(M))}</tspan><tspan fill="${T.ma}">  &middot;  ${L('signal','segnale')} ${f2(lastOf(G))}</tspan></text>`;
+    val=i=>`MACD ${f2(M[i])} &middot; ${L('signal','segnale')} ${f2(G[i])} &middot; ${L('histogram','istogramma')} ${f2(Hh[i])}`;
+  } else if(PANEL==='atr'){
+    const A=S(ta.atr), P=A.map((v,i)=>v!=null&&close[i]?v/close[i]*100:null), ok=P.filter(v=>v!=null);
+    const a0=ok.length?Math.min(...ok):0, a1=ok.length?Math.max(...ok):1, r=(a1-a0)||1, sy=v=>bot-(bot-pT)*(v-a0+r*.1)/(r*1.2);
+    pan=hl2(sy(a0),a0.toFixed(1)+'%',true)+hl2(sy(a1),a1.toFixed(1)+'%',true)+pth(P,T.price,1.6,'',sy);
+    const la=lastOf(A), lp=lastOf(P);
+    leg=`<text x="${legX}" y="${legY}" font-size="11.5" text-anchor="end" font-weight="600" fill="${T.price}">ATR $${f2(la)} (${lp==null?'-':lp.toFixed(1)}% ${L('of the price','del prezzo')})</text>`;
+    val=i=>`ATR 14 $${f2(A[i])} (${P[i]==null?'-':P[i].toFixed(1)}%)`;
+  } else {                              // forza relativa: titolo / ETF del settore, 100 a inizio periodo
+    const E=S(CH.sec.close), R0=close.map((v,i)=>v!=null&&E[i]?v/E[i]:null), f=R0.find(v=>v!=null), R=R0.map(v=>v==null?null:v/f*100);
+    const ok=R.filter(v=>v!=null), a0=Math.min(...ok,100), a1=Math.max(...ok,100), r=(a1-a0)||1, sy=v=>bot-(bot-pT)*(v-a0+r*.1)/(r*1.2);
+    pan=hl2(sy(100),'100',true)+pth(R,T.price,1.7,'',sy);
+    const lr=lastOf(R);
+    leg=`<text x="${legX}" y="${legY}" font-size="11.5" text-anchor="end" font-weight="600" fill="${lr>=100?T.pos:T.neg}">${L(`${ticker} vs ${CH.sec.t}`,`${ticker} contro ${CH.sec.t}`)} ${pctS(lr-100)}</text>`;
+    val=i=>R[i]==null?'-':`${L(`${ticker} vs ${CH.sec.t}`,`${ticker} contro ${CH.sec.t}`)} ${pctS(R[i]-100)}`;
+  }
+  const ph=close.map((v,i)=>`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${pT}" width="${bw.toFixed(1)}" height="${(bot-pT).toFixed(1)}" fill="transparent"
+      onmousemove="showTip(evt,'<b>${val(i).replace(/'/g,'&#39;')}</b><br><span class=d>${dates[i]}</span>');xhMove(${i},evt,false);chInfo(${i})" onmouseleave="hideTip()"/>`).join('');
+  VIEW.xh={x, inv:v=>lo+(hi-lo)*(PH-padB-v)/(PH-padT-padB), top:padT, bot:PH-padB, padL, padR, W};
+  const xh=`<g id="xh" display="none" pointer-events="none" font-size="11" font-family="${T.font}">
+      <line id="xhv" x1="0" y1="${padT}" x2="0" y2="${bot}" stroke="${T.muted}" stroke-width="1" stroke-dasharray="3 3"/>
+      <rect id="xhdb" x="0" y="${PH-padB+3}" width="60" height="17" rx="4" fill="${T.text}"/>
+      <text id="xhdt" x="0" y="${PH-padB+15.5}" text-anchor="middle" fill="${T.surf}" font-weight="600"></text>
+      <g id="xhp"><line id="xhh" x1="${padL}" y1="0" x2="${W-padR}" y2="0" stroke="${T.muted}" stroke-width="1" stroke-dasharray="3 3"/>
+        <rect id="xhpb" x="0" y="0" width="${padL-2}" height="17" rx="4" fill="${T.text}"/>
+        <text id="xhpt" x="${padL-6}" y="0" text-anchor="end" fill="${T.surf}" font-weight="600"></text></g></g>`;
   document.getElementById('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" font-family="${T.font}">
-    ${grid}<path d="${area}" fill="${T.fill}"/>
-    ${spyR?pth(spyR,T.spy,1.4,'4 4'):''}${etfR?pth(etfR,T.sec,1.6,'7 4'):''}${ma?pth(ma,T.ma,1.3,'1 3'):''}${maLo?pth(maLo,T.ma,1,'1 4'):''}
-    <path d="${line}" fill="none" stroke="${T.price}" stroke-width="2.2" stroke-linejoin="round"/>
-    ${selBox}${hover}${osold}${marks}${lab}
+    ${grid}${vpSvg}${volSvg}${boll}${cdl}
+    ${spyR?pth(spyR,T.spy,1.4,'4 4'):''}${etfR?pth(etfR,T.sec,1.6,'7 4'):''}${mas}${hl}
+    ${selBox}${hover}${osold}${crosses}${marks}${lab}
     <text x="${W-padR}" y="${padT+6}" fill="${chg>=0?T.pos:T.neg}" font-size="13" font-weight="700" text-anchor="end">${chg>=0?'+':''}${chg.toFixed(1)}% ${L('in','in')} ${PERIODS.find(p=>p[0]===PERIOD)[1]}</text>
-    ${zone}${rg}${re?pth(re,T.sec,1.7,'',sy):''}${rsOn?pth(rs,T.price,1.4,'5 3',sy):''}${rh}
-    ${txt(padL+4,top+12,'RSI 14','start',`fill="${T.text}" font-weight="600"`)}
-    <text x="${W-padR}" y="${top+12}" font-size="11.5" text-anchor="end" font-weight="600">${le==null?'':`<tspan fill="${T.sec}">${CH.sec.t} ${le.toFixed(0)}</tspan>`}${!rsOn||lv==null?'':`<tspan fill="${T.price}">${le==null?'':'  ·  '}${L('stock','titolo')} ${lv.toFixed(0)}</tspan>`}</text>
+    ${pan}${ph}${tabs}${leg}${xh}
   </svg>`;
-  // interruttori = legenda
-  const chip=(k,on,clr,lab,dash)=>`<span class="chip ${on?'':'off'}" ${k?`onclick="toggleShow('${k}')" title="${L('show / hide','mostra / nascondi')}"`:''}><span class="sw" style="background:${dash?`repeating-linear-gradient(90deg,${clr} 0 4px,transparent 4px 7px)`:clr}"></span>${lab}</span>`;
-  document.getElementById('toggles').innerHTML = chip('',true,T.price,L('Price','Prezzo'))
-    + (CH.sec?chip('etf',SHOW.etf,T.sec,L(`${CH.sec.t} sector`,`settore ${CH.sec.t}`),true):'')
-    + (CH.spy?chip('spy',SHOW.spy,T.spy,'S&amp;P 500',true):'')
-    + (CH.sec?chip('ma',SHOW.ma,T.ma,L(`${CH.sec.t} 20-day avg and &minus;${-((CH.sec.ind&&CH.sec.ind.z_in)||-2.5)} &sigma;`,`${CH.sec.t} media 20 giorni e &minus;${-((CH.sec.ind&&CH.sec.ind.z_in)||-2.5)} &sigma;`),true):'')
-    + (CH.sec?chip('rsi',SHOW.rsi,T.price,L('Stock RSI 14','RSI 14 del titolo'),true):'');
+  // interruttori in due menu a tendina (01/01/2027, chiesto dall'utente: la fila di pulsanti era troppo affollata);
+  // ogni voce ha il campione del suo colore, cosi' il menu fa anche da legenda. Il prezzo e' sempre acceso: niente voce
+  const sw=(clr,dash)=>`<span class="sw" style="background:${dash?`repeating-linear-gradient(90deg,${clr} 0 4px,transparent 4px 7px)`:clr}"></span>`;
+  const item=(k,lab,clr,dash)=>`<div class="ddi ${SHOW[k]?'on':''}" onclick="toggleShow('${k}');event.stopPropagation()"><span class="ck">&#10003;</span>${sw(clr,dash)}${lab}</div>`;
+  let ddBody='', ddRow=false;
+  const dd=(id,lab,items,head='',headOn=0)=>{ const on=items.filter(([k])=>SHOW[k]).length+headOn, op=DDOPEN===id;
+    if(op){ ddBody=(head?`<div class="ddcol">${head}</div>`:'')+`<div class="ddcol">${items.map(x=>item(...x)).join('')}</div>`; ddRow=!head; }
+    return `<div class="dd ${op?'open':''}" id="dd-${id}"><span class="ddb" onclick="ddToggle('${id}',event)">${lab}${on?` <span class="n">${on}</span>`:''} <span class="ar">${op?'&#9652;':'&#9662;'}</span></span></div>`; };
+  // medie mobili: casella, colore, SMA/EMA, sedute, togli; + aggiungi (fino a MA_MAX)
+  const maRows=MAS.map((m,i)=>`<div class="mar" onclick="event.stopPropagation()">
+      <span class="ck ${m.on?'on':''}" onclick="maSet(${i},'on',${!m.on})">&#10003;</span>${sw(tok(MA_TOK[i]))}
+      <select onchange="maSet(${i},'t',this.value)" title="${L('SMA simple, EMA exponential (more weight to recent sessions)','SMA semplice, EMA esponenziale (pesa di piu\' le sedute recenti)')}"><option value="sma"${m.t==='sma'?' selected':''}>SMA</option><option value="ema"${m.t==='ema'?' selected':''}>EMA</option></select>
+      <input type="number" min="2" max="250" value="${m.k}" onchange="maSet(${i},'k',this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+      <span class="u">${L('days','giorni')}</span><span class="x" title="${L('remove','togli')}" onclick="maDel(${i})">&times;</span></div>`).join('');
+  const maHead=`<div class="ddh">${L('Moving averages','Medie mobili')}</div>${maRows}`
+    +(MAS.length<MA_MAX?`<div class="mar add" onclick="event.stopPropagation();maAdd()">+ ${L('add an average','aggiungi una media')}</div>`:'');
+  document.getElementById('toggles').innerHTML =
+    dd('cmp',L('Compare','Confronta'),[...(CH.sec?[['etf',L(`${CH.sec.t} sector`,`settore ${CH.sec.t}`),T.sec,true]]:[]),...(CH.spy?[['spy','S&amp;P 500',T.spy,true]]:[])])
+    + dd('ind',L('Indicators','Indicatori'),[['boll',L('Bollinger bands (20, 2&sigma;)','Bande di Bollinger (20, 2&sigma;)'),T.muted,true],
+        ['hl52',L('52-week high / low','Massimo / minimo 52 settimane'),T.muted,true],...(ta.vol?[['vol','Volume',T.muted],['vp',L('Volume profile','Profilo dei volumi'),T.text]]:[])],
+        maHead, MAS.filter(m=>m.on).length);
+  const dp=document.getElementById('ddp'); if(dp){ dp.innerHTML=ddBody; dp.classList.toggle('row', ddRow); }
+  chInfo();
   const tipi=[...new Set(shown.map(s=>s.type))];
   document.getElementById('chnote').innerHTML = tipi.map(t=>`<span class="k"><span class="dot" style="background:${tok(SIGTOK[t])}"></span>${SIGLAB[t]}</span>`).join('')
     + (CH.sec&&SHOW.etf&&CH.sec.days.size?`<span class="k"><span class="dot" style="background:${T.sec};border-radius:1px;width:3px;height:9px"></span>${L('sector oversold','settore ipervenduto')}</span>`:'')
+    + (crosses?`<span class="k"><span class="dot" style="background:${T.pos}"></span>${L('average crossings','incroci delle medie')}</span>`:'')
+    + (VIEW.vp?`<span class="k" title="${L('Volume traded in the period at each price level. POC (point of control) = the price with the most volume; value area = the levels around it with 70% of the volume','Volume scambiato nel periodo a ogni livello di prezzo. POC (punto di controllo) = il prezzo con piu\' scambi; area di valore = i livelli attorno con il 70% del volume')}"><span class="dot" style="background:${T.text};border-radius:1px;width:10px;height:3px"></span>POC ${VIEW.vp.poc.toFixed(2)} &middot; ${L('value area','area di valore')} ${VIEW.vp.val.toFixed(2)}&ndash;${VIEW.vp.vah.toFixed(2)}</span>`:'')
     + `<span style="margin-left:auto">${L('Drag across the chart to measure a return','Trascina sul grafico per misurare un rendimento')}</span>`;
 }
 </script>
