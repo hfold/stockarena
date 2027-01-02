@@ -62,8 +62,8 @@ function card(t){
 }
 function render(){
   const T = THEMES(), done = T.filter(t => t.page), todo = T.filter(t => !t.page);
-  $('content').innerHTML = `<div class="lede">${L('A theme becomes a page when there is data to test it: first the question, then what the history says, finally which stocks and ETFs are exposed. The first one done is the memory cycle.',
-      'Un tema diventa una pagina quando ci sono dati per verificarlo: prima la domanda, poi cosa dice la storia, infine quali titoli ed ETF sono esposti. Il primo fatto e\' il ciclo della memoria.')}</div>
+  $('content').innerHTML = `<div class="lede">${L('A theme becomes a page when there is data to test it: first the question, then what the history says, finally which stocks and ETFs are exposed. The first ones done are the memory cycle and cybersecurity.',
+      'Un tema diventa una pagina quando ci sono dati per verificarlo: prima la domanda, poi cosa dice la storia, infine quali titoli ed ETF sono esposti. I primi fatti sono il ciclo della memoria e la cybersecurity.')}</div>
     <div class="grp">${L('Analysed', 'Analizzati')} · ${done.length}</div><div class="tgrid">${done.map(card).join('')}</div>
     <div class="grp">${L('To analyse', 'Da analizzare')} · ${todo.length}</div><div class="tgrid">${todo.map(card).join('')}</div>
     <div class="notes">${L('List of themes drawn up in December 2026. The tickers are where to start looking, not a recommendation.', 'Elenco dei temi scritto a dicembre 2026. I ticker sono da dove cominciare a guardare, non una raccomandazione.')}</div>`;
@@ -73,6 +73,14 @@ fetch('themes.json?v=' + Date.now()).then(r => r.json()).then(j => { TH = j.them
 fetch('theme_memory.json?v=' + Date.now()).then(r => r.json()).then(j => {
   const M = j.monitor; if(!M || !M.phase) return;
   NOW.memory = `<div class="now">${L('Phase today', 'Fase oggi')}: <b style="color:var(${PHC[M.phase]})">${PHN[M.phase]}</b> · ${L('reports up to', 'bilanci fino al')} ${M.asof_q.replace('Q', L(' Q', ' T'))}</div>`;
+  render();
+}).catch(() => {});
+// cybersecurity (02/01/2027): vantaggio a 12 mesi dell'ETF HACK sull'S&P 500 e sua fascia
+fetch('theme_cyber.json?v=' + Date.now()).then(r => r.json()).then(j => {
+  const n = j.now; if(!n || n.rel12 == null) return;
+  const B = {lag: L('lagging', 'indietro'), flat: L('in line', 'in linea'), ahead: L('ahead', 'avanti'), run: L('running', 'in corsa'), extreme: L('extreme run', 'corsa estrema')};
+  const C = {lag: '--c-ma', flat: '--muted', ahead: '--c-price', run: '--warn', extreme: '--neg'};
+  NOW.cyber = `<div class="now">${L('HACK vs S&P 500, 12 months', 'HACK sull\'S&P 500, 12 mesi')}: <b style="color:var(${C[n.band]})">${n.rel12 > 0 ? '+' : ''}${n.rel12.toFixed(0)}%</b> · ${B[n.band]}</div>`;
   render();
 }).catch(() => {});
 </script>

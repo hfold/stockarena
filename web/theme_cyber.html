@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCK ARENA — Cybersecurity</title>
+<script src="theme.js?v=20261229a"></script>
+<script src="i18n.js?v=20261224a"></script>
+<link rel="stylesheet" href="theme.css?v=20261230a">
+<link rel="stylesheet" href="paper.css?v=20261218g">
+<style>
+/* CYBERSECURITY (02/01/2027): tema della pagina MACRO THEMES (themes.html). Dati da src/export/export_theme_cyber.py
+   (web/theme_cyber.json): ETF della sicurezza contro software e S&P 500, corsa relativa e cosa e' successo dopo,
+   ipervenduto, crescita dei ricavi (EDGAR) contro il resto del software, titoli, notizie. */
+.lede{font-size:15px;line-height:1.65;color:var(--text2);max-width:980px;margin:4px 0 18px}
+.lede b{color:var(--text);font-weight:600}
+.crumb{font-size:12.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin-bottom:4px} .crumb a{color:var(--accent);text-decoration:none}
+.read{border:1px solid var(--line2);border-left:4px solid var(--accent);border-radius:var(--radius);padding:12px 16px;background:var(--bg);font-size:14px;line-height:1.65;color:var(--text2);max-width:980px;margin-bottom:18px}
+.read .h{font-size:11.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:8px}
+.tile{border:1px solid var(--line2);border-left:4px solid var(--line);border-radius:var(--radius);padding:9px 12px;background:var(--bg)}
+.tile.alarm{border-left-color:var(--neg)} .tile.warn{border-left-color:var(--warn)} .tile.ok{border-left-color:var(--pos)}
+.tile .h{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);font-weight:600}
+.tile .v{font-family:var(--f-num);font-size:24px;margin:3px 0 2px} .tile .t{font-size:12.5px;color:var(--text2);line-height:1.45}
+@media(max-width:1000px){ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media(max-width:560px){ .tiles{grid-template-columns:1fr} }
+.mdesc{font-size:13.5px;color:var(--text2);line-height:1.6;margin:2px 0 10px;max-width:980px}
+.mdesc b{color:var(--text)}
+.ctl .lab{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-right:2px}
+.gchip{cursor:pointer;user-select:none} .gchip.off{opacity:.45} .gchip .sw{width:16px;height:4px;border-radius:2px;display:inline-block}
+.notes{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:10px;max-width:980px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:1000px){ .two{grid-template-columns:1fr} }
+.scroll{overflow-x:auto;scrollbar-color:var(--line) transparent}
+.tbl.wrap th{white-space:normal;line-height:1.3;vertical-align:bottom}
+.tbl tr.now td{font-weight:700}
+.chnote .sw{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:3px}
+.nws{list-style:none;padding:0;margin:0;max-width:1000px}
+.nws li{display:flex;gap:12px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:13.5px;line-height:1.45}
+.nws .d{color:var(--muted);font-family:var(--f-num);font-size:12.5px;white-space:nowrap;min-width:84px}
+.nws a{color:var(--text);text-decoration:none} .nws a:hover{text-decoration:underline} .nws .p{color:var(--muted);font-size:12px;margin-left:6px}
+.dim{color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="tb"><div class="in">
+  <a class="brand" href="portfolio.html">Stock Arena</a>
+  <nav id="nav"></nav>
+  <div class="tools"><span id="langsw"></span><button class="modebtn" id="modebtn" onclick="THEME.toggleMode()"></button></div>
+</div></header>
+<main class="pg">
+  <div class="hd"><div class="id"><div class="crumb" id="crumb"></div><h1 id="h1">Cybersecurity</h1><div class="tag" id="tag"></div></div></div>
+  <div id="bar"></div>
+  <div id="content"><div class="none">Loading…</div></div>
+  <div class="footer" id="footer"></div>
+</main>
+<div id="chtip"></div>
+<script src="paper.js?v=20261221a"></script>
+<script>
+$('crumb').innerHTML = `<a href="themes.html">Macro themes</a> <span>›</span>`;
+$('tag').innerHTML = L('Attacks built with AI and the security of AI agents: does security spending grow faster than the rest of software, and how much of it is already in the price?',
+  'Attacchi costruiti con l\'AI e sicurezza degli agenti: la spesa in sicurezza cresce piu\' del resto del software, e quanto e\' gia\' nel prezzo?');
+$('footer').innerHTML = L('Stock Arena &middot; ETF and stock prices (adjusted), quarterly reports from SEC EDGAR, news headlines &middot; context, not financial advice',
+  'Stock Arena &middot; prezzi aggiustati di ETF e titoli, bilanci trimestrali da SEC EDGAR, titoli delle notizie &middot; contesto, non una consulenza finanziaria');
+
+const f1 = v => v == null ? '–' : (+v).toFixed(1);
+const sg = (v, d = 1) => v == null ? '–' : (v > 0 ? '+' : '') + (+v).toFixed(d);
+const sp = (v, d = 0) => v == null ? '–' : sg(v, d) + '%';
+const qlab = q => q.replace('Q', IT ? ' T' : ' Q');
+// ETF: colore fisso per ognuno (token del tema)
+const ETF = () => [['HACK', L('Cybersecurity (HACK)', 'Sicurezza (HACK)'), '--c-price', 2.4], ['CIBR', L('Cybersecurity (CIBR)', 'Sicurezza (CIBR)'), '--accent', 1.6],
+  ['BUG', L('Cybersecurity (BUG)', 'Sicurezza (BUG)'), '--warn', 1.6], ['IGV', L('Software (IGV)', 'Software (IGV)'), '--c-sec', 1.8],
+  ['XLK', L('Technology (XLK)', 'Tecnologia (XLK)'), '--c-ma', 1.6], ['SPY', 'S&P 500 (SPY)', '--c-spy', 1.8]];
+const BANDN = () => ({lag: L('Lagging (below -10)', 'Indietro (sotto -10)'), flat: L('In line (-10 to 0)', 'In linea (-10 / 0)'), ahead: L('Ahead (0 to +10)', 'Avanti (0 / +10)'),
+  run: L('Running (+10 to +20)', 'In corsa (+10 / +20)'), extreme: L('Extreme run (above +20)', 'Corsa estrema (sopra +20)')});
+const BANDC = {lag: '--c-ma', flat: '--muted', ahead: '--c-price', run: '--warn', extreme: '--neg'};
+
+let D = null, ON = new Set(['HACK', 'IGV', 'XLK', 'SPY']), PER = '2y';
+const PERS = () => [['1y', L('1 year', '1 anno')], ['2y', L('2 years', '2 anni')], ['5y', L('5 years', '5 anni')], ['all', L('Since 2015', 'Dal 2015')]];
+
+// ───────────── grafico a valori (non in base 100): date o trimestri sull'asse, linee, righe orizzontali ─────────────
+const VC = {};
+function vChart(id, xs, series, o = {}){
+  const el = $(id); if(!el) return;
+  const T = {grid: tok('--c-grid'), muted: tok('--muted'), text: tok('--text'), font: tok('--f-body'), surf: tok('--surface')};
+  const W = Math.max(320, el.clientWidth || 900), H = o.h || 280, padL = 48, padR = 12, padT = 10, padB = 24, n = xs.length;
+  const vals = series.flatMap(s => s.v.filter(v => v != null)).concat((o.lines || []).map(l => l.v));
+  let lo = Math.min(...vals), hi = Math.max(...vals); if(o.zero){ lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  const pd = (hi - lo) * .06 || 1; lo -= pd; hi += pd;
+  const x = i => padL + (W - padL - padR) * (n === 1 ? .5 : i / (n - 1)), y = v => H - padB - (H - padT - padB) * (v - lo) / (hi - lo);
+  const txt = (xx, yy, s, an, ex) => `<text x="${xx}" y="${yy}" fill="${T.muted}" font-size="11.5" text-anchor="${an || 'start'}" ${ex || ''}>${s}</text>`;
+  const raw = (hi - lo) / 5, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag, st = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
+  let g = '';
+  for(let t = Math.ceil(lo / st) * st; t <= hi + 1e-9; t += st){ const yy = y(t).toFixed(1), tv = Math.abs(t) < 1e-9 ? 0 : t;
+    g += `<line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="${T.grid}"/>` + txt(padL - 8, +yy + 4, (o.sign && tv > 0 ? '+' : '') + tv + (o.unit || ''), 'end'); }
+  for(const l of (o.lines || [])){ const yy = y(l.v).toFixed(1);
+    g += `<line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="${l.col || T.muted}" stroke-dasharray="${l.dash || '4 4'}" opacity=".8"/>`
+      + (l.lab ? txt(W - padR - 4, +yy - 4, l.lab, 'end', `font-size="11" fill="${l.col || T.muted}" stroke="${T.surf}" stroke-width="3" paint-order="stroke"`) : ''); }
+  // anni sull'asse: uno ogni k secondo la larghezza
+  const yrs = xs.map((v, i) => [String(v).slice(0, 4), i]).filter(([yv, i]) => i === 0 || String(xs[i - 1]).slice(0, 4) !== yv);
+  const every = Math.max(1, Math.ceil(yrs.length / Math.max(4, Math.floor((W - padL) / 64))));
+  let lastX = -1e9;                   // niente etichette sovrapposte (il primo anno puo' iniziare a fine anno)
+  yrs.forEach(([yv, i], k) => { if(k % every) return; const xx = x(i); if(xx - lastX < 40) return; lastX = xx; g += txt(xx.toFixed(1), H - 6, yv, 'middle'); });
+  let body = '';
+  for(const s of series){ let d = '', pen = false;
+    s.v.forEach((v, i) => { if(v == null){ pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1) + ' '; pen = true; });
+    body += `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="${s.w || 2}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`; }
+  VC[id] = {xs, series, x, y, W, padL, padR, o};
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-family="${T.font}">${g}${body}
+    <line class="cx" x1="0" x2="0" y1="${padT}" y2="${H - padB}" stroke="${T.muted}" stroke-dasharray="3 3" visibility="hidden"/><g class="dots"></g>
+    <rect x="${padL}" y="0" width="${W - padL - padR}" height="${H}" fill="transparent" style="cursor:crosshair" onmousemove="vMove('${id}',evt)" onmouseleave="vLeave('${id}')"/></svg>`;
+}
+function vMove(id, e){
+  const C = VC[id]; if(!C) return; const svg = $(id).querySelector('svg'), r = svg.getBoundingClientRect(), xx = (e.clientX - r.left) / r.width * C.W;
+  const i = Math.max(0, Math.min(C.xs.length - 1, Math.round((xx - C.padL) / (C.W - C.padL - C.padR) * (C.xs.length - 1))));
+  const cx = svg.querySelector('.cx'); cx.setAttribute('x1', C.x(i)); cx.setAttribute('x2', C.x(i)); cx.setAttribute('visibility', 'visible');
+  svg.querySelector('.dots').innerHTML = C.series.map(s => s.v[i] == null ? '' : `<circle cx="${C.x(i)}" cy="${C.y(s.v[i])}" r="3.5" fill="${s.col}" stroke="${tok('--surface')}" stroke-width="1.5"/>`).join('');
+  const lab = C.o.xlab ? C.o.xlab(C.xs[i]) : C.xs[i];
+  tipAt(e, `<b>${lab}</b>` + C.series.filter(s => s.v[i] != null).map(s => `<br>${sw(s.col)}${esc(s.name)} <b>${(C.o.sign && s.v[i] > 0 ? '+' : '') + (+s.v[i]).toFixed(1)}${C.o.unit || ''}</b>`).join('')
+    + (C.o.extra ? C.o.extra(i) : ''));
+}
+function vLeave(id){ const s = $(id) && $(id).querySelector('svg'); if(s){ s.querySelector('.cx').setAttribute('visibility', 'hidden'); s.querySelector('.dots').innerHTML = ''; } $('chtip').style.display = 'none'; }
+
+// ───────────── sezioni ─────────────
+function todayHtml(){
+  const n = D.now, R = D.run, o = D.oversold.now;
+  const tile = (cls, h, v, t) => `<div class="tile ${cls}"><div class="h">${h}</div><div class="v">${v}</div><div class="t">${t}</div></div>`;
+  const ex = R.stats[n.band] || {};
+  return `<div class="read"><div class="h">${L('Reading of', 'Lettura del')} ${D.reading.date}</div>${L(D.reading.en, D.reading.it)}</div>
+    <div class="tiles">
+    ${tile(n.band === 'extreme' ? 'alarm' : n.band === 'run' ? 'warn' : '', L('HACK vs S&P 500, 12 months', 'HACK sull\'S&P 500, 12 mesi'), sp(n.rel12),
+      L(`band: <b>${BANDN()[n.band]}</b>. Record before 2026: ${sp(R.record_before_2026)} (${R.record_before_2026_m}). Software (IGV): ${sp(n.rel12_sw)}`,
+        `fascia: <b>${BANDN()[n.band]}</b>. Record prima del 2026: ${sp(R.record_before_2026)} (${R.record_before_2026_m}). Software (IGV): ${sp(n.rel12_sw)}`))}
+    ${tile(ex.f12 != null && ex.f12 < 0 ? 'warn' : '', L('After this band, next 12 months', 'Dopo questa fascia, 12 mesi'), ex.f12 == null ? '–' : sg(ex.f12) + ' pt',
+      L(`HACK vs S&P 500, median of ${ex.n} months (${ex.episodes} episodes): ${ex.pos12}% positive`, `HACK sull'S&P 500, mediana di ${ex.n} mesi (${ex.episodes} episodi): ${ex.pos12}% positivi`))}
+    ${tile(n.above_target >= n.n_target / 2 ? 'warn' : '', L('Above the analysts\' target', 'Sopra il target degli analisti'), `${n.above_target} / ${n.n_target}`,
+      L(`S&P 500 security stocks whose price is above the average target; ${n.near_high} of ${n.n} basket stocks within 5% of their 52-week high`,
+        `titoli della sicurezza nell'S&P 500 con il prezzo sopra il target medio; ${n.near_high} su ${n.n} del paniere entro il 5% dal massimo a 52 settimane`))}
+    ${tile(o.rsi >= 70 ? 'warn' : o.rsi < 30 ? 'ok' : '', L('HACK today', 'HACK oggi'), `RSI ${f1(o.rsi)}`,
+      L(`${sp(o.ma200)} above the 200-day average, ${sg(o.z, 1)} standard deviations from the 20-day one. Oversold = RSI below 30 or -2.5 deviations`,
+        `${sp(o.ma200)} sopra la media a 200 giorni, ${sg(o.z, 1)} deviazioni dalla media a 20. Ipervenduto = RSI sotto 30 o -2,5 deviazioni`))}
+    </div>`;
+}
+function pricesHtml(){
+  const chips = ETF().map(([k, lab, c]) => `<span class="chip gchip ${ON.has(k) ? '' : 'off'}" onclick="togEtf('${k}')"><span class="sw" style="background:${tok(c)}"></span>${lab}</span>`).join('');
+  return `<div class="card boxed"><div class="ctl"><div class="seg">${PERS().map(([k, l]) => `<span class="${PER === k ? 'on' : ''}" onclick="setPer('${k}')">${l}</span>`).join('')}</div>
+    <div class="tg">${chips}</div></div><div id="ch-px"></div></div>
+    <div class="notes">${L('Weekly prices adjusted for dividends, 0% at the start of the period. HACK (since 2014) and CIBR (since 2015) are the two largest security ETFs, BUG (since 2019) is the purest one. Drag on the chart to measure a period.',
+      'Prezzi settimanali aggiustati per i dividendi, 0% all\'inizio del periodo. HACK (dal 2014) e CIBR (dal 2015) sono i due ETF della sicurezza piu\' grandi, BUG (dal 2019) il piu\' puro. Trascina sul grafico per misurare un periodo.')}</div>`;
+}
+function drawPrices(){
+  const w = D.weekly, last = w.d[w.d.length - 1], yrs = {'1y': 1, '2y': 2, '5y': 5}[PER];
+  const from = yrs ? String(+last.slice(0, 4) - yrs) + last.slice(4) : '0000';
+  const idx = w.d.map((d, i) => d >= from ? i : -1).filter(i => i >= 0);
+  const series = ETF().filter(([k]) => ON.has(k)).map(([k, lab, c, wd]) => {
+    const i0 = idx.find(i => w[k][i] != null); if(i0 == null) return {name: lab, col: tok(c), pts: []};
+    return {name: lab, col: tok(c), w: wd, pts: idx.filter(i => i >= i0 && w[k][i] != null).map(i => ({d: w.d[i], v: w[k][i] / w[k][i0] * 100}))}; });
+  lineChart('ch-px', series, {end: true, unit: L('weeks', 'settimane'), h: 340});
+}
+function togEtf(k){ ON.has(k) ? ON.delete(k) : ON.add(k); render(); }
+function setPer(k){ PER = k; render(); }
+
+function runHtml(){
+  const S = D.run.stats, B = BANDN();
+  const rows = ['lag', 'flat', 'ahead', 'run', 'extreme'].filter(b => S[b]).map(b => { const s = S[b];
+    return `<tr class="${D.now.band === b ? 'now' : ''}"><td class="l"><span class="sw" style="display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:8px;vertical-align:3px;background:var(${BANDC[b]})"></span>${B[b]}${D.now.band === b ? ` <span class="dim">· ${L('today', 'oggi')}</span>` : ''}</td>
+      <td>${s.n}</td><td>${s.episodes}</td><td class="${sgnc(s.f6)}">${sg(s.f6)}</td><td class="${sgnc(s.f12)}">${sg(s.f12)}</td><td>${s.pos12}%</td><td class="${sgnc(s.a12)}">${sp(s.a12)}</td></tr>`; }).join('');
+  const a = S.all;
+  const su = D.surges.map(s => `<tr><td class="l">${s.d}</td><td class="pos">${sp(s.run)}</td><td class="${sgnc(s.a63)}">${sp(s.a63)}</td><td class="${sgnc(s.x63)}">${sg(s.x63)}</td>
+    <td class="${sgnc(s.a126)}">${sp(s.a126)}</td><td class="${sgnc(s.x126)}">${sg(s.x126)}</td><td class="${sgnc(s.a252)}">${sp(s.a252)}</td><td class="${sgnc(s.x252)}">${sg(s.x252)}</td></tr>`).join('');
+  return `<div class="mdesc">${L('How far the security ETF is ahead of (or behind) the S&P 500 over the last 12 months, month by month, with the software ETF for comparison. In the history <b>the higher the lead, the worse the following year</b> against the S&P 500: the trend is steady across the bands, but the top band has very few episodes.',
+      'Quanto l\'ETF della sicurezza e\' avanti (o indietro) rispetto all\'S&P 500 negli ultimi 12 mesi, mese per mese, con l\'ETF del software per confronto. Nella storia <b>piu\' e\' alto il vantaggio, peggio va l\'anno dopo</b> contro l\'S&P 500: l\'andamento e\' regolare fra le fasce, ma quella piu\' alta ha pochissimi episodi.')}</div>
+    <div class="card boxed"><div id="ch-rel"></div><div class="chnote">${sw(tok('--c-price'))}${L('Security (HACK) vs S&P 500, 12 months', 'Sicurezza (HACK) su S&P 500, 12 mesi')} &nbsp; ${sw(tok('--c-sec'))}${L('Software (IGV) vs S&P 500', 'Software (IGV) su S&P 500')}</div></div>
+    <div style="margin-top:16px;max-width:980px"><div class="scroll"><table class="tbl nostick wrap"><thead><tr><th class="l">${L('HACK vs S&P 500, 12 months', 'HACK sull\'S&P 500, 12 mesi')}</th><th>${L('Months', 'Mesi')}</th><th>${L('Episodes', 'Episodi')}</th>
+      <th>${L('Next 6m vs S&P, median pt', 'Sei mesi dopo, su S&P, mediana pt')}</th><th>${L('Next 12m vs S&P, median pt', 'Dodici mesi dopo, su S&P, mediana pt')}</th><th>${L('Beat the S&P', 'Batte l\'S&P')}</th><th>${L('HACK next 12m, median', 'HACK 12 mesi dopo, mediana')}</th></tr></thead>
+      <tbody>${rows}<tr><td class="l dim">${L('All months', 'Tutti i mesi')}</td><td>${a.n}</td><td></td><td>${sg(a.f6)}</td><td>${sg(a.f12)}</td><td>${a.pos12}%</td><td>${sp(a.a12)}</td></tr></tbody></table></div>
+      <div class="notes">${L('Month-end prices since November 2015 (the first 12-month window of HACK). Consecutive months in the same band count as one episode: the months of an episode overlap and are not independent.',
+        'Prezzi di fine mese dal novembre 2015 (la prima finestra di 12 mesi di HACK). Mesi consecutivi nella stessa fascia contano come un episodio: i mesi di un episodio si sovrappongono e non sono indipendenti.')}</div></div>
+    <div style="margin-top:20px;max-width:980px"><div class="scroll"><table class="tbl nostick wrap"><thead><tr><th class="l">${L('Month-long run of HACK (+15% in 21 sessions)', 'Corsa di un mese di HACK (+15% in 21 sedute)')}</th><th>${L('Run', 'Corsa')}</th><th>${L('3 months', '3 mesi')}</th><th>${L('vs S&P', 'su S&P')}</th><th>${L('6 months', '6 mesi')}</th><th>${L('vs S&P', 'su S&P')}</th><th>${L('12 months', '12 mesi')}</th><th>${L('vs S&P', 'su S&P')}</th></tr></thead><tbody>${su}</tbody></table></div>
+      <div class="notes">${L('Runs at least 63 sessions apart. After a run the strength usually lasted a few more months; the most extreme ones (December 2020, May 2025) trailed the S&P 500 by about 16 points a year later.',
+        'Corse a distanza di almeno 63 sedute. Dopo una corsa la forza di solito e\' durata ancora qualche mese; le piu\' estreme (dicembre 2020, maggio 2025) un anno dopo erano circa 16 punti sotto l\'S&P 500.')}</div></div>`;
+}
+function drawRun(){
+  const r = D.run.rows, B = BANDN();
+  vChart('ch-rel', r.map(x => x.m), [{name: L('Security (HACK) vs S&P 500', 'Sicurezza (HACK) su S&P 500'), col: tok('--c-price'), w: 2.2, v: r.map(x => x.rel)},
+    {name: L('Software (IGV) vs S&P 500', 'Software (IGV) su S&P 500'), col: tok('--c-sec'), w: 1.6, dash: '5 3', v: r.map(x => x.rel_sw)}],
+    {unit: '%', sign: true, zero: true, h: 300, lines: [{v: 0, col: tok('--muted'), dash: '2 0'}, {v: 20, lab: L('extreme run', 'corsa estrema'), col: tok('--neg')}, {v: -10, lab: L('lagging', 'indietro'), col: tok('--c-ma')}],
+     extra: i => { const x = r[i]; return `<br><span class="d">${L('band', 'fascia')}: ${B[x.band]}${x.f12 != null ? ` · ${L('next 12m vs S&P', '12 mesi dopo su S&P')} ${sg(x.f12)} pt` : ''}</span>`; }});
+}
+function oversoldHtml(){
+  const o = D.oversold;
+  return `<div class="mdesc">${L('The rule we use on the sector ETFs (RSI 14 below 30, or the price 2.5 standard deviations below its 20-day average) applied to the security ETF. On HACK it gives <b>no edge over the S&P 500</b>: after an oversold day HACK did about as well as on any other day. A pullback in this sector is not by itself a reason to buy.',
+      'La regola che usiamo sugli ETF di settore (RSI 14 sotto 30, oppure il prezzo 2,5 deviazioni sotto la media a 20 giorni) applicata all\'ETF della sicurezza. Su HACK <b>non da\' vantaggio sull\'S&P 500</b>: dopo un giorno di ipervenduto HACK e\' andato piu\' o meno come in un giorno qualsiasi. Uno storno in questo settore non e\' da solo un motivo per comprare.')}</div>
+    <div class="scroll" style="max-width:760px"><table class="tbl nostick wrap"><thead><tr><th class="l"></th><th>${L('Episodes', 'Episodi')}</th><th>${L('HACK 1 month', 'HACK 1 mese')}</th><th>${L('HACK 3 months', 'HACK 3 mesi')}</th><th>${L('3 months vs S&P, pt', '3 mesi su S&P, pt')}</th><th>${L('Positive at 3 months', 'Positivi a 3 mesi')}</th><th>${L('Beat the S&P at 3 months', 'Batte l\'S&P a 3 mesi')}</th></tr></thead><tbody>
+      <tr><td class="l">${L('After an oversold day', 'Dopo un giorno di ipervenduto')}</td><td>${o.n}</td><td>${sp(o.a21, 1)}</td><td>${sp(o.a63, 1)}</td><td>${sg(o.x63)}</td><td>${o.pos63}%</td><td>${o.xpos63}%</td></tr>
+      <tr><td class="l dim">${L('Any day', 'Un giorno qualsiasi')}</td><td></td><td></td><td>${sp(o.base_a63, 1)}</td><td>${sg(o.base_x63)}</td><td>${o.base_pos63}%</td><td></td></tr></tbody></table></div>
+    <div class="notes">${L(`Medians since November 2014; episodes at least 20 sessions apart. Last oversold day: ${o.last || '–'}.`, `Mediane dal novembre 2014; episodi a distanza di almeno 20 sedute. Ultimo giorno di ipervenduto: ${o.last || '–'}.`)}</div>`;
+}
+function growthHtml(){
+  const g = D.growth, k = g.q.length - 1;
+  return `<div class="mdesc">${L(`Revenue growth against the same quarter a year earlier, median of the companies: the <b>security stocks of the S&P 500</b> (${g.cyber.join(', ')}) against <b>the rest of the S&P 500 software</b> (${g.soft.length} companies, application and systems software). Last quarter: security ${sp(g.cyber_yoy[k], 1)}, software ${sp(g.soft_yoy[k], 1)}.`,
+      `Crescita dei ricavi sullo stesso trimestre dell'anno prima, mediana delle aziende: i <b>titoli della sicurezza dell'S&P 500</b> (${g.cyber.join(', ')}) contro <b>il resto del software dell'S&P 500</b> (${g.soft.length} aziende, software applicativo e di sistema). Ultimo trimestre: sicurezza ${sp(g.cyber_yoy[k], 1)}, software ${sp(g.soft_yoy[k], 1)}.`)}</div>
+    <div class="two"><div class="card boxed"><div class="qc" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:600">${L('Revenue growth y/y, median', 'Crescita ricavi a/a, mediana')}</div><div id="ch-gr"></div></div>
+      <div class="card boxed"><div class="qc" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:600">${L('Operating margin, median', 'Margine operativo, mediana')}</div><div id="ch-om"></div></div></div>
+    <div class="chnote">${sw(tok('--c-price'))}${L('Security (S&P 500)', 'Sicurezza (S&P 500)')} &nbsp; ${sw(tok('--c-sec'))}${L('Other software (S&P 500)', 'Altro software (S&P 500)')}</div>
+    <div class="notes">${L('Quarterly reports from SEC EDGAR, placed on calendar quarters. Palo Alto\'s revenue in 2026 includes CyberArk, bought in 2025: part of its growth is the acquisition. The security group has only 5 companies: the median moves a lot from one quarter to the next.',
+      'Bilanci trimestrali da SEC EDGAR, sui trimestri di calendario. I ricavi di Palo Alto nel 2026 comprendono CyberArk, comprata nel 2025: una parte della crescita e\' l\'acquisizione. Il gruppo della sicurezza ha solo 5 aziende: la mediana si muove molto da un trimestre all\'altro.')}</div>`;
+}
+function drawGrowth(){
+  const g = D.growth;
+  vChart('ch-gr', g.q, [{name: L('Security', 'Sicurezza'), col: tok('--c-price'), w: 2.2, v: g.cyber_yoy}, {name: L('Other software', 'Altro software'), col: tok('--c-sec'), w: 1.8, v: g.soft_yoy}],
+    {unit: '%', h: 240, xlab: qlab, lines: [{v: 0, col: tok('--muted'), dash: '2 0'}]});
+  vChart('ch-om', g.q, [{name: L('Security', 'Sicurezza'), col: tok('--c-price'), w: 2.2, v: g.cyber_om}, {name: L('Other software', 'Altro software'), col: tok('--c-sec'), w: 1.8, v: g.soft_om}],
+    {unit: '%', h: 240, xlab: qlab, lines: [{v: 0, col: tok('--muted'), dash: '2 0'}]});
+}
+function stocksHtml(){
+  const K = 'cy', def = {k: 'r252', dir: -1};
+  const rows = sortRows(K, D.stocks, def).map(r => `<tr><td class="l" data-tip="${attr(r.name + (r.sp ? ' · S&P 500' : ''))}"><a class="tk" href="${r.sp ? `stock.html?t=${r.tk}` : '#'}" ${r.sp ? '' : 'onclick="return false"'}>${r.tk}</a> <span class="dim" style="font-size:12px">${esc(r.name)}</span></td>
+    <td class="${sgnc(r.r21)}">${sp(r.r21)}</td><td class="${sgnc(r.r63)}">${sp(r.r63)}</td><td class="${sgnc(r.r252)}">${sp(r.r252)}</td>
+    <td>${sp(r.hi)}</td><td class="${sgnc(r.ma200)}">${sp(r.ma200)}</td><td>${r.rsi ?? '–'}</td>
+    <td class="${sgnc(r.tp)}" ${r.n_an ? `data-tip="${attr(L(`${r.n_an} analysts`, `${r.n_an} analisti`))}"` : ''}>${r.tp == null ? '<span class="dim">–</span>' : sp(r.tp)}</td>
+    <td>${r.ps == null ? '–' : f1(r.ps)}</td><td class="${sgnc(r.rev_yoy)}" ${r.rev_q ? `data-tip="${attr(qlab(r.rev_q))}"` : ''}>${r.rev_yoy == null ? '–' : sp(r.rev_yoy)}</td>
+    <td>${r.mom_p ?? '–'}</td><td>${r.val_p ?? '–'}</td></tr>`).join('');
+  return `<div class="scroll"><table class="tbl"><thead><tr>${th(K, 'tk', L('Stock', 'Titolo'), {l: 1, str: 1, def})}${th(K, 'r21', L('1 month', '1 mese'), {def})}${th(K, 'r63', L('3 months', '3 mesi'), {def})}
+    ${th(K, 'r252', L('12 months', '12 mesi'), {def})}${th(K, 'hi', L('From 52-w high', 'Dal massimo 52 sett.'), {def})}
+    ${th(K, 'ma200', L('Vs 200-day avg', 'Su media 200 gg'), {def})}${th(K, 'rsi', 'RSI', {def})}
+    ${th(K, 'tp', L('To target', 'Al target'), {def, tip: L('Distance from the average analyst target (negative = price above the target); S&P 500 stocks only', 'Distanza dal target medio degli analisti (negativo = prezzo sopra il target); solo titoli dell\'S&P 500')})}
+    ${th(K, 'ps', L('Price / sales', 'Prezzo / ricavi'), {def})}${th(K, 'rev_yoy', L('Revenue y/y', 'Ricavi a/a'), {def, tip: L('Last quarter, from EDGAR (S&P 500 stocks)', 'Ultimo trimestre, da EDGAR (titoli dell\'S&P 500)')})}
+    ${th(K, 'mom_p', L('Momentum pct', 'Momentum pct'), {def, tip: L('Percentile in the S&P 500 ranking (100 = best)', 'Percentile nel ranking dell\'S&P 500 (100 = migliore)')})}${th(K, 'val_p', L('Value pct', 'Value pct'), {def})}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="notes">${L('Basket of listed security companies, also outside the S&P 500 (targets, price/sales, revenue and factor percentiles only for S&P 500 members). It is made with today\'s companies: CyberArk, bought by Palo Alto, is missing. Click a column to sort.',
+      'Paniere di aziende della sicurezza quotate, anche fuori dall\'S&P 500 (target, prezzo/ricavi, ricavi e percentili dei fattori solo per i titoli dell\'S&P 500). E\' fatto con le aziende di oggi: CyberArk, comprata da Palo Alto, manca. Clicca una colonna per ordinare.')}</div>`;
+}
+function newsHtml(){
+  return `<ul class="nws">${D.news.map(n => `<li><span class="d">${n.d}</span><span>${n.url ? `<a href="${attr(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>` : esc(n.title)}<span class="p">${esc(n.pub)}</span></span></li>`).join('')}</ul>
+    <div class="notes">${L('Headlines about cybersecurity collected by the site in the last 45 days (most recent first), in the original language.', 'Titoli sulla sicurezza informatica raccolti dal sito negli ultimi 45 giorni (i piu\' recenti prima), in lingua originale.')}</div>`;
+}
+
+function render(){
+  const y = window.scrollY;
+  $('content').innerHTML = `
+    <div class="lede">${L('In December 2026 attacks built with AI tools multiplied, and security stocks became one of the strongest trades of the year while the rest of software lagged. This page checks three things: <b>how far the price has run</b> and what happened after similar runs, <b>whether revenue grows</b> as fast as the story, and which stocks carry the theme.',
+      'A dicembre 2026 gli attacchi costruiti con strumenti di AI si sono moltiplicati e i titoli della sicurezza sono diventati uno dei trade piu\' forti dell\'anno, mentre il resto del software restava indietro. Questa pagina controlla tre cose: <b>quanto ha corso il prezzo</b> e cosa e\' successo dopo corse simili, <b>se i ricavi crescono</b> quanto il racconto, e quali titoli portano il tema.')}</div>
+    <section class="sx" id="s-now"><div class="sxh"><h2>${L('Today', 'Oggi')}</h2><span class="sub">${L('where the theme stands', 'a che punto e\' il tema')}</span></div>${todayHtml()}</section>
+    <section class="sx" id="s-px"><div class="sxh"><h2>${L('Prices', 'Prezzi')}</h2><span class="sub">${L('security ETFs against software, technology and the S&P 500', 'ETF della sicurezza contro software, tecnologia e S&P 500')}</span></div>${pricesHtml()}</section>
+    <section class="sx" id="s-run"><div class="sxh"><h2>${L('The run', 'La corsa')}</h2><span class="sub">${L('12-month lead on the S&P 500 and what came after', 'vantaggio a 12 mesi sull\'S&P 500 e cosa e\' venuto dopo')}</span></div>${runHtml()}</section>
+    <section class="sx" id="s-os"><div class="sxh"><h2>${L('Oversold', 'Ipervenduto')}</h2><span class="sub">${L('the sector-ETF rule on HACK', 'la regola degli ETF di settore su HACK')}</span></div>${oversoldHtml()}</section>
+    <section class="sx" id="s-gr"><div class="sxh"><h2>${L('Revenue', 'Ricavi')}</h2><span class="sub">${L('does security grow faster than the rest of software?', 'la sicurezza cresce piu\' del resto del software?')}</span></div>${growthHtml()}</section>
+    <section class="sx" id="s-st"><div class="sxh"><h2>${L('Stocks', 'Titoli')}</h2><span class="sub">${L('the basket, with the S&P 500 ranking', 'il paniere, con il ranking dell\'S&P 500')}</span></div>${stocksHtml()}</section>
+    <section class="sx" id="s-nw"><div class="sxh"><h2>${L('News', 'Notizie')}</h2><span class="sub">${L('latest headlines', 'ultimi titoli')}</span></div>${newsHtml()}</section>`;
+  drawPrices(); drawRun(); drawGrowth(); stickTop(); window.scrollTo(0, y);
+}
+redraw = () => { render(); };
+fetch('theme_cyber.json?v=' + Date.now()).then(r => r.json()).then(j => {
+  D = j;
+  $('bar').innerHTML = secnav([['s-now', L('Today', 'Oggi')], ['s-px', L('Prices', 'Prezzi')], ['s-run', L('The run', 'La corsa')], ['s-os', L('Oversold', 'Ipervenduto')],
+    ['s-gr', L('Revenue', 'Ricavi')], ['s-st', L('Stocks', 'Titoli')], ['s-nw', L('News', 'Notizie')]], L('prices at ', 'prezzi al ') + D.asof);
+  render(); spy();
+}).catch(e => { $('content').innerHTML = `<div class="none">${L('Data not available', 'Dati non disponibili')}: ${esc(e)}</div>`; });
+</script>
+<script src="tips.js?v=20261218b"></script>
+</body>
+</html>
